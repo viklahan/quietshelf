@@ -35,6 +35,20 @@ function saveLastMap(m) {
   try { localStorage.setItem(QS_LAST_MAP_KEY, JSON.stringify(m)); } catch (e) {}
 }
 
+/* A saved map belongs to ONE piece. A found map fits a text only when at
+   least one of its character names appears there; otherwise it is another
+   story's cast. No text to judge by (a file upload) or an imagined map (its
+   cast is invented, and strictly opt-in already) leaves the writer's choice
+   alone. */
+const QS_NAME_NOISE = { the: 1, mr: 1, mrs: 1, ms: 1, dr: 1, sir: 1, and: 1 };
+function mapFitsText(map, text) {
+  if (!map || map.fabricated || !text || !text.trim()) return true;
+  const hay = ' ' + text.toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ') + ' ';
+  return (map.characters || []).some((c) =>
+    String(c.name || '').toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').split(' ')
+      .some((w) => w.length >= 3 && !QS_NAME_NOISE[w] && hay.indexOf(' ' + w + ' ') !== -1));
+}
+
 /* "Ground with your story map" — the quiet opt-in row Blurb and
    Promote share. The Imagined stamp travels with an imagined map. */
 function GroundRow({ map, use, onChange }) {
@@ -256,5 +270,5 @@ function Tooltip({ text, label = 'More info' }) {
 
 Object.assign(window, {
   useCopied, CopyButton, Shelf, Spine, FinishedBook, Becoming, StepLabel, Tooltip,
-  useKeptDraft, loadLastMap, saveLastMap, GroundRow,
+  useKeptDraft, loadLastMap, saveLastMap, mapFitsText, GroundRow,
 });

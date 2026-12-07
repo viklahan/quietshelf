@@ -466,7 +466,7 @@ function ThumbnailStudio(props) {
       <div className="qs-thumbrow">
         <label className="qs-thumblabel">Hook</label>
         <input
-          className="qs-input"
+          className="qs-input qs-input--hook"
           value={hook}
           maxLength={48}
           onChange={function (e) { setHook(e.target.value.toUpperCase()); }}

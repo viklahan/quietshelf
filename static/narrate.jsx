@@ -136,18 +136,27 @@ function NarrateStudio(props) {
   // and Generate is pressed, most (often all) of the wait is already behind us.
   React.useEffect(function () {
     const w = getWorker();
-    if (w.__loaded || w.__warming) return;
-    w.__warming = true;
+    if (w.__loaded) return;
     setProgress('Preparing the voice\u2026');
-    workerCall(w, { type: 'load' }, function (pct) {
-      setProgress('Downloading voice model\u2026 ' + pct + '%');
-    }).then(function (ready) {
-      w.__loaded = true;
+    ensureLoaded(w).then(function (ready) {
       setEngine((ready.device || 'wasm') + ' \u00b7 ' + (ready.dtype || ''));
       setProgress('');
-    }).catch(function () { w.__warming = false; setProgress(''); });
+    }).catch(function () { setProgress(''); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ONE model load per worker, shared by the warm-up and by Generate. Pressing
+  // Generate mid-warm-up joins the load already running instead of starting a
+  // second one.
+  function ensureLoaded(w) {
+    if (!w.__loadPromise) {
+      w.__loadPromise = workerCall(w, { type: 'load' }, function (pct) {
+        setProgress('Downloading voice model\u2026 ' + pct + '%');
+      }).then(function (ready) { w.__loaded = true; return ready; },
+              function (err) { w.__loadPromise = null; throw err; });
+    }
+    return w.__loadPromise;
+  }
 
   function workerCall(w, msg, onProgress) {
     return new Promise(function (resolve, reject) {
@@ -156,7 +165,9 @@ function NarrateStudio(props) {
         if (d.type === 'progress' && onProgress) { onProgress(d.pct); return; }
         if (msg.id !== undefined && d.id !== undefined && d.id !== msg.id) return;
         if (d.type === 'error') { w.removeEventListener('message', handler); reject(new Error(d.message)); }
-        else if (d.type === 'ready' || d.type === 'audio') { w.removeEventListener('message', handler); resolve(d); }
+        // A call resolves ONLY on its own reply type: a late 'ready' must never
+        // answer a pending 'generate'.
+        else if (d.type === (msg.type === 'load' ? 'ready' : 'audio')) { w.removeEventListener('message', handler); resolve(d); }
       }
       w.addEventListener('message', handler);
       w.postMessage(msg);
@@ -172,10 +183,7 @@ function NarrateStudio(props) {
       if (!w.__loaded) {
         setPhase('loading');
         setProgress('Loading the voice model (first time only)\u2026');
-        const ready = await workerCall(w, { type: 'load' }, function (pct) {
-          setProgress('Downloading voice model\u2026 ' + pct + '%');
-        });
-        w.__loaded = true;
+        const ready = await ensureLoaded(w);
         setEngine((ready.device || 'wasm') + ' \u00b7 ' + (ready.dtype || ''));
       }
       setPhase('generating');

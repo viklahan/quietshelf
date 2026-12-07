@@ -212,7 +212,7 @@ function About({ onNavigate }) {
         <p className="qs-home__intro">
           A free, open-source toolkit for the parts of finishing a book that
           have nothing to do with writing it — the formatting, the blurb,
-          the promotion, the keeping-track. Four quiet tools. No accounts.
+          the promotion, the keeping-track. Five quiet tools. No accounts.
           No cost to run on a free model key.
         </p>
       </div>
@@ -229,7 +229,7 @@ function About({ onNavigate }) {
         </span>
       </p>
 
-      {/* ── The four tools ── */}
+      {/* ── The five tools ── */}
       <div className="qs-doors">
         <AboutRow icon="book-open" title="Format"
           line="Turns your manuscript into a properly typeset EPUB — four themes, real chapter breaks. No AI involved."
@@ -243,6 +243,9 @@ function About({ onNavigate }) {
         <AboutRow icon="search" title="Story Map"
           line="Reflects your story's characters and how they connect, so you can find your way back in."
           onOpen={function() { onNavigate('storymap'); }} />
+        <AboutRow icon="sparkles" title="Scout"
+          line="Gathers what people are searching for right now, so you can find the question worth writing about."
+          onOpen={function() { onNavigate('scout'); }} />
       </div>
 
       {/* ── The promise ── */}

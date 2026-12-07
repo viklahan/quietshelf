@@ -144,7 +144,7 @@ const QS_VIDEO_SITES = [
 ];
 
 function Promote() {
-  const { Becoming, CopyButton, useKeptDraft, loadLastMap, GroundRow, Tooltip } = window;
+  const { Becoming, CopyButton, useKeptDraft, loadLastMap, mapFitsText, GroundRow, Tooltip } = window;
 
   const [phase, setPhase] = React.useState(() => (loadLastResult() ? 'done' : 'compose'));
   const [text, setText] = useKeptDraft('qs.draft.promote');
@@ -290,7 +290,7 @@ function Promote() {
       setError('Paste at least ' + QS_MIN_WORDS + ' words to map your visuals.');
       return;
     }
-    const grounding = useMap && gmap ? gmap : null;
+    const grounding = useMap && gmap && mapFitsText(gmap, text) ? gmap : null;
     setError('');
     setFound({});
     setSegs([]);
@@ -837,7 +837,7 @@ function Promote() {
         <span>{'\u2248 '}<strong>{runtimeFromWords(words)}</strong>{' runtime'}</span>
         {text ? <React.Fragment><span aria-hidden="true">{'\u00b7'}</span><span>draft kept</span></React.Fragment> : null}
       </div>
-      {gmap ? <GroundRow map={gmap} use={useMap} onChange={setUseMap} /> : null}
+      {gmap && mapFitsText(gmap, text) ? <GroundRow map={gmap} use={useMap} onChange={setUseMap} /> : null}
       <div className="qs-groundrow" role="radiogroup" aria-label="Preferred footage orientation">
         {['both', 'horizontal', 'vertical', 'square'].map(function(o) {
           return (

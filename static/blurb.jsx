@@ -52,7 +52,7 @@ function RCard({ label, copyText, children }) {
 }
 
 function Blurb() {
-  const { Becoming, useKeptDraft, loadLastMap, GroundRow, Tooltip } = window;
+  const { Becoming, useKeptDraft, loadLastMap, mapFitsText, GroundRow, Tooltip } = window;
 
   const [phase, setPhase] = React.useState('compose'); // compose | becoming | done
   const [text, setText] = useKeptDraft('qs.draft.blurb');
@@ -99,7 +99,7 @@ function Blurb() {
       setError('There’s not enough here yet. Paste a few paragraphs (50+ words), or bring the file.');
       return;
     }
-    const grounding = useMap && gmap ? gmap : null;
+    const grounding = useMap && gmap && mapFitsText(gmap, file ? '' : text) ? gmap : null;
     setError('');
     setResult(null);
     setPhase('becoming');
@@ -288,7 +288,7 @@ function Blurb() {
             <span>draft kept</span>
           </div>
         ) : null}
-        {gmap ? <GroundRow map={gmap} use={useMap} onChange={setUseMap} /> : null}
+        {gmap && mapFitsText(gmap, file ? '' : text) ? <GroundRow map={gmap} use={useMap} onChange={setUseMap} /> : null}
         {error ? <p className="qs-note"><QSIcoBlurb name="circle-alert" size={16} />{error}</p> : null}
       </div>
 
