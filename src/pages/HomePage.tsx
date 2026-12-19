@@ -1,50 +1,16 @@
 import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import { Shelf } from '../components/SharedUi';
+import { ServiceGlobe } from '../components/ServiceGlobe';
 import type { TabId } from '../types';
 
-function Door({
-  icon,
-  title,
-  line,
-  wide,
-  onOpen,
+export function HomePage({
+  onNavigate,
+  onStartTour,
 }: {
-  icon: string;
-  title: string;
-  line: string;
-  wide?: boolean;
-  onOpen: () => void;
+  onNavigate: (tab: TabId) => void;
+  onStartTour: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      className={`qs-door${wide ? ' qs-door--wide' : ''}`}
-      onClick={onOpen}
-    >
-      <span className="qs-door__ico">
-        <Icon name={icon} size={20} />
-      </span>
-      {wide ? (
-        <span style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)', minWidth: 0 }}>
-          <h2 className="qs-door__title">{title}</h2>
-          <p className="qs-door__line">{line}</p>
-        </span>
-      ) : (
-        <>
-          <h2 className="qs-door__title">{title}</h2>
-          <p className="qs-door__line">{line}</p>
-        </>
-      )}
-      <span className="qs-door__go">
-        Open
-        <Icon name="arrow-right" size={13} />
-      </span>
-    </button>
-  );
-}
-
-export function HomePage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   return (
     <div className="qs-page qs-home">
       <div className="qs-home__hero">
@@ -52,43 +18,31 @@ export function HomePage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
         <p className="qs-home__tag">Your story, made real.</p>
         <p className="qs-home__intro">
           You’ve carried this long enough. Set it down here, and let it become
-          something you can hold. Choose where you’d like to begin.
+          something you can hold. Turn the globe and click any planted flag to begin.
         </p>
+        <div className="qs-home__actions">
+          <button
+            type="button"
+            className="qs-home__tour-btn"
+            onClick={onStartTour}
+            data-tour="start-tour-btn"
+          >
+            <Icon name="compass" size={15} />
+            <span>Take the guided tour</span>
+          </button>
+          <button
+            type="button"
+            className="qs-home__help-link"
+            onClick={() => onNavigate('help')}
+          >
+            <span>Read the Help &amp; Studio Guide</span>
+            <Icon name="arrow-right" size={13} />
+          </button>
+        </div>
       </div>
 
-      <div className="qs-doors">
-        <Door
-          icon="book-open"
-          title="Format"
-          line="Turn your manuscript into a beautiful book."
-          onOpen={() => onNavigate('format')}
-        />
-        <Door
-          icon="feather"
-          title="Blurb"
-          line="Find the words to describe your book."
-          onOpen={() => onNavigate('blurb')}
-        />
-        <Door
-          icon="sparkles"
-          title="Scout"
-          line="Hear what people are asking right now, before you write."
-          wide
-          onOpen={() => onNavigate('scout')}
-        />
-        <Door
-          icon="film"
-          title="Promote"
-          line="Turn your writing into a video plan."
-          onOpen={() => onNavigate('promote')}
-        />
-        <Door
-          icon="search"
-          title="Story Map"
-          line="See who’s in your story, and how they connect."
-          onOpen={() => onNavigate('storymap')}
-        />
-      </div>
+      {/* Interactive 360° Antique Parchment & Brass Library Globe with 5 studio flags */}
+      <ServiceGlobe onNavigate={onNavigate} />
 
       <div className="qs-shelfwrap">
         <p className="qs-shelfcap">Your shelf is waiting</p>

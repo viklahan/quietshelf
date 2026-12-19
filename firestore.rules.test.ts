@@ -1,0 +1,205 @@
+/**
+ * Quiet Shelf Firestore Security Rules Test Specification (Phase 0 TDD)
+ *
+ * Documents the 12 adversarial payloads ("Dirty Dozen") verified against
+ * firestore.rules invariants. Designed for @firebase/rules-unit-testing.
+ */
+
+export interface DirtyDozenCase {
+  id: number;
+  name: string;
+  operation: 'create' | 'update' | 'delete' | 'get' | 'list';
+  path: string;
+  auth: { uid: string; email: string; email_verified: boolean } | null;
+  payload?: Record<string, unknown>;
+  expected: 'PERMISSION_DENIED';
+}
+
+export const DIRTY_DOZEN_PAYLOADS: DirtyDozenCase[] = [
+  {
+    id: 1,
+    name: 'Unauthenticated event injection',
+    operation: 'create',
+    path: '/api_events/evt_001',
+    auth: null,
+    payload: {
+      actorUid: 'anon',
+      serviceName: 'format',
+      endpoint: '/api/format',
+      method: 'POST',
+      statusCode: 200,
+      durationMs: 120,
+      source: 'web',
+      sessionId: 'sess_1234',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Unverified admin email spoof',
+    operation: 'list',
+    path: '/api_events',
+    auth: { uid: 'spoof_uid', email: 'viklahan@gmail.com', email_verified: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Actor UID spoofing on create',
+    operation: 'create',
+    path: '/api_events/evt_003',
+    auth: { uid: 'attacker_uid', email: 'attacker@example.com', email_verified: true },
+    payload: {
+      actorUid: 'victim_uid',
+      serviceName: 'blurb',
+      endpoint: '/api/blurb',
+      method: 'POST',
+      statusCode: 200,
+      durationMs: 80,
+      source: 'web',
+      sessionId: 'sess_1234',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Shadow field injection on api_events',
+    operation: 'create',
+    path: '/api_events/evt_004',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: {
+      actorUid: 'user_a',
+      serviceName: 'scout',
+      endpoint: '/api/scout/harvest',
+      method: 'POST',
+      statusCode: 200,
+      durationMs: 50,
+      source: 'web',
+      sessionId: 'sess_1234',
+      isAdmin: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Backdated client timestamp on api_events',
+    operation: 'create',
+    path: '/api_events/evt_005',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: {
+      actorUid: 'user_a',
+      serviceName: 'promote',
+      endpoint: '/api/promote',
+      method: 'POST',
+      statusCode: 200,
+      durationMs: 90,
+      source: 'web',
+      sessionId: 'sess_1234',
+      createdAt: '2020-01-01T00:00:00Z',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Oversized endpoint string',
+    operation: 'create',
+    path: '/api_events/evt_006',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: {
+      actorUid: 'user_a',
+      serviceName: 'format',
+      endpoint: '/' + 'a'.repeat(300),
+      method: 'POST',
+      statusCode: 200,
+      durationMs: 50,
+      source: 'web',
+      sessionId: 'sess_1234',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'Invalid service enum value',
+    operation: 'create',
+    path: '/api_events/evt_007',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: {
+      actorUid: 'user_a',
+      serviceName: 'unknown_service',
+      endpoint: '/api/unknown',
+      method: 'POST',
+      statusCode: 200,
+      durationMs: 10,
+      source: 'web',
+      sessionId: 'sess_1234',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Out-of-bounds statusCode and durationMs',
+    operation: 'create',
+    path: '/api_events/evt_008',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: {
+      actorUid: 'user_a',
+      serviceName: 'storymap',
+      endpoint: '/api/storymap/map',
+      method: 'POST',
+      statusCode: 9999,
+      durationMs: -10,
+      source: 'web',
+      sessionId: 'sess_1234',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Path ID poisoning with disallowed characters',
+    operation: 'create',
+    path: '/api_events/bad$id!@#',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: {
+      actorUid: 'user_a',
+      serviceName: 'format',
+      endpoint: '/api/format',
+      method: 'POST',
+      statusCode: 200,
+      durationMs: 40,
+      source: 'web',
+      sessionId: 'sess_1234',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Non-admin cross-user event scraping',
+    operation: 'get',
+    path: '/api_events/other_user_event',
+    auth: { uid: 'user_b', email: 'userb@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Non-admin counter rollback on service_stats',
+    operation: 'update',
+    path: '/service_stats/format',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: {
+      serviceName: 'format',
+      totalCalls: 0,
+      errorCalls: 0,
+      totalDurationMs: 0,
+      lastActorUid: 'user_a',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Self-promotion into admins collection',
+    operation: 'create',
+    path: '/admins/user_a',
+    auth: { uid: 'user_a', email: 'user@example.com', email_verified: true },
+    payload: { role: 'admin' },
+    expected: 'PERMISSION_DENIED',
+  },
+];

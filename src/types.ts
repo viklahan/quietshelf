@@ -1,4 +1,62 @@
-export type TabId = 'home' | 'format' | 'blurb' | 'promote' | 'storymap' | 'scout' | 'about';
+export type TabId =
+  | 'home'
+  | 'format'
+  | 'blurb'
+  | 'promote'
+  | 'storymap'
+  | 'scout'
+  | 'help'
+  | 'insights'
+  | 'about';
+
+export type AnalyticsServiceName =
+  | 'format'
+  | 'blurb'
+  | 'promote'
+  | 'storymap'
+  | 'scout'
+  | 'health'
+  | 'feedback'
+  | 'tour'
+  | 'page';
+
+export interface AnalyticsEventRecord {
+  id: string;
+  actorUid?: string;
+  serviceName: AnalyticsServiceName;
+  endpoint: string;
+  method: 'GET' | 'POST' | 'NAV';
+  statusCode: number;
+  durationMs: number;
+  source: 'web' | 'server_sync' | 'server_live';
+  sessionId: string;
+  createdAtMs: number;
+}
+
+export interface ServiceRollupRecord {
+  serviceName: AnalyticsServiceName;
+  totalCalls: number;
+  errorCalls: number;
+  totalDurationMs: number;
+  updatedAtMs: number;
+}
+
+export interface ServerAnalyticsSummary {
+  startedAtMs: number;
+  totalRequests: number;
+  errorRequests: number;
+  avgDurationMs: number;
+  byService: Record<
+    string,
+    {
+      totalCalls: number;
+      errorCalls: number;
+      totalDurationMs: number;
+      lastAccessedMs: number;
+    }
+  >;
+  recent: AnalyticsEventRecord[];
+}
 
 export interface ThemeInfo {
   id: string;

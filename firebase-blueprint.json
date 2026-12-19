@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "ApiEvent": {
+      "title": "ApiEvent",
+      "description": "An immutable, privacy-safe usage event recorded when an author or API client invokes a Quiet Shelf service or studio.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the user recording the event.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceName": {
+          "type": "string",
+          "description": "Quiet Shelf service or area accessed.",
+          "enum": ["format", "blurb", "promote", "storymap", "scout", "health", "feedback", "tour", "page"]
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "API route or view path invoked.",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^/[a-zA-Z0-9/_\\-]*$"
+        },
+        "method": {
+          "type": "string",
+          "description": "HTTP verb or client navigation marker.",
+          "enum": ["GET", "POST", "NAV"]
+        },
+        "statusCode": {
+          "type": "integer",
+          "description": "HTTP status code (100-599)."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Observed request latency in milliseconds (0-600000)."
+        },
+        "source": {
+          "type": "string",
+          "description": "Origin of the recorded event.",
+          "enum": ["web", "server_sync"]
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Anonymous client session identifier.",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the event was persisted."
+        }
+      },
+      "required": [
+        "actorUid",
+        "serviceName",
+        "endpoint",
+        "method",
+        "statusCode",
+        "durationMs",
+        "source",
+        "sessionId",
+        "createdAt"
+      ]
+    },
+    "ServiceStat": {
+      "title": "ServiceStat",
+      "description": "Per-service aggregate usage counter document keyed by service ID.",
+      "type": "object",
+      "properties": {
+        "serviceName": {
+          "type": "string",
+          "description": "Quiet Shelf service identifier.",
+          "enum": ["format", "blurb", "promote", "storymap", "scout", "health", "feedback", "tour", "page"]
+        },
+        "totalCalls": {
+          "type": "integer",
+          "description": "Total recorded invocations for this service."
+        },
+        "errorCalls": {
+          "type": "integer",
+          "description": "Total error invocations (status >= 400)."
+        },
+        "totalDurationMs": {
+          "type": "integer",
+          "description": "Cumulative response duration in milliseconds."
+        },
+        "lastActorUid": {
+          "type": "string",
+          "description": "UID of the authenticated user who triggered the latest update.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent update."
+        }
+      },
+      "required": [
+        "serviceName",
+        "totalCalls",
+        "errorCalls",
+        "totalDurationMs",
+        "lastActorUid",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin allowlist document keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Admin role marker.",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/api_events/{eventId}": {
+      "schema": { "$ref": "#/entities/ApiEvent" },
+      "description": "Immutable API and studio usage telemetry events."
+    },
+    "/service_stats/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceStat" },
+      "description": "Aggregate per-service call counters for fast dashboard KPIs."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin allowlist documents."
+    }
+  }
+}

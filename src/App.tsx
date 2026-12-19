@@ -1,13 +1,18 @@
 import React from 'react';
 import { Icon } from './components/DesignSystem';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { SpotlightTour } from './components/SpotlightTour';
 import { HomePage } from './pages/HomePage';
 import { FormatPage } from './pages/FormatPage';
 import { BlurbPage } from './pages/BlurbPage';
 import { PromotePage } from './pages/PromotePage';
 import { StoryMapPage } from './pages/StoryMapPage';
 import { ScoutPage } from './pages/ScoutPage';
+import { HelpPage } from './pages/HelpPage';
+import { InsightsPage } from './pages/InsightsPage';
 import { AboutPage } from './pages/AboutPage';
-import type { TabId } from './types';
+import { recordCloudUsageEvent } from './firebase';
+import type { AnalyticsServiceName, TabId } from './types';
 
 const QS_TABS: Array<{ id: TabId; label: string; icon: string }> = [
   { id: 'format', label: 'Format', icon: 'book-open' },
@@ -17,22 +22,51 @@ const QS_TABS: Array<{ id: TabId; label: string; icon: string }> = [
   { id: 'scout', label: 'Scout', icon: 'sparkles' },
 ];
 
-const QS_VALID_TABS: TabId[] = ['home', 'format', 'blurb', 'promote', 'storymap', 'scout', 'about'];
+const QS_VALID_TABS: TabId[] = [
+  'home',
+  'format',
+  'blurb',
+  'promote',
+  'storymap',
+  'scout',
+  'help',
+  'insights',
+  'about',
+];
 
 function tabFromLocation(): TabId {
   const hash = window.location.hash.replace('#', '') as TabId;
   return QS_VALID_TABS.includes(hash) ? hash : 'home';
 }
 
+function tabToAnalyticsService(t: TabId): AnalyticsServiceName {
+  if (t === 'format' || t === 'blurb' || t === 'promote' || t === 'storymap' || t === 'scout') {
+    return t;
+  }
+  return 'page';
+}
+
 export function App() {
   const [tab, setTab] = React.useState<TabId>(tabFromLocation);
+  const [tourOpen, setTourOpen] = React.useState(false);
 
-  function navigateTo(nextTab: TabId) {
-    if (nextTab === tab) return;
-    window.history.pushState({ tab: nextTab }, '', `#${nextTab}`);
-    setTab(nextTab);
-    window.scrollTo({ top: 0 });
-  }
+  const navigateTo = React.useCallback(
+    (nextTab: TabId) => {
+      if (nextTab === tab) return;
+      window.history.pushState({ tab: nextTab }, '', `#${nextTab}`);
+      setTab(nextTab);
+      window.scrollTo({ top: 0 });
+      void recordCloudUsageEvent({
+        serviceName: tabToAnalyticsService(nextTab),
+        endpoint: `/view/${nextTab}`,
+        method: 'NAV',
+        statusCode: 200,
+        durationMs: 0,
+        source: 'web',
+      }).catch(() => {});
+    },
+    [tab],
+  );
 
   React.useEffect(() => {
     window.history.replaceState({ tab }, '', `#${tab}`);
@@ -48,13 +82,18 @@ export function App() {
   }, []);
 
   let view: React.ReactNode = null;
-  if (tab === 'home') view = <HomePage onNavigate={navigateTo} />;
-  else if (tab === 'format') view = <FormatPage />;
+  if (tab === 'home') {
+    view = <HomePage onNavigate={navigateTo} onStartTour={() => setTourOpen(true)} />;
+  } else if (tab === 'format') view = <FormatPage />;
   else if (tab === 'blurb') view = <BlurbPage />;
   else if (tab === 'promote') view = <PromotePage />;
   else if (tab === 'storymap') view = <StoryMapPage />;
   else if (tab === 'scout') view = <ScoutPage />;
-  else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} />;
+  else if (tab === 'help') {
+    view = <HelpPage onNavigate={navigateTo} onStartTour={() => setTourOpen(true)} />;
+  } else if (tab === 'insights') {
+    view = <InsightsPage onNavigate={navigateTo} />;
+  } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} />;
 
   return (
     <div className="qs-app">
@@ -90,20 +129,43 @@ export function App() {
               <span>{t.label}</span>
             </button>
           ))}
+          <span className="qs-nav__sep" aria-hidden="true" />
+          <button
+            type="button"
+            className={`qs-nav__tab${tab === 'help' ? ' qs-nav__tab--active' : ''}`}
+            onClick={() => navigateTo('help')}
+            aria-current={tab === 'help' ? 'page' : undefined}
+          >
+            <span>Help</span>
+          </button>
+          <button
+            type="button"
+            className={`qs-nav__tab${tab === 'insights' ? ' qs-nav__tab--active' : ''}`}
+            onClick={() => navigateTo('insights')}
+            aria-current={tab === 'insights' ? 'page' : undefined}
+          >
+            <span>Insights</span>
+          </button>
           <button
             type="button"
             className={`qs-nav__tab${tab === 'about' ? ' qs-nav__tab--active' : ''}`}
             onClick={() => navigateTo('about')}
             aria-current={tab === 'about' ? 'page' : undefined}
-            style={{ opacity: 0.7 }}
+            style={{ opacity: 0.72 }}
           >
             <span>About</span>
           </button>
         </nav>
       </header>
       <main className="qs-main" key={tab}>
-        {view}
+        <ErrorBoundary>{view}</ErrorBoundary>
       </main>
+      <SpotlightTour
+        open={tourOpen}
+        currentTab={tab}
+        onNavigate={navigateTo}
+        onClose={() => setTourOpen(false)}
+      />
     </div>
   );
 }

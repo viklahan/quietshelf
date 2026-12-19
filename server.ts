@@ -29,6 +29,10 @@ import {
   type ImagineMode,
   type StoryMapPayload,
 } from './server/offlineAi.ts';
+import {
+  analyticsMiddleware,
+  getServerAnalyticsSummary,
+} from './server/analyticsLedger.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -78,14 +82,19 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use(analyticsMiddleware);
 
-  /* ── Health & Feedback ──────────────────────────────────────────── */
+  /* ── Health, Analytics & Feedback ───────────────────────────────── */
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
       provider: 'offline',
       services: ['format', 'blurb', 'promote', 'storymap', 'scout'],
     });
+  });
+
+  app.get('/api/analytics/summary', (_req, res) => {
+    res.json(getServerAnalyticsSummary());
   });
 
   app.post('/api/feedback', (req, res) => {

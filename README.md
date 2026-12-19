@@ -1,20 +1,86 @@
 # Quiet Shelf
 
-A calm, lamplit writing-room workbench for independent authors. Quiet Shelf brings five manuscript-centered studios into a single offline-ready Node.js, Express, Vite, and React TypeScript application.
+> **Your story, made real.** A calm, lamplit editorial workbench for independent authors—combining five manuscript-centered studios, an interactive 360° antique parchment and brass Service Globe, a guided multi-page tour, and live Firebase Firestore usage analytics.
 
-## Studios
+![Quiet Shelf — The Lamplit Writing Room](docs/assets/qs_showcase_hero.jpg)
 
-1. **Format** — Turns `.txt`, `.rtf`, or `.docx` manuscripts into validated EPUB 3 files with bundled classic, cozy, modern, and children's typography themes, atmospheric SVG covers, and an in-browser book reader.
-2. **Blurb** — Drafts three distinct back-cover blurb takes, taglines, query paragraphs, store descriptions, comps, and keywords grounded directly in your manuscript.
-3. **Promote** — Streams scene-by-scene visual shot lists for book trailers and short-form video, complete with editable search chips, casting memory, Thumbnail Studio (interactive 1280×720 canvas export), and Narrate Studio (local WAV cadence synthesis).
-4. **Story Map** — Scans manuscripts into an interactive draggable corkboard of characters, relationships, and scene threads, plus an Imagine door for visual portrait and setting direction.
-5. **Scout** — Harvests structured reader-question research briefs and synthesizes actionable editorial findings using your customizable prompt.
+---
 
-## Offline Mode
+## Interactive 360° Antique Service Globe
 
-All five studios run entirely locally using deterministic, manuscript-grounded analysis and generation—no external API keys or third-party AI services are required.
+Quiet Shelf opens on a turnable **Three.js / WebGL antique library globe** mounted in a brushed-brass meridian ring and turned walnut stand, offered in Parchment, Sage Atlas, and Midnight Folio finishes. Five fluttering cloth flags are pinned across all 360°—**Format** (Edinburgh), **Blurb** (Kyoto), **Scout** (New York), **Promote** (Buenos Aires), and **Story Map** (Cape Town)—rotating smoothly with the world and launching each studio on click (or via keyboard shortcuts `1`–`5`).
 
-## Development & Production
+![Quiet Shelf 360° Antique Library Service Globe](docs/assets/qs_showcase_globe.jpg)
+
+---
+
+## Five Studios
+
+| # | Studio | What Goes In | What Comes Out |
+| :- | :----- | :----------- | :------------- |
+| **01** | **Format** | `.txt`, `.rtf`, or `.docx` manuscript + optional cover | Validated **EPUB 3** archive with bundled OFL fonts, 3D book preview & in-browser **OpenBook** reader |
+| **02** | **Blurb** | Chapter excerpt (50+ words) + optional Story Map grounding | Three distinct back-cover takes, taglines, query paragraph, comps, keywords & live jacket mockup |
+| **03** | **Scout** | Up to 4 topic seeds + persistent custom editorial prompt | Structured reader-question research brief + synthesized editorial findings (Markdown export) |
+| **04** | **Promote** | Trailer script (100+ words) or uploaded document | Streamed SSE shot list, **Thumbnail Studio** (1280×720 PNG), **Narrate Studio** (local WAV cadence tracks) |
+| **05** | **Story Map** | Excerpt (10+ words) or saved JSON | Draggable SVG-threaded **Corkboard**, character drawer, Notion export & **Imagine** door |
+
+<table>
+  <tr>
+    <td><img src="docs/assets/qs_showcase_format.jpg" alt="Format Studio EPUB 3 and e-reader" /><br /><sub><strong>Format Studio</strong> — EPUB 3 &amp; OpenBook Reader</sub></td>
+    <td><img src="docs/assets/qs_showcase_storymap.jpg" alt="Story Map Corkboard with relationship threads" /><br /><sub><strong>Story Map</strong> — Corkboard &amp; Character Threads</sub></td>
+    <td><img src="docs/assets/qs_showcase_promote.jpg" alt="Promote and Blurb author studio desk" /><br /><sub><strong>Promote &amp; Blurb</strong> — Storyboards &amp; Narration</sub></td>
+  </tr>
+</table>
+
+---
+
+## Guided Tour, Help Showcase & Live Usage Insights
+
+- **Interactive Multi-Page Spotlight Tour**: Launch from Home or Help to step automatically across the 360° Service Globe, all five studios, Help, and Insights with illuminated target frames and keyboard controls (`←`, `→`, `Esc`).
+- **In-App Help & Standalone GitHub Pages Site**: Browse full-screen editorial plates, typeface specimens, and copyable cURL commands inside Quiet Shelf’s **Help** tab—or publish [`docs/index.html`](docs/index.html) directly via GitHub Pages.
+- **Firebase Firestore Cloud Analytics + Express Request Ledger**: Open **Insights** to verify live API calls, per-service breakdowns, response latencies, and recent traffic across both real-time Express server logs and persistent Firebase Firestore cloud storage (with Google Sign-In owner gating and CSV export).
+
+---
+
+## Typography & Color System
+
+Quiet Shelf self-hosts all fonts in `public/assets/fonts/` for zero external font latency:
+
+| Role | Typeface | Usage |
+| :--- | :------- | :---- |
+| **Display Serif** | `Newsreader` | Page titles, studio headings, jacket titles, globe pins |
+| **Body Prose** | `Source Serif 4` | Manuscripts, blurbs, studio instructions, reading proofs |
+| **Tabular Mono** | `IBM Plex Mono` | API endpoints, timestamps, latencies, coordinates & KPIs (`tabular-nums`) |
+
+| Swatch | Hex | Role |
+| :----- | :-- | :--- |
+| Desk Ground | `#15110D` | Primary writing-room canvas (60%) |
+| Writing Sheet | `#1D1812` | Elevated studio surfaces & panels (30%) |
+| Parchment Ink | `#EDE4D3` | Primary reading typography |
+| Lamp Amber | `#C5893B` | Active controls, brass meridian & focal actions (10%) |
+| Wax Seal | `#7E2B23` | Semantic error accents & editorial seals |
+
+---
+
+## API Reference
+
+Every API request is automatically timed and recorded in the server usage ledger (`GET /api/analytics/summary`) and synced to Firebase Firestore when signed in.
+
+| Service | Method | Endpoint | Purpose |
+| :------ | :----- | :------- | :------ |
+| Health | `GET` | `/api/health` | Server health, offline mode status & active services |
+| Format | `POST` | `/api/format` | Build validated EPUB 3 archive from manuscript upload |
+| Blurb | `POST` | `/api/blurb` | Draft back-cover takes, taglines, comps & store keywords |
+| Promote | `POST` | `/api/promote/stream` | Stream Server-Sent Events (SSE) scene shot lists |
+| Story Map | `POST` | `/api/storymap/map` | Extract characters, arcs & relationship links |
+| Scout | `POST` | `/api/scout/harvest` | Harvest structured reader-question research briefs |
+| Analytics | `GET` | `/api/analytics/summary` | Inspect live API call counts, per-service totals & recent requests |
+
+---
+
+## Quick Start
+
+All five studios run locally with deterministic, manuscript-grounded processing—no third-party AI keys required.
 
 ```bash
 npm install
@@ -22,3 +88,11 @@ npm run dev      # Express + Vite middleware on http://localhost:3000
 npm run build    # Production Vite bundle to dist/
 npm start        # Production Express server on http://localhost:3000
 ```
+
+## GitHub Pages Publishing
+
+The standalone showcase site lives in [`docs/index.html`](docs/index.html) alongside its assets in [`docs/assets/`](docs/assets/). In your GitHub repository settings under **Pages**, choose **Deploy from a branch** and select the **`/docs`** folder to publish immediately.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
