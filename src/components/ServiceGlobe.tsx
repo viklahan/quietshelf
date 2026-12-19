@@ -842,7 +842,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     scene.fog = new THREE.FogExp2(0x15110d, 0.042);
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
-    camera.position.set(0.4, 0.95, 5.45);
+    camera.position.set(0.45, 0.85, 6.95);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -882,7 +882,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
 
     const GLOBE_RADIUS = 1.32;
     const assemblyRoot = new THREE.Group();
-    assemblyRoot.position.y = 0.14;
+    assemblyRoot.position.y = 0.22;
     scene.add(assemblyRoot);
 
     // Soft radial contact shadow beneath walnut pedestal
@@ -951,7 +951,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
 
     // Full 360° OrbitControls
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.02, 0);
+    controls.target.set(0, -0.02, 0);
     controls.enablePan = false;
     controls.enableZoom = false;
     controls.enableDamping = !isSoftwareGl;
@@ -1269,7 +1269,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       {/* Minimal top-left studio hint */}
       <div className="qs-orb-hud-top">
         <span className="qs-orb-hud-hint">
-          Drag 360° to spin the globe · Click any planted flag to enter
+          Drag 360° · Click any flag
         </span>
       </div>
 
@@ -1285,7 +1285,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
           </>
         ) : (
           <span className="qs-orb-caption__idle">
-            Five studios pinned across 360° — spin the globe or select a room below.
+            Five studios pinned across 360°
           </span>
         )}
       </div>

@@ -2,7 +2,7 @@
 
 > **Your story, made real.** A calm, lamplit editorial workbench for independent authors—combining five manuscript-centered studios, an interactive 360° antique parchment and brass Service Globe, a guided multi-page tour, and live Firebase Firestore usage analytics.
 
-![Quiet Shelf — The Lamplit Writing Room](docs/assets/qs_showcase_hero.jpg)
+![Quiet Shelf — Live 360° Antique Service Globe](docs/assets/qs_shot_home.png)
 
 ---
 
@@ -10,25 +10,30 @@
 
 Quiet Shelf opens on a turnable **Three.js / WebGL antique library globe** mounted in a brushed-brass meridian ring and turned walnut stand, offered in Parchment, Sage Atlas, and Midnight Folio finishes. Five fluttering cloth flags are pinned across all 360°—**Format** (Edinburgh), **Blurb** (Kyoto), **Scout** (New York), **Promote** (Buenos Aires), and **Story Map** (Cape Town)—rotating smoothly with the world and launching each studio on click (or via keyboard shortcuts `1`–`5`).
 
-![Quiet Shelf 360° Antique Library Service Globe](docs/assets/qs_showcase_globe.jpg)
-
 ---
 
-## Five Studios
+## Five Studios & Application Screenshots
 
 | # | Studio | What Goes In | What Comes Out |
 | :- | :----- | :----------- | :------------- |
 | **01** | **Format** | `.txt`, `.rtf`, or `.docx` manuscript + optional cover | Validated **EPUB 3** archive with bundled OFL fonts, 3D book preview & in-browser **OpenBook** reader |
 | **02** | **Blurb** | Chapter excerpt (50+ words) + optional Story Map grounding | Three distinct back-cover takes, taglines, query paragraph, comps, keywords & live jacket mockup |
-| **03** | **Scout** | Up to 4 topic seeds + persistent custom editorial prompt | Structured reader-question research brief + synthesized editorial findings (Markdown export) |
-| **04** | **Promote** | Trailer script (100+ words) or uploaded document | Streamed SSE shot list, **Thumbnail Studio** (1280×720 PNG), **Narrate Studio** (local WAV cadence tracks) |
-| **05** | **Story Map** | Excerpt (10+ words) or saved JSON | Draggable SVG-threaded **Corkboard**, character drawer, Notion export & **Imagine** door |
+| **03** | **Promote** | Trailer script (100+ words) or uploaded document | Streamed SSE shot list, **Thumbnail Studio** (1280×720 PNG), **Narrate Studio** (local WAV cadence tracks) |
+| **04** | **Story Map** | Excerpt (10+ words) or saved JSON | Draggable SVG-threaded **Corkboard**, character drawer, Notion export & **Imagine** door |
+| **05** | **Scout** | Up to 4 topic seeds + persistent custom editorial prompt | Structured reader-question research brief + synthesized editorial findings (Markdown export) |
 
 <table>
   <tr>
-    <td><img src="docs/assets/qs_showcase_format.jpg" alt="Format Studio EPUB 3 and e-reader" /><br /><sub><strong>Format Studio</strong> — EPUB 3 &amp; OpenBook Reader</sub></td>
-    <td><img src="docs/assets/qs_showcase_storymap.jpg" alt="Story Map Corkboard with relationship threads" /><br /><sub><strong>Story Map</strong> — Corkboard &amp; Character Threads</sub></td>
-    <td><img src="docs/assets/qs_showcase_promote.jpg" alt="Promote and Blurb author studio desk" /><br /><sub><strong>Promote &amp; Blurb</strong> — Storyboards &amp; Narration</sub></td>
+    <td><img src="docs/assets/qs_shot_format.png" alt="Format Studio live screenshot" /><br /><sub><strong>01. Format Studio</strong> — EPUB 3 manuscript builder &amp; literary typography themes</sub></td>
+    <td><img src="docs/assets/qs_shot_blurb.png" alt="Blurb Studio live screenshot" /><br /><sub><strong>02. Blurb Studio</strong> — Back-cover copy takes &amp; live paperback jacket preview</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/qs_shot_promote.png" alt="Promote Studio live screenshot" /><br /><sub><strong>03. Promote Studio</strong> — Streamed trailer shot list, stock search chips &amp; Thumbnail/Narrate studios</sub></td>
+    <td><img src="docs/assets/qs_shot_storymap.png" alt="Story Map live screenshot" /><br /><sub><strong>04. Story Map</strong> — Draggable character corkboard &amp; live SVG relationship threads</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/qs_shot_scout.png" alt="Scout Studio live screenshot" /><br /><sub><strong>05. Scout Studio</strong> — Reader-question seed harvest &amp; editorial synthesis prompt</sub></td>
+    <td><img src="docs/assets/qs_shot_help.png" alt="Help Page live screenshot" /><br /><sub><strong>Help &amp; Studio Handbook</strong> — Visual walkthrough, studio guides, typefaces &amp; API reference</sub></td>
   </tr>
 </table>
 

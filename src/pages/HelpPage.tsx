@@ -14,43 +14,60 @@ interface ShowcaseShot {
 
 const SHOWCASE_SHOTS: ShowcaseShot[] = [
   {
-    id: 'hero',
-    title: 'The Lamplit Writing Room',
-    caption: 'A calm dark-walnut and warm-parchment workbench designed for sustained literary focus.',
-    src: '/assets/showcase/qs_showcase_hero.jpg',
-    aspect: 'wide',
-  },
-  {
-    id: 'globe',
-    title: '360° Antique Library Service Globe',
-    caption: 'Interactive antique parchment and brass 3D globe planted with five cloth studio flags across Edinburgh, Kyoto, New York, Buenos Aires, and Cape Town.',
-    src: '/assets/showcase/qs_showcase_globe.jpg',
+    id: 'home',
+    title: 'Home — 360° Antique Service Globe',
+    caption: 'Live Home screen featuring the interactive 360° parchment and brass library globe with five planted studio flags.',
+    src: '/assets/showcase/qs_shot_home.png',
     aspect: 'wide',
     studio: 'home',
   },
   {
     id: 'format',
-    title: 'Format — EPUB 3 & OpenBook Reader',
-    caption: 'Real EPUB 3 conversion with bundled open-source literary typefaces and in-browser page turns.',
-    src: '/assets/showcase/qs_showcase_format.jpg',
+    title: 'Format — EPUB 3 Book Builder',
+    caption: 'Drop a manuscript, set title and author, and choose bundled open-source literary typography themes.',
+    src: '/assets/showcase/qs_shot_format.png',
     aspect: 'card',
     studio: 'format',
   },
   {
+    id: 'blurb',
+    title: 'Blurb — Back-Cover Copy & Jacket',
+    caption: 'Compare three generated back-cover takes on a live paperback jacket preview with ISBN barcode and taglines.',
+    src: '/assets/showcase/qs_shot_blurb.png',
+    aspect: 'card',
+    studio: 'blurb',
+  },
+  {
+    id: 'promote',
+    title: 'Promote — Trailer Shot List',
+    caption: 'Stream timed scene cards with mood badges, editable stock search chips, Thumbnail Studio, and Narrate.',
+    src: '/assets/showcase/qs_shot_promote.png',
+    aspect: 'card',
+    studio: 'promote',
+  },
+  {
     id: 'storymap',
-    title: 'Story Map — Corkboard & Threads',
-    caption: 'Pin characters, inspect arcs, and trace relationship strings across your manuscript.',
-    src: '/assets/showcase/qs_showcase_storymap.jpg',
+    title: 'Story Map — Character Corkboard',
+    caption: 'Draggable character cards pinned onto a dark corkboard with live SVG relationship threads and roles.',
+    src: '/assets/showcase/qs_shot_storymap.png',
     aspect: 'card',
     studio: 'storymap',
   },
   {
-    id: 'promote',
-    title: 'Promote & Blurb — Author’s Desk',
-    caption: 'Back-cover jacket copy, streamed trailer shot lists, Thumbnail Studio, and WAV narration tracks.',
-    src: '/assets/showcase/qs_showcase_promote.jpg',
+    id: 'scout',
+    title: 'Scout — Reader Research Harvest',
+    caption: 'Harvest lived reader questions from topic seeds, export Markdown material, and refine your editorial prompt.',
+    src: '/assets/showcase/qs_shot_scout.png',
     aspect: 'card',
-    studio: 'promote',
+    studio: 'scout',
+  },
+  {
+    id: 'help',
+    title: 'Help — Studio Handbook & API Guide',
+    caption: 'In-app visual walkthrough, interactive 5-studio guide, live typography specimens, and copyable API reference.',
+    src: '/assets/showcase/qs_shot_help.png',
+    aspect: 'card',
+    studio: 'help',
   },
 ];
 
@@ -236,29 +253,29 @@ export function HelpPage({
           type="button"
           className="qs-help-hero__media"
           onClick={() => setLightbox(SHOWCASE_SHOTS[0])}
-          aria-label="Inspect Quiet Shelf writing room illustration"
+          aria-label="Inspect Quiet Shelf 360-degree Service Globe screenshot"
         >
-          {failedImages.hero ? (
+          {failedImages.home ? (
             <div className="qs-img-fallback">
               <Icon name="book-open" size={28} />
-              <span>The Lamplit Writing Room</span>
+              <span>Home — 360° Antique Service Globe</span>
             </div>
           ) : (
             <img
               src={SHOWCASE_SHOTS[0].src}
               alt={SHOWCASE_SHOTS[0].title}
               referrerPolicy="no-referrer"
-              onError={() => setFailedImages((prev) => ({ ...prev, hero: true }))}
+              onError={() => setFailedImages((prev) => ({ ...prev, home: true }))}
             />
           )}
         </button>
       </section>
 
-      {/* Studio Gallery with Fullscreen Lightbox */}
+      {/* Live Application Screenshots with Fullscreen Lightbox */}
       <section className="qs-help-section">
         <div className="qs-help-section__head">
-          <h2>Editorial Gallery</h2>
-          <span className="qs-muted-mono">Click any plate to inspect full screen</span>
+          <h2>Application Screenshots</h2>
+          <span className="qs-muted-mono">Click any screenshot to inspect full screen</span>
         </div>
 
         <div className="qs-gallery-grid">

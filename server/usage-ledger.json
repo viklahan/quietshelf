@@ -1,0 +1,266 @@
+{
+  "startedAtMs": 1797633669129,
+  "totalRequests": 20,
+  "errorRequests": 0,
+  "totalDurationMs": 278,
+  "byService": {
+    "format": {
+      "totalCalls": 13,
+      "errorCalls": 0,
+      "totalDurationMs": 13,
+      "lastAccessedMs": 1797639675660
+    },
+    "blurb": {
+      "totalCalls": 1,
+      "errorCalls": 0,
+      "totalDurationMs": 8,
+      "lastAccessedMs": 1797639532280
+    },
+    "promote": {
+      "totalCalls": 1,
+      "errorCalls": 0,
+      "totalDurationMs": 244,
+      "lastAccessedMs": 1797639560171
+    },
+    "storymap": {
+      "totalCalls": 2,
+      "errorCalls": 0,
+      "totalDurationMs": 5,
+      "lastAccessedMs": 1797639568878
+    },
+    "scout": {
+      "totalCalls": 1,
+      "errorCalls": 0,
+      "totalDurationMs": 2,
+      "lastAccessedMs": 1797639683759
+    },
+    "health": {
+      "totalCalls": 2,
+      "errorCalls": 0,
+      "totalDurationMs": 6,
+      "lastAccessedMs": 1797638157383
+    }
+  },
+  "recent": [
+    {
+      "id": "mxto957z_2es62s",
+      "serviceName": "scout",
+      "endpoint": "/api/scout/harvest",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 2,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639683759
+    },
+    {
+      "id": "mxto8yz0_vq8ij1",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639675660
+    },
+    {
+      "id": "mxto8yyy_tco9w4",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639675658
+    },
+    {
+      "id": "mxto6oku_9fvd5a",
+      "serviceName": "storymap",
+      "endpoint": "/api/storymap/map",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 3,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639568878
+    },
+    {
+      "id": "mxto6okq_26ws69",
+      "serviceName": "storymap",
+      "endpoint": "/api/storymap/scan",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 2,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639568874
+    },
+    {
+      "id": "mxto6huz_xsip2e",
+      "serviceName": "promote",
+      "endpoint": "/api/promote/stream",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 244,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639560171
+    },
+    {
+      "id": "mxto5wc8_uwg2nn",
+      "serviceName": "blurb",
+      "endpoint": "/api/blurb",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 8,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639532280
+    },
+    {
+      "id": "mxto5gpj_2h1q4o",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639512023
+    },
+    {
+      "id": "mxto5gor_0s2ug4",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 0,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639511995
+    },
+    {
+      "id": "mxto3ab7_r5enas",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 0,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639410420
+    },
+    {
+      "id": "mxto3ab6_r2ges5",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 200,
+      "durationMs": 3,
+      "source": "server_live",
+      "sessionId": "qs_mxto3aay_etxgfws1",
+      "createdAtMs": 1797639410418
+    },
+    {
+      "id": "mxtncfgn_37ldza",
+      "serviceName": "health",
+      "endpoint": "/api/health",
+      "method": "GET",
+      "statusCode": 200,
+      "durationMs": 2,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797638157383
+    },
+    {
+      "id": "mxtmjz05_81o0mj",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 0,
+      "source": "server_live",
+      "sessionId": "qs_mxtlqa48_i9yxty1m",
+      "createdAtMs": 1797636829685
+    },
+    {
+      "id": "mxtmjyx6_xmk1gf",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 0,
+      "source": "server_live",
+      "sessionId": "qs_mxtlqa48_i9yxty1m",
+      "createdAtMs": 1797636829579
+    },
+    {
+      "id": "mxtlst0v_uhvv49",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "qs_mxtlqa48_i9yxty1m",
+      "createdAtMs": 1797635562223
+    },
+    {
+      "id": "mxtlssx7_yn01by",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "qs_mxtlqa48_i9yxty1m",
+      "createdAtMs": 1797635562091
+    },
+    {
+      "id": "mxtlqasn_n3y7q3",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 304,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "qs_mxtlqa48_i9yxty1m",
+      "createdAtMs": 1797635445287
+    },
+    {
+      "id": "mxtlqape_kxt6fo",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 200,
+      "durationMs": 3,
+      "source": "server_live",
+      "sessionId": "qs_mxtlqa48_i9yxty1m",
+      "createdAtMs": 1797635445170
+    },
+    {
+      "id": "mxtkoegs_pvasnq",
+      "serviceName": "format",
+      "endpoint": "/api/format/themes",
+      "method": "GET",
+      "statusCode": 200,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797633677116
+    },
+    {
+      "id": "mxtkoega_nyupea",
+      "serviceName": "health",
+      "endpoint": "/api/health",
+      "method": "GET",
+      "statusCode": 200,
+      "durationMs": 4,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797633677098
+    }
+  ]
+}

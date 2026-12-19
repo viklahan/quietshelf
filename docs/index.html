@@ -197,8 +197,9 @@
       .hero-plate img {
         width: 100%;
         height: 100%;
-        min-height: 340px;
+        min-height: 320px;
         object-fit: cover;
+        object-position: top center;
         display: block;
       }
 
@@ -262,13 +263,16 @@
 
       .plate img {
         width: 100%;
-        height: 240px;
+        aspect-ratio: 16 / 10;
+        height: auto;
         object-fit: cover;
+        object-position: top center;
         display: block;
       }
 
       .plate.wide img {
-        height: 410px;
+        aspect-ratio: 16 / 10;
+        height: auto;
       }
 
       .plate figcaption {
@@ -552,8 +556,8 @@
         </div>
         <div class="hero-plate">
           <img
-            src="./assets/qs_showcase_hero.jpg"
-            alt="Quiet Shelf lamplit writing room desk with open literary novel"
+            src="./assets/qs_shot_home.png"
+            alt="Quiet Shelf live Home screen with interactive 360-degree antique parchment and brass Service Globe"
           />
         </div>
       </section>
@@ -579,40 +583,50 @@
 
       <section id="gallery">
         <div class="section-head">
-          <h2>Studio Showcase</h2>
-          <span class="section-meta">Click any plate to inspect full screen</span>
+          <h2>Application Screenshots</h2>
+          <span class="section-meta">Actual live captures · Click any screenshot to inspect full screen</span>
         </div>
         <div class="gallery">
-          <figure class="plate wide" data-src="./assets/qs_showcase_globe.jpg" data-title="360° Antique Library Service Globe">
-            <img src="./assets/qs_showcase_globe.jpg" alt="Antique parchment and brass 3D library globe planted with five cloth studio flags" />
-            <figcaption>
-              <h3>360° Antique Library Service Globe</h3>
-              <p>
-                Replaces static home tiles with a turnable antique parchment and brushed-brass
-                library globe planted with five cloth flags around the world—Edinburgh (Format),
-                Kyoto (Blurb), New York (Scout), Buenos Aires (Promote), and Cape Town (Story Map).
-              </p>
-            </figcaption>
-          </figure>
-          <figure class="plate" data-src="./assets/qs_showcase_format.jpg" data-title="Format — EPUB 3 & OpenBook Reader">
-            <img src="./assets/qs_showcase_format.jpg" alt="Open hardback novel next to e-reader" />
+          <figure class="plate" data-src="./assets/qs_shot_format.png" data-title="Format Studio — EPUB 3 Book Builder">
+            <img src="./assets/qs_shot_format.png" alt="Quiet Shelf Format Studio screenshot showing manuscript upload, title/author, and literary themes" />
             <figcaption>
               <h3>Format Studio</h3>
               <p>Convert .txt, .rtf, and .docx manuscripts into EPUB 3 archives with embedded literary typography.</p>
             </figcaption>
           </figure>
-          <figure class="plate" data-src="./assets/qs_showcase_storymap.jpg" data-title="Story Map — Corkboard & Threads">
-            <img src="./assets/qs_showcase_storymap.jpg" alt="Lamplit writer's corkboard with gold and burgundy threads" />
+          <figure class="plate" data-src="./assets/qs_shot_blurb.png" data-title="Blurb Studio — Back-Cover Copy & Jacket">
+            <img src="./assets/qs_shot_blurb.png" alt="Quiet Shelf Blurb Studio screenshot showing live back-cover paperback jacket preview and takes" />
             <figcaption>
-              <h3>Story Map Corkboard</h3>
-              <p>Pin cast members, trace relationship strings, edit character texture, and export to Notion.</p>
+              <h3>Blurb Studio</h3>
+              <p>Draft three back-cover copy takes, taglines, query paragraphs, and store keywords on a live jacket preview.</p>
             </figcaption>
           </figure>
-          <figure class="plate" data-src="./assets/qs_showcase_promote.jpg" data-title="Promote & Blurb Studio Desk">
-            <img src="./assets/qs_showcase_promote.jpg" alt="Author's desk with condenser microphone and storyboard cards" />
+          <figure class="plate" data-src="./assets/qs_shot_promote.png" data-title="Promote Studio — Trailer Shot List">
+            <img src="./assets/qs_shot_promote.png" alt="Quiet Shelf Promote Studio screenshot showing streamed scene shot cards and search chips" />
             <figcaption>
-              <h3>Promote &amp; Blurb</h3>
-              <p>Draft back-cover jackets, stream scene shot lists, build 1280×720 thumbnails, and export WAV tracks.</p>
+              <h3>Promote Studio</h3>
+              <p>Stream scene-by-scene trailer shot lists with editable stock chips, Thumbnail Studio, and WAV narration.</p>
+            </figcaption>
+          </figure>
+          <figure class="plate" data-src="./assets/qs_shot_storymap.png" data-title="Story Map — Character Corkboard & Threads">
+            <img src="./assets/qs_shot_storymap.png" alt="Quiet Shelf Story Map screenshot showing pinned character cards and SVG relationship threads" />
+            <figcaption>
+              <h3>Story Map</h3>
+              <p>Pin characters on a draggable corkboard, inspect roles and relationship strings, and export to Notion.</p>
+            </figcaption>
+          </figure>
+          <figure class="plate" data-src="./assets/qs_shot_scout.png" data-title="Scout Studio — Reader Question Harvest">
+            <img src="./assets/qs_shot_scout.png" alt="Quiet Shelf Scout Studio screenshot showing topic seeds, harvested questions, and editorial prompt" />
+            <figcaption>
+              <h3>Scout Studio</h3>
+              <p>Harvest recurring reader questions from topic seeds, download Markdown material, and synthesize angles.</p>
+            </figcaption>
+          </figure>
+          <figure class="plate" data-src="./assets/qs_shot_help.png" data-title="Help Page — Studio Handbook & API Guide">
+            <img src="./assets/qs_shot_help.png" alt="Quiet Shelf Help page screenshot showing documentation gallery, studio guides, and typography" />
+            <figcaption>
+              <h3>Help &amp; Handbook</h3>
+              <p>Interactive 5-studio guide, live application gallery, typeface specimens, and copyable API reference.</p>
             </figcaption>
           </figure>
         </div>
