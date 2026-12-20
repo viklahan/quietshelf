@@ -135,3 +135,10 @@ def test_promote_new_piece_clears_the_error():
     clear_all = page[page.index("function clearAll"):]
     clear_all = clear_all[:clear_all.index("\n  }\n")]
     assert "setError('')" in clear_all
+
+
+def test_narrate_shows_the_story_and_follows_the_voice():
+    src = (WEB / "src" / "pages" / "NarrateStudio.tsx").read_text(encoding="utf-8")
+    assert "TextSplitterStream" in src      # sentence-by-sentence: measured boundaries
+    assert "buildTimeline(" in src and "wordAt(" in src
+    assert "qs-readalong" in src

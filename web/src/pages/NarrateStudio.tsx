@@ -1,6 +1,11 @@
 import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import type { ShotListCard } from '../types';
+import { buildTimeline, wordAt, type SpokenSegment, type SpokenSentence, type TimedWord } from '../readAlong';
+
+// Silence the full track puts between segments; the read-along timeline
+// uses the same value, so the two cannot drift apart.
+const QS_SEGMENT_GAP_S = 0.35;
 
 // Narration runs Kokoro-82M ENTIRELY in the browser via kokoro-js: no server,
 // no API key, no quota. The model (~86MB quantized) downloads once from the
@@ -19,12 +24,12 @@ const QS_NARRATE_VOICES = [
 // freezes or OOM-crashes the tab. Built from a string so the bundler leaves
 // the CDN import alone.
 const QS_NARRATE_WORKER_SRC = [
-  'let tts = null;',
+  'let tts = null, mod = null;',
   'self.onmessage = async (e) => {',
   '  const msg = e.data;',
   '  try {',
   "    if (msg.type === 'load') {",
-  "      const mod = await import('" + QS_KOKORO_CDN + "');",
+  "      mod = await import('" + QS_KOKORO_CDN + "');",
   '      const opts = { progress_callback: (p) => {',
   "        if (p && p.status === 'progress' && p.total) {",
   "          self.postMessage({ type: 'progress', pct: Math.round((p.loaded / p.total) * 100) });",
@@ -39,14 +44,28 @@ const QS_NARRATE_WORKER_SRC = [
   '      if (!ready) throw lastErr;',
   "      self.postMessage({ type: 'ready', device: ready.device || 'wasm', dtype: ready.dtype });",
   "    } else if (msg.type === 'generate') {",
-  '      const audio = await tts.generate(msg.text, { voice: msg.voice });',
-  '      const data = audio.audio;',
+  // Sentence by sentence, so each sentence's audio length is measured: the
+  // read-along's anchors. close() matters: an open splitter waits forever.
+  '      const splitter = new mod.TextSplitterStream();',
+  '      splitter.push(msg.text);',
+  '      splitter.close();',
+  '      const parts = [], sentences = [];',
+  '      let sampleRate = 24000, n = 0;',
+  '      for await (const c of tts.stream(splitter, { voice: msg.voice })) {',
+  '        const d = c.audio.audio;',
+  '        sampleRate = c.audio.sampling_rate || sampleRate;',
+  '        parts.push(d); n += d.length;',
+  '        sentences.push({ text: c.text, seconds: d.length / sampleRate });',
+  '      }',
+  '      const data = new Float32Array(n);',
+  '      let at = 0;',
+  '      for (const d of parts) { data.set(d, at); at += d.length; }',
   '      let peak = 0;',
   '      for (let i = 0; i < data.length; i += 50) { const v = Math.abs(data[i]); if (v > peak) peak = v; }',
   '      if (!data.length || !isFinite(peak) || peak < 1e-5) {',
   "        throw new Error('The engine produced silent audio (peak=' + peak + '). Reload the page to retry; if it persists, your GPU driver may not support this model.');",
   '      }',
-  "      self.postMessage({ type: 'audio', id: msg.id, sampleRate: audio.sampling_rate || 24000, audio: data, peak: peak }, [data.buffer]);",
+  "      self.postMessage({ type: 'audio', id: msg.id, sampleRate: sampleRate, audio: data, peak: peak, sentences: sentences }, [data.buffer]);",
   '    }',
   '  } catch (err) {',
   "    self.postMessage({ type: 'error', id: msg.id, message: (err && err.message) || String(err) });",
@@ -62,6 +81,7 @@ interface WorkerReply {
   dtype?: string;
   sampleRate?: number;
   audio?: Float32Array;
+  sentences?: SpokenSentence[];
   message?: string;
 }
 
@@ -143,6 +163,7 @@ interface NarrateClip {
   url: string;
   seconds: number;
   index: number;
+  offset: number; // where this clip starts inside the full track
 }
 
 export function NarrateStudio({
@@ -169,6 +190,26 @@ export function NarrateStudio({
   const cancelRef = React.useRef(false);
   const audioElsRef = React.useRef<Array<HTMLAudioElement | null>>([]);
   const urlsRef = React.useRef<string[]>([]);
+  const [timeline, setTimeline] = React.useState<TimedWord[]>([]);
+  const [active, setActive] = React.useState(-1);
+  const rafRef = React.useRef(0);
+  const wordElsRef = React.useRef<Array<HTMLSpanElement | null>>([]);
+
+  // Follow whichever player is playing, every frame: 'timeupdate' fires only
+  // ~4x a second, too coarse to land on a word.
+  function follow(el: HTMLAudioElement, offset: number) {
+    cancelAnimationFrame(rafRef.current);
+    const tick = () => {
+      setActive(wordAt(timeline, el.currentTime + offset));
+      if (!el.paused && !el.ended) rafRef.current = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  React.useEffect(() => {
+    if (active < 0) return;
+    wordElsRef.current[active]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [active]);
 
   function soloPlay(e: React.SyntheticEvent<HTMLAudioElement>) {
     audioElsRef.current.forEach((el) => {
@@ -184,6 +225,7 @@ export function NarrateStudio({
 
   React.useEffect(() => {
     return () => {
+      cancelAnimationFrame(rafRef.current);
       urlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       urlsRef.current = [];
       // The worker singleton intentionally survives unmount.
@@ -244,6 +286,9 @@ export function NarrateStudio({
       setPhase('generating');
       const outClips: NarrateClip[] = [];
       const buffers: Float32Array[] = [];
+      const spoken: SpokenSegment[] = [];
+      setTimeline([]);
+      setActive(-1);
       let sampleRate = 24000;
 
       for (let i = 0; i < segments.length; i++) {
@@ -262,10 +307,15 @@ export function NarrateStudio({
         const clipUrl = URL.createObjectURL(floatToWavBlob(data, sampleRate));
         urlsRef.current.push(clipUrl);
         buffers.push(data);
-        outClips.push({ url: clipUrl, seconds, index: segments[i].index });
+        spoken.push({ index: segments[i].index, sentences: res.sentences || [{ text, seconds }] });
+        outClips.push({ url: clipUrl, seconds, index: segments[i].index, offset: 0 });
       }
 
-      const gap = new Float32Array(Math.round(sampleRate * 0.35));
+      const gap = new Float32Array(Math.round(sampleRate * QS_SEGMENT_GAP_S));
+      const tl = buildTimeline(spoken, gap.length / sampleRate);
+      outClips.forEach((c) => {
+        c.offset = tl.find((w) => w.segment === c.index)?.start ?? 0;
+      });
       let total = 0;
       buffers.forEach((b, i) => {
         total += b.length + (i < buffers.length - 1 ? gap.length : 0);
@@ -284,6 +334,7 @@ export function NarrateStudio({
       const stitchedUrl = URL.createObjectURL(floatToWavBlob(full, sampleRate));
       urlsRef.current.push(stitchedUrl);
       setClips(outClips);
+      setTimeline(tl);
       setFullUrl(stitchedUrl);
       setPhase('done');
       setProgress('');
@@ -370,6 +421,41 @@ export function NarrateStudio({
         </p>
       ) : null}
 
+      <div className="qs-readalong" aria-label="Your story">
+        {timeline.length
+          ? segments.map((seg) => {
+              const words = timeline
+                .map((w, i) => ({ w, i }))
+                .filter(({ w }) => w.segment === seg.index);
+              if (!words.length) return null;
+              return (
+                <p key={seg.index} className="qs-readalong__seg">
+                  <span className="qs-readalong__num">{String(seg.index).padStart(2, '0')}</span>
+                  {words.map(({ w, i }) => (
+                    <React.Fragment key={i}>
+                      <span
+                        ref={(el) => {
+                          wordElsRef.current[i] = el;
+                        }}
+                        className={`qs-readalong__w${i === active ? ' qs-readalong__w--on' : ''}`}
+                      >
+                        {w.word}
+                      </span>{' '}
+                    </React.Fragment>
+                  ))}
+                </p>
+              );
+            })
+          : segments
+              .filter((seg) => (seg.excerpt || '').trim())
+              .map((seg) => (
+                <p key={seg.index} className="qs-readalong__seg">
+                  <span className="qs-readalong__num">{String(seg.index).padStart(2, '0')}</span>
+                  {seg.excerpt}
+                </p>
+              ))}
+      </div>
+
       {phase !== 'done' ? (
         <div
           className="qs-actionrow"
@@ -413,7 +499,11 @@ export function NarrateStudio({
               src={fullUrl}
               style={{ width: '100%' }}
               ref={regAudio(0)}
-              onPlay={soloPlay}
+              onPlay={(e) => {
+                soloPlay(e);
+                follow(e.currentTarget, 0);
+              }}
+              onSeeked={(e) => follow(e.currentTarget, 0)}
             />
             <div
               className="qs-actionrow"
@@ -443,7 +533,16 @@ export function NarrateStudio({
                 <span className="qs-thumbcard__name">
                   {String(c.index).padStart(2, '0')} · {c.seconds.toFixed(1)}s
                 </span>
-                <audio controls src={c.url} ref={regAudio(c.index)} onPlay={soloPlay} />
+                <audio
+                  controls
+                  src={c.url}
+                  ref={regAudio(c.index)}
+                  onPlay={(e) => {
+                    soloPlay(e);
+                    follow(e.currentTarget, c.offset);
+                  }}
+                  onSeeked={(e) => follow(e.currentTarget, c.offset)}
+                />
                 <button
                   type="button"
                   className="qs-payoff__again"

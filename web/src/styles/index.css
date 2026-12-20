@@ -3115,3 +3115,25 @@ body {
   opacity: 0.55;
   user-select: all;
 }
+
+/* Narrate read-along: the story, with the word being spoken lit. */
+.qs-readalong {
+  max-height: 22rem;
+  overflow-y: auto;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: var(--border-card);
+  border-radius: 10px;
+  line-height: 1.75;
+  color: var(--paper-200);
+}
+.qs-readalong__seg { margin: 0 0 var(--space-3); }
+.qs-readalong__seg:last-child { margin-bottom: 0; }
+.qs-readalong__num {
+  margin-right: var(--space-2);
+  font-size: 0.75em;
+  color: var(--paper-600);
+  font-variant-numeric: tabular-nums;
+}
+.qs-readalong__w { border-radius: 3px; transition: background-color 80ms linear, color 80ms linear; }
+.qs-readalong__w--on { background: var(--wash-ember); color: var(--ember-400); }
