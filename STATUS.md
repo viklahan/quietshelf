@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-08-21. Read this first on any return._
+_Continuity doc. Last updated 2026-12-20. Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -43,8 +43,18 @@ detail does not belong in it.
 # locally: commit + push
 git add -A && git commit -m "..." && git push
 
-# on the server: pull and restart (exact commands in DEPLOY.local.md)
+# on the server, from inside the checkout:
+bash deploy.sh             # origin/main; preflight, switch, health-check, auto-rollback
+bash deploy.sh <commit>    # deploy or roll back to an exact commit
 ```
+
+**Never `git pull && systemctl restart` again.** On 2026-12-20 a Node/Firebase
+app (an AI Studio export) was pushed over `main`; the bare pull deleted `app/`
+and the site served 502 until rolled back by hand. `deploy.sh` imports the
+target with prod's own Python in a throwaway worktree *before* the live
+checkout moves, refuses a changed `requirements.txt` until it's installed
+(`QS_DEPS_OK=1`), and restores the previous commit if `/api/health` doesn't
+come back. That Node app is preserved on branch `ai-studio-app`.
 
 **Two-terminal rule:** the local shell is where `git push` lives; the server
 shell is where systemctl/nginx/certbot live. The server has no push credentials
@@ -62,6 +72,33 @@ by design and doesn't need any.
 
 Promote also opens two sub-studios once a shot list exists: **Thumbnail Studio**
 (1280×720 YouTube thumbnails) and **Narrate** (voice-over drafting).
+
+## Shipped 2026-12-20 — the overwrite outage, and three holes closed
+
+**Outage.** Four AI Studio commits replaced the Python app on `main` with a
+Node/Firebase one; prod pulled it and 502'd. Restored without rewriting
+history: `fd00575` is a commit whose tree is exactly `2de1f59`; the Node app
+lives on `ai-studio-app`. Prod verified serving a byte-identical `index.html`.
+Prevention: `deploy.sh` (above), exercised against eight simulated deploys
+including this exact commit, a broken import, a new dependency, and a start
+that never turns healthy (rolled back on its own).
+
+**Security** (`77f266a`, from an automated review of code prod serves):
+- Scout had no `guard` — `/api/scout/synthesize` spent the paid provider quota
+  with no access code and no rate limit. Guard is now router-level.
+- `/api/promote/extract` had no upload cap; now the same `MAX_UPLOAD_MB` 413 as
+  Format, and a corrupt `.docx` is a 415, not a 500.
+- `/api/format/fetch-cover-image` followed redirects anywhere and echoed any
+  content-type. Now https-only, hostname allowlist (userinfo/suffix/port tricks
+  refused), every redirect hop re-checked (max 3), JPEG/PNG/WebP only, 15 MB
+  cap, `nosniff`. Verified live: 12/12 real Unsplash/Pexels/Pixabay photos
+  served with valid JPEG magic bytes.
+
+226 tests pass (17 new).
+
+**Found, not fixed:** Scout's Reddit source 403s from the Legion — no
+`REDDIT_CLIENT_ID/SECRET` in local `.env` (the code already supports OAuth;
+see `reddit.py`). Seeds path works. Prod's Reddit status not checked.
 
 ## Shipped 2026-08-20 (night) — 14x faster, and the config that outlived its reason
 
