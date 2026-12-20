@@ -65,15 +65,17 @@ git worktree add --quiet --detach "$PRE" "$NEW" || die "could not stage $NEW"
 [ -f "$PRE/app/main.py" ] || die "target has no app/main.py - not the Python app. Live site untouched."
 if ! git diff --quiet "$PREV" "$NEW" -- requirements.txt && [ "${QS_DEPS_OK:-}" != 1 ]; then
   git diff "$PREV" "$NEW" -- requirements.txt | grep -E '^[+-][^+-]' >&2
-  REQ="${TMPDIR:-/tmp}/qs-requirements-${NEW:0:7}.txt"
+  # mktemp: random name, O_EXCL, 0600 - this runs as root, so never a predictable /tmp path.
+  REQ=$(mktemp "${TMPDIR:-/tmp}/qs-requirements-${NEW:0:7}.XXXXXX") || die "mktemp failed"
   git show "$NEW:requirements.txt" > "$REQ"
   die "requirements.txt changed (above). Install them: $PY -m pip install -r $REQ - then rerun as: QS_DEPS_OK=1 bash deploy.sh $TARGET. Live site untouched."
 fi
-if ! (cd "$PRE" && "$PY" -c "import app.main" ) >"$PRE.import.log" 2>&1; then
-  tail -15 "$PRE.import.log" >&2; rm -f "$PRE.import.log"
+LOG=$(mktemp "${TMPDIR:-/tmp}/qs-import.XXXXXX") || die "mktemp failed"
+if ! (cd "$PRE" && "$PY" -c "import app.main" ) >"$LOG" 2>&1; then
+  tail -15 "$LOG" >&2; rm -f "$LOG"
   die "target fails to import with prod's python (above). Live site untouched."
 fi
-rm -f "$PRE.import.log"
+rm -f "$LOG"
 say "preflight passed: app imports cleanly"
 
 # ---- 2. SWITCH --------------------------------------------------------------
