@@ -72,7 +72,12 @@ def _extract_text_from_file(filename: str, content: bytes) -> str:
     if ext == '.docx':
         import io
         import docx
-        doc = docx.Document(io.BytesIO(content))
+        import zipfile
+        try:
+            doc = docx.Document(io.BytesIO(content))
+        except (zipfile.BadZipFile, KeyError, ValueError):
+            # A renamed or corrupt file is the writer's problem to fix, not a 500.
+            raise HTTPException(status_code=415, detail="That .docx file could not be read - it may be corrupt or not really a Word file.")
         # Keep blank paragraphs — they are the writer's thought-group boundaries
         # that the beat chunker relies on. Do NOT filter them out.
         return '\n'.join(p.text for p in doc.paragraphs)
@@ -89,6 +94,12 @@ async def promote_extract(
     the Promote textarea and validate length before streaming.
     """
     content = await file.read()
+    max_bytes = config.max_upload_mb() * 1024 * 1024
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File is larger than the {config.max_upload_mb()} MB limit.",
+        )
     text = _extract_text_from_file(file.filename or 'upload', content)
     text = text.strip()
     word_count = len(text.split())

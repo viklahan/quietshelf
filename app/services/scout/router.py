@@ -8,16 +8,19 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.deps import guard
 from app.providers import registry
 from app.providers.base import ProviderError
 from app.services.scout import reddit, suggest
 
 logger = logging.getLogger("quietshelf.scout")
 
-router = APIRouter(prefix="/api/scout", tags=["scout"])
+# Router-level guard: every Scout endpoint, present and future, gets the access
+# code and the rate limit. Synthesize spends the paid provider quota.
+router = APIRouter(prefix="/api/scout", tags=["scout"], dependencies=[Depends(guard)])
 
 # Synthesis is bring-your-own-prompt: the writer's editorial prompt lives in a
 # textbox (and their browser), never in this codebase. One waterfall call,

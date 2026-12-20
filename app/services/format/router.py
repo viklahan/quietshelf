@@ -5,9 +5,11 @@ import logging
 import shutil
 import tempfile
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 
 from app import config
@@ -24,6 +26,70 @@ from app.services.format.themes import THEMES, get_theme
 logger = logging.getLogger("quietshelf.format")
 
 router = APIRouter(prefix="/api/format", tags=["format"])
+
+# --- Cover-image proxy hardening -------------------------------------------
+# The proxy exists so the browser can embed a stock photo in an EPUB without
+# CORS trouble. It must never become a way to fetch arbitrary URLs from the
+# server, or to serve arbitrary content from our origin.
+_COVER_HOSTS = (
+    "images.unsplash.com",
+    "plus.unsplash.com",
+    "images.pexels.com",
+    "cdn.pixabay.com",
+    "pixabay.com",
+)
+_COVER_TYPES = {"image/jpeg", "image/png", "image/webp"}
+COVER_IMAGE_MAX_BYTES = 15 * 1024 * 1024
+_COVER_MAX_REDIRECTS = 3
+
+
+def _trusted_cover_url(url: str) -> bool:
+    """https, no credentials, no explicit port, hostname on the allowlist."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or parts.username or parts.password or port not in (None, 443):
+        return False
+    return any(host == h or host.endswith("." + h) for h in _COVER_HOSTS)
+
+
+def _image_client() -> httpx.AsyncClient:
+    # Redirects are followed by hand so every hop is re-checked against the
+    # allowlist. Tests replace this factory with a mock transport.
+    return httpx.AsyncClient(timeout=20.0, follow_redirects=False)
+
+
+class _CoverFetchError(Exception):
+    pass
+
+
+async def _fetch_trusted_cover(url: str) -> tuple[bytes, str]:
+    async with _image_client() as client:
+        for _ in range(_COVER_MAX_REDIRECTS + 1):
+            if not _trusted_cover_url(url):
+                raise _CoverFetchError(f"untrusted hop {url[:80]}")
+            async with client.stream("GET", url) as resp:
+                if resp.is_redirect:
+                    url = urljoin(url, resp.headers.get("location", ""))
+                    continue
+                if resp.status_code != 200:
+                    raise _CoverFetchError(f"status {resp.status_code}")
+                ct = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+                if ct not in _COVER_TYPES:
+                    raise _CoverFetchError(f"content-type {ct!r}")
+                declared = resp.headers.get("content-length")
+                if declared and declared.isdigit() and int(declared) > COVER_IMAGE_MAX_BYTES:
+                    raise _CoverFetchError("too large (declared)")
+                body = bytearray()
+                async for chunk in resp.aiter_bytes():
+                    body.extend(chunk)
+                    if len(body) > COVER_IMAGE_MAX_BYTES:
+                        raise _CoverFetchError("too large")
+                return bytes(body), ct
+        raise _CoverFetchError("too many redirects")
 
 
 @router.get("/themes", response_model=ThemeList)
@@ -61,37 +127,24 @@ async def fetch_cover_image(
 ):
     """Download a chosen photo from a trusted image host and return it as
     bytes so the EPUB compiler can embed it without CORS issues.
-    Only Unsplash, Pexels, and Pixabay domains are accepted.
+    Only https Unsplash, Pexels, and Pixabay URLs are accepted, every redirect
+    hop is re-checked, and only JPEG/PNG/WebP up to COVER_IMAGE_MAX_BYTES
+    comes back - served as that image type with nosniff.
     """
-    import httpx
-    from fastapi.responses import Response
-
-    _ALLOWED_HOSTS = (
-        "images.unsplash.com",
-        "plus.unsplash.com",
-        "images.pexels.com",
-        "cdn.pixabay.com",
-        "pixabay.com",
-    )
-    from urllib.parse import urlparse
-    host = urlparse(url).netloc
-    if not any(host == h or host.endswith("." + h) for h in _ALLOWED_HOSTS):
+    if not _trusted_cover_url(url):
         raise HTTPException(status_code=422, detail="Image URL is not from a trusted source.")
-
     try:
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
-            resp = await client.get(url)
-        if resp.status_code != 200:
-            raise HTTPException(status_code=502, detail="Could not fetch the image.")
-        ct = resp.headers.get("content-type", "image/jpeg")
-        return Response(content=resp.content, media_type=ct)
+        content, ct = await _fetch_trusted_cover(url)
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Image fetch timed out.")
-    except HTTPException:
-        raise
-    except Exception as exc:
+    except _CoverFetchError as exc:
+        logger.warning("cover_image_refused url=%s reason=%s", url[:80], exc)
+        raise HTTPException(status_code=502, detail="Could not fetch the image.")
+    except Exception:  # noqa: BLE001
         logger.exception("cover_image_fetch_failed url=%s", url[:80])
         raise HTTPException(status_code=502, detail="Could not fetch the image.")
+    return Response(content=content, media_type=ct,
+                    headers={"X-Content-Type-Options": "nosniff"})
 
 
 def _safe_stem(title: str) -> str:
