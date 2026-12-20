@@ -94,6 +94,8 @@ systemctl restart "$SVC"
 # ---- 3. VERIFY --------------------------------------------------------------
 if healthy; then
   say "LIVE on $(git log -1 --format='%h %s' "$NEW")"
+  build=$(curl -fsS --max-time 3 "$HEALTH" 2>/dev/null | grep -oE '"build" *: *"[^"]+"' | cut -d'"' -f4)
+  say "running build: ${build:-not reported by /api/health}"
   say "rollback if ever needed: bash deploy.sh $(git rev-parse --short "$PREV")"
   exit 0
 fi

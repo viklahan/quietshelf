@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app import config
+from app.version import build_info
 from app.deps import guard
 from app.providers import validate_startup
 from app.services.blurb.router import router as blurb_router
@@ -52,11 +53,19 @@ class RevalidateStaticFiles(StaticFiles):
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     provider = validate_startup()
-    logger.info("startup provider=%s model=%s", provider.name, config.model_name())
+    logger.info("startup build=%s provider=%s model=%s", build_info()["label"], provider.name, config.model_name())
     yield
 
 
-app = FastAPI(title="Quiet Shelf", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="Quiet Shelf", version=build_info()["version"], docs_url=None, redoc_url=None, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def stamp_version(request, call_next):
+    # `curl -s -D- -o /dev/null https://<site>/ | grep -i x-qs-version` answers "what's live?"
+    response = await call_next(request)
+    response.headers["X-QS-Version"] = build_info()["label"]
+    return response
 
 app.add_middleware(
     CORSMiddleware,
@@ -78,6 +87,10 @@ def health() -> dict:
         "status": "ok",
         "provider": config.provider_name(),
         "services": ["format", "blurb", "promote", "storymap", "scout"],
+        "version": build_info()["version"],
+        "commit": build_info()["commit"],
+        "build": build_info()["label"],
+        "commit_date": build_info()["commit_date"],
     }
 
 

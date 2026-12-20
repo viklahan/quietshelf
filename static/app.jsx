@@ -20,6 +20,13 @@ function tabFromLocation() {
 
 function App() {
   const [tab, setTab] = React.useState(tabFromLocation);
+  const [build, setBuild] = React.useState(null);
+
+  // What's running, at a glance. Health is the source; a failed call shows nothing
+  // rather than a guess.
+  React.useEffect(() => {
+    window.QS_API.health().then((h) => setBuild(h.build ? h : null)).catch(() => {});
+  }, []);
 
   // Push a history entry on every tab change so the browser back button
   // navigates between tabs instead of leaving the site entirely.
@@ -87,6 +94,11 @@ function App() {
         </nav>
       </header>
       <main className="qs-main" key={tab}>{view}</main>
+      {build && (
+        <footer className="qs-build" title={build.commit_date ? `Built from ${build.commit} · ${build.commit_date}` : undefined}>
+          v{build.version} · {build.commit}{build.build.endsWith('-dirty') ? ' · modified' : ''}
+        </footer>
+      )}
     </div>
   );
 }
