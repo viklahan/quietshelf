@@ -63,6 +63,15 @@ trap cleanup EXIT
 git worktree add --quiet --detach "$PRE" "$NEW" || die "could not stage $NEW"
 
 [ -f "$PRE/app/main.py" ] || die "target has no app/main.py - not the Python app. Live site untouched."
+# The React UI is built on a dev machine and committed (prod has no Node), so
+# the build must provably match its source. Trees from before web/ existed
+# (rollbacks) carry neither and are fine.
+if [ -d "$PRE/web/src" ]; then
+  [ -f "$PRE/tools/web_build.py" ] || die "target has web/src but no tools/web_build.py to verify its build. Live site untouched."
+  [ -f "$PRE/web/dist/index.html" ] || die "target has web/src but no built web/dist - run python tools/web_build.py on the Legion and commit. Live site untouched."
+  (cd "$PRE" && "$PY" tools/web_build.py --check) >&2 \
+    || die "built UI is stale - run python tools/web_build.py on the Legion and commit. Live site untouched."
+fi
 if ! git diff --quiet "$PREV" "$NEW" -- requirements.txt && [ "${QS_DEPS_OK:-}" != 1 ]; then
   git diff "$PREV" "$NEW" -- requirements.txt | grep -E '^[+-][^+-]' >&2
   # mktemp: random name, O_EXCL, 0600 - this runs as root, so never a predictable /tmp path.
