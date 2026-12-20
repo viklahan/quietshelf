@@ -1,6 +1,6 @@
 [project]
 name = "quiet-shelf"
-version = "1.1.0"
+version = "1.2.0"
 description = "A writer's toolkit: manuscript in, finished sellable things out."
 requires-python = ">=3.11"
 dynamic = ["dependencies"]

@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-20. Read this first on any return._
+_Continuity doc. Last updated 2026-12-20 (1.2.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -72,6 +72,32 @@ by design and doesn't need any.
 
 Promote also opens two sub-studios once a shot list exists: **Thumbnail Studio**
 (1280×720 YouTube thumbnails) and **Narrate** (voice-over drafting).
+
+## Shipped 2026-12-20 (evening) — 1.2.0: the React UI, on the real engine
+
+**What changed.** The AI Studio React design (branch `ai-studio-app`) is now the
+UI, served by the same FastAPI app; the Python API did not change. Its "AI"
+was regex templates and it logged every click to Firestore: all of that is
+gone (`tests/test_web_source.py` keeps it gone). Classic UI stays at
+**`/classic`** for this release as an instant fallback.
+
+**How it ships.** Prod has no Node. The UI is built on the Legion and the build
+is committed: `python tools/web_build.py` (runs `npm --prefix web run build`,
+then stamps `web/dist/.source-hash`). `pytest` and `deploy.sh` preflight refuse
+a stale or half-committed build. Edit `web/src`, rebuild, commit both.
+
+**Found while porting (fixed, see `docs/web-parity.md`, 18 rows observed):**
+- Blurb grounded an *uploaded* book with ANY saved Story Map (classic too).
+  Now judged from the file's extracted text, and name words must be
+  capitalised ("Old Bess" was matching a self-help book's "old").
+- React Narrate played **sine-wave tones** as "narration". Ported classic's
+  in-browser Kokoro TTS.
+- About claimed "runs completely offline" — false. Restored honest copy.
+- Casting links from a loaded map file could carry `javascript:`; filtered.
+- Promote stream dropping mid-run discarded the cards already received.
+
+**Waiting on V:** About still says "free AI tier with a daily request cap"
+(classic's live wording) while prod is on paid Groq since 08-20.
 
 ## Shipped 2026-12-20 — the overwrite outage, and three holes closed
 
@@ -454,6 +480,14 @@ provider fast. Until provider health recovers, prod wants
   on the first truly clean install.
 
 ## Frontend architecture — READ BEFORE EDITING
+
+**Since 1.2.0 the UI is `web/` (React + Vite + TypeScript).** `/` serves
+`web/dist`; `/assets/*` its bundles. Dev: uvicorn on 8090 + `npm --prefix web
+run dev` (Vite proxies `/api` to 8090). Ship: `python tools/web_build.py`,
+commit `web/src` AND `web/dist`. `npm --prefix web run typecheck` before that.
+Pure logic lives in `.ts` files (`grounding.ts`, `safeUrl.ts`, `api.ts`) so
+pytest can run it under Node. The notes below describe the classic UI at
+`/classic`, which retires in 1.2.1.
 
 - **No build system, no package.json.** `static/*.jsx` is loaded by explicit
   `<script>` tags in `static/index.html`, compiled by Babel in the browser,
