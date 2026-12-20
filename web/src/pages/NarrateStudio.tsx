@@ -2,13 +2,109 @@ import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import type { ShotListCard } from '../types';
 
-const QS_NARRATE_MAX = 1000;
+// Narration runs Kokoro-82M ENTIRELY in the browser via kokoro-js: no server,
+// no API key, no quota. The model (~86MB quantized) downloads once from the
+// CDN / HF hub and the browser caches it. Ported from the classic UI.
+const QS_NARRATE_MAX = 1000; // words — narration is for final copies
+const QS_KOKORO_CDN = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm';
+const QS_KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 
 const QS_NARRATE_VOICES = [
-  { id: 'am_michael', label: 'Michael — calm male', baseHz: 146.8, cadence: 2.45 },
-  { id: 'af_heart', label: 'Heart — warm female', baseHz: 207.6, cadence: 2.6 },
-  { id: 'bf_emma', label: 'Emma — British female', baseHz: 220.0, cadence: 2.55 },
+  { id: 'am_michael', label: 'Michael — calm male' },
+  { id: 'af_heart', label: 'Heart — warm female' },
+  { id: 'bf_emma', label: 'Emma — British female' },
 ];
+
+// The TTS engine runs in a WEB WORKER: ONNX inference on the main thread
+// freezes or OOM-crashes the tab. Built from a string so the bundler leaves
+// the CDN import alone.
+const QS_NARRATE_WORKER_SRC = [
+  'let tts = null;',
+  'self.onmessage = async (e) => {',
+  '  const msg = e.data;',
+  '  try {',
+  "    if (msg.type === 'load') {",
+  "      const mod = await import('" + QS_KOKORO_CDN + "');",
+  '      const opts = { progress_callback: (p) => {',
+  "        if (p && p.status === 'progress' && p.total) {",
+  "          self.postMessage({ type: 'progress', pct: Math.round((p.loaded / p.total) * 100) });",
+  '        }',
+  '      } };',
+  "      const attempts = [{ device: 'webgpu', dtype: 'fp32' }, { dtype: 'q8' }];",
+  '      let ready = null, lastErr = null;',
+  '      for (const a of attempts) {',
+  "        try { tts = await mod.KokoroTTS.from_pretrained('" + QS_KOKORO_MODEL + "', Object.assign({}, a, opts)); ready = a; break; }",
+  '        catch (err) { lastErr = err; }',
+  '      }',
+  '      if (!ready) throw lastErr;',
+  "      self.postMessage({ type: 'ready', device: ready.device || 'wasm', dtype: ready.dtype });",
+  "    } else if (msg.type === 'generate') {",
+  '      const audio = await tts.generate(msg.text, { voice: msg.voice });',
+  '      const data = audio.audio;',
+  '      let peak = 0;',
+  '      for (let i = 0; i < data.length; i += 50) { const v = Math.abs(data[i]); if (v > peak) peak = v; }',
+  '      if (!data.length || !isFinite(peak) || peak < 1e-5) {',
+  "        throw new Error('The engine produced silent audio (peak=' + peak + '). Reload the page to retry; if it persists, your GPU driver may not support this model.');",
+  '      }',
+  "      self.postMessage({ type: 'audio', id: msg.id, sampleRate: audio.sampling_rate || 24000, audio: data, peak: peak }, [data.buffer]);",
+  '    }',
+  '  } catch (err) {',
+  "    self.postMessage({ type: 'error', id: msg.id, message: (err && err.message) || String(err) });",
+  '  }',
+  '};',
+].join('\n');
+
+interface WorkerReply {
+  type: 'progress' | 'ready' | 'audio' | 'error';
+  id?: number;
+  pct?: number;
+  device?: string;
+  dtype?: string;
+  sampleRate?: number;
+  audio?: Float32Array;
+  message?: string;
+}
+
+type NarrateWorker = Worker & { __loaded?: boolean; __loadPromise?: Promise<WorkerReply> | null };
+
+// Session-wide singleton: the loaded model survives closing and reopening
+// Narrate, so only the first use in a session pays the load cost.
+let qsNarrateWorker: NarrateWorker | null = null;
+function getWorker(): NarrateWorker {
+  if (qsNarrateWorker) return qsNarrateWorker;
+  const blob = new Blob([QS_NARRATE_WORKER_SRC], { type: 'text/javascript' });
+  qsNarrateWorker = new Worker(URL.createObjectURL(blob), { type: 'module' }) as NarrateWorker;
+  return qsNarrateWorker;
+}
+
+function workerCall(
+  w: NarrateWorker,
+  msg: { type: 'load' } | { type: 'generate'; id: number; text: string; voice: string },
+  onProgress?: (pct: number) => void,
+): Promise<WorkerReply> {
+  return new Promise((resolve, reject) => {
+    function handler(e: MessageEvent<WorkerReply>) {
+      const d = e.data;
+      if (d.type === 'progress') {
+        onProgress?.(d.pct || 0);
+        return;
+      }
+      const id = 'id' in msg ? msg.id : undefined;
+      if (id !== undefined && d.id !== undefined && d.id !== id) return;
+      if (d.type === 'error') {
+        w.removeEventListener('message', handler);
+        reject(new Error(d.message || 'Narration failed.'));
+      } else if (d.type === (msg.type === 'load' ? 'ready' : 'audio')) {
+        // A call resolves ONLY on its own reply type: a late 'ready' must
+        // never answer a pending 'generate' (the 2de1f59 warm-up race).
+        w.removeEventListener('message', handler);
+        resolve(d);
+      }
+    }
+    w.addEventListener('message', handler);
+    w.postMessage(msg);
+  });
+}
 
 function floatToWavBlob(float32: Float32Array, sampleRate: number): Blob {
   const len = float32.length;
@@ -43,49 +139,6 @@ function countWords(t: string): number {
   return (t || '').trim().split(/\s+/).filter(Boolean).length;
 }
 
-/**
- * Deterministic offline browser-local WAV timing track synthesizer.
- * Creates a calm, warm acoustic cadence track whose exact duration matches
- * natural spoken timing for the segment's words and voice profile, allowing
- * real audio preview, WAV download, and timeline synchronization completely offline.
- */
-function synthesizeOfflineSegment(
-  text: string,
-  voiceId: string,
-  sampleRate = 22050
-): Float32Array {
-  const profile = QS_NARRATE_VOICES.find((v) => v.id === voiceId) || QS_NARRATE_VOICES[0];
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const seconds = Math.max(1.8, Number((words.length / profile.cadence).toFixed(2)));
-  const totalSamples = Math.round(seconds * sampleRate);
-  const pcm = new Float32Array(totalSamples);
-
-  const scaleRatios = [1.0, 1.122, 1.25, 1.335, 1.5, 1.189];
-  const wordLenSamples = Math.max(1, Math.floor(totalSamples / Math.max(1, words.length)));
-
-  for (let wIdx = 0; wIdx < words.length; wIdx++) {
-    const w = words[wIdx];
-    const start = wIdx * wordLenSamples;
-    const end = Math.min(totalSamples, start + wordLenSamples);
-    const ratio = scaleRatios[(w.length + wIdx) % scaleRatios.length];
-    const freq = profile.baseHz * ratio;
-    const hasPause = /[.,;:!?—]$/.test(w);
-    const activeLen = Math.floor((end - start) * (hasPause ? 0.68 : 0.85));
-
-    for (let i = 0; i < activeLen && start + i < totalSamples; i++) {
-      const t = i / sampleRate;
-      const env =
-        Math.sin((Math.PI * i) / Math.max(1, activeLen)) *
-        Math.exp((-1.6 * i) / Math.max(1, activeLen));
-      const fundamental = Math.sin(2 * Math.PI * freq * t);
-      const harmonic = 0.25 * Math.sin(2 * Math.PI * freq * 2 * t);
-      const warmth = 0.12 * Math.sin(2 * Math.PI * freq * 0.5 * t);
-      pcm[start + i] = 0.18 * env * (fundamental + harmonic + warmth);
-    }
-  }
-  return pcm;
-}
-
 interface NarrateClip {
   url: string;
   seconds: number;
@@ -107,12 +160,12 @@ export function NarrateStudio({
   );
 
   const [voice, setVoice] = React.useState(QS_NARRATE_VOICES[0].id);
-  const [phase, setPhase] = React.useState<'idle' | 'generating' | 'done' | 'error'>('idle');
+  const [phase, setPhase] = React.useState<'idle' | 'loading' | 'generating' | 'done' | 'error'>('idle');
   const [progress, setProgress] = React.useState('');
   const [error, setError] = React.useState('');
   const [clips, setClips] = React.useState<NarrateClip[]>([]);
   const [fullUrl, setFullUrl] = React.useState('');
-  const [engine, setEngine] = React.useState('offline cadence studio · local wav');
+  const [engine, setEngine] = React.useState('');
   const cancelRef = React.useRef(false);
   const audioElsRef = React.useRef<Array<HTMLAudioElement | null>>([]);
   const urlsRef = React.useRef<string[]>([]);
@@ -133,36 +186,78 @@ export function NarrateStudio({
     return () => {
       urlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       urlsRef.current = [];
+      // The worker singleton intentionally survives unmount.
     };
+  }, []);
+
+  // ONE model load per worker, shared by the warm-up and by Generate:
+  // pressing Generate mid-warm-up joins the load already running.
+  function ensureLoaded(w: NarrateWorker): Promise<WorkerReply> {
+    if (!w.__loadPromise) {
+      w.__loadPromise = workerCall(w, { type: 'load' }, (pct) =>
+        setProgress(`Downloading voice model… ${pct}%`),
+      ).then(
+        (ready) => {
+          w.__loaded = true;
+          return ready;
+        },
+        (err) => {
+          w.__loadPromise = null;
+          throw err;
+        },
+      );
+    }
+    return w.__loadPromise;
+  }
+
+  // Warm the model the moment the studio opens.
+  React.useEffect(() => {
+    const w = getWorker();
+    if (w.__loaded) return;
+    setProgress('Preparing the voice…');
+    ensureLoaded(w)
+      .then((ready) => {
+        setEngine(`${ready.device || 'wasm'} · ${ready.dtype || ''}`);
+        setProgress('');
+      })
+      .catch(() => setProgress(''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function generate(voiceArg?: string) {
     const useVoice = typeof voiceArg === 'string' ? voiceArg : voice;
     setError('');
     cancelRef.current = false;
-    setPhase('generating');
 
     // Clean up prior object URLs
     urlsRef.current.forEach((u) => URL.revokeObjectURL(u));
     urlsRef.current = [];
 
     try {
+      const w = getWorker();
+      if (!w.__loaded) {
+        setPhase('loading');
+        setProgress('Loading the voice model (first time only)…');
+        const ready = await ensureLoaded(w);
+        setEngine(`${ready.device || 'wasm'} · ${ready.dtype || ''}`);
+      }
+      setPhase('generating');
       const outClips: NarrateClip[] = [];
       const buffers: Float32Array[] = [];
-      const sampleRate = 22050;
+      let sampleRate = 24000;
 
       for (let i = 0; i < segments.length; i++) {
         if (cancelRef.current) {
           setPhase('idle');
           return;
         }
-        setProgress(`Timing & rendering segment ${i + 1} of ${segments.length}…`);
+        setProgress(`Narrating segment ${i + 1} of ${segments.length}…`);
         const text = (segments[i].excerpt || '').trim();
         if (!text) continue;
 
-        // Yield briefly so the progress indicator renders smoothly
-        await new Promise((r) => setTimeout(r, 35));
-        const data = synthesizeOfflineSegment(text, useVoice, sampleRate);
+        const res = await workerCall(w, { type: 'generate', id: i, text, voice: useVoice });
+        const data = res.audio as Float32Array; // transferred from the worker
+        sampleRate = res.sampleRate || sampleRate;
         const seconds = data.length / sampleRate;
         const clipUrl = URL.createObjectURL(floatToWavBlob(data, sampleRate));
         urlsRef.current.push(clipUrl);
@@ -190,7 +285,6 @@ export function NarrateStudio({
       urlsRef.current.push(stitchedUrl);
       setClips(outClips);
       setFullUrl(stitchedUrl);
-      setEngine('offline cadence studio · local wav');
       setPhase('done');
       setProgress('');
       onDurations?.(outClips.map((c) => ({ index: c.index, seconds: c.seconds })));
@@ -220,7 +314,7 @@ export function NarrateStudio({
   }
 
   const overCap = totalWords > QS_NARRATE_MAX;
-  const busy = phase === 'generating';
+  const busy = phase === 'loading' || phase === 'generating';
 
   return (
     <div className="qs-page">
@@ -230,7 +324,7 @@ export function NarrateStudio({
           Back to shot list
         </button>
         <p className="qs-lead" style={{ margin: 0 }}>
-          Narrate your piece. Audio renders locally in your browser — nothing is uploaded, nothing is paid.
+          Narrate your piece. The voice runs in your browser — nothing is uploaded, nothing is paid.
         </p>
       </div>
 
@@ -266,6 +360,7 @@ export function NarrateStudio({
       {engine ? (
         <p className="qs-quiethint" style={{ margin: '0 0 var(--space-3)' }}>
           Engine: {engine}
+          {engine.includes('q8') ? ' — reduced quality; a WebGPU-capable browser sounds much better' : ''}
         </p>
       ) : null}
       {error ? (
@@ -361,7 +456,7 @@ export function NarrateStudio({
             ))}
           </div>
           <p className="qs-quiethint">
-            Segment timings on your shot list now reflect the rendered narration.
+            Segment timings on your shot list now reflect the real narration.
           </p>
         </div>
       )}

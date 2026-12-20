@@ -6,9 +6,9 @@ import {
   GroundRow,
   Tooltip,
   loadLastMap,
-  mapFitsText,
   useKeptDraft,
 } from '../components/SharedUi';
+import { mapFitsSource } from '../grounding';
 import * as api from '../api';
 import type { BlurbResult, KeptBlurb } from '../types';
 
@@ -85,6 +85,10 @@ export function BlurbPage() {
   const [phase, setPhase] = React.useState<'compose' | 'becoming' | 'done'>('compose');
   const [text, setText] = useKeptDraft('qs.draft.blurb');
   const [file, setFile] = React.useState<File | null>(null);
+  // The uploaded file's extracted text, used only to decide whether the saved
+  // Story Map belongs to this book. null = not read yet (or unreadable).
+  const [fileText, setFileText] = React.useState<string | null>(null);
+  const fileTokenRef = React.useRef<File | null>(null);
   const [tone, setTone] = React.useState('warm');
   const [length, setLength] = React.useState('medium');
   const [error, setError] = React.useState('');
@@ -113,10 +117,22 @@ export function BlurbPage() {
     }
     setError('');
     setFile(f);
+    setFileText(null);
+    fileTokenRef.current = f;
+    api
+      .promoteExtract(f)
+      .then((res) => {
+        if (fileTokenRef.current === f) setFileText(res.text || '');
+      })
+      .catch(() => {
+        /* unreadable here: the map simply won't ground; /api/blurb still reads the file */
+      });
   }
 
   function clearFile() {
     setFile(null);
+    setFileText(null);
+    fileTokenRef.current = null;
     if (fileRef.current) fileRef.current.value = '';
   }
 
@@ -125,7 +141,7 @@ export function BlurbPage() {
       setError('There’s not enough here yet. Paste a few paragraphs (50+ words), or bring the file.');
       return;
     }
-    const grounding = useMap && gmap && mapFitsText(gmap, file ? '' : text) ? gmap : null;
+    const grounding = useMap && gmap && mapFitsSource(gmap, text, !!file, fileText) ? gmap : null;
     setError('');
     setResult(null);
     setPhase('becoming');
@@ -312,6 +328,8 @@ export function BlurbPage() {
               setPhase('compose');
               setText('');
               setFile(null);
+              setFileText(null);
+              fileTokenRef.current = null;
               setResult(null);
               setGroundedBy(null);
               if (fileRef.current) fileRef.current.value = '';
@@ -403,7 +421,7 @@ export function BlurbPage() {
             <span>draft kept</span>
           </div>
         ) : null}
-        {gmap && mapFitsText(gmap, file ? '' : text) ? (
+        {gmap && mapFitsSource(gmap, text, !!file, fileText) ? (
           <GroundRow map={gmap} use={useMap} onChange={setUseMap} />
         ) : null}
         {error ? (

@@ -75,3 +75,36 @@ def test_casting_links_pass_through_safe_url():
     assert "cleanCastings(" in promote and "safeHttpUrl(" in promote
     assert "JSON.stringify(m.castings)" not in storymap
     assert "cleanCastings(m.castings)" in storymap
+
+
+def test_blurb_grounding_reads_uploaded_file_text():
+    # Review Focus 1: an uploaded file must be judged by its extracted text.
+    blurb = (WEB / "src" / "pages" / "BlurbPage.tsx").read_text(encoding="utf-8")
+    assert "file ? '' : text" not in blurb
+    assert blurb.count("mapFitsSource(") >= 2  # the run and the toggle
+    assert "promoteExtract(" in blurb
+
+
+def test_narrate_speaks_instead_of_faking_audio():
+    # The AI Studio port shipped sine-wave tones labelled as narration.
+    src = (WEB / "src" / "pages" / "NarrateStudio.tsx").read_text(encoding="utf-8")
+    for fake in ["synthesizeOfflineSegment", "offline cadence", "baseHz"]:
+        assert fake not in src, fake
+    assert "KokoroTTS.from_pretrained" in src
+    assert "new Worker(" in src  # ONNX on the main thread freezes the tab
+
+
+def test_help_curl_examples_match_the_python_api():
+    help_src = (WEB / "src" / "pages" / "HelpPage.tsx").read_text(encoding="utf-8")
+    assert "localhost:3000" not in help_src  # the Express dev server is gone
+    assert "length=standard" not in help_src  # Python: short | medium | full
+    assert '"text=@' not in help_src  # files go in the `file` field
+
+
+def test_ui_copy_does_not_claim_offline_ai():
+    # Blurb, Promote, Story Map and Scout send text to the provider waterfall.
+    for f in _web_text_files():
+        text = f.read_text(encoding="utf-8").lower()
+        for claim in ["runs completely offline", "offline studio mode",
+                      "without sending your manuscript", "offline engine mode"]:
+            assert claim not in text, f"{f.name}: {claim}"

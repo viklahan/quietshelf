@@ -257,16 +257,25 @@ export function AboutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         <p className="qs-home__intro">
           A free, open-source toolkit for the parts of finishing a book that have nothing to do with
           writing it — the formatting, the blurb, the promotion, the keeping-track. Five quiet
-          tools. No accounts. Runs completely offline with zero external API keys required.
+          tools. No accounts. No cost to run on a free model key.
         </p>
       </div>
 
       <p className="qs-note" style={{ marginTop: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
         <Icon name="circle-alert" size={16} />
         <span>
-          This instance runs in offline studio mode: Format builds real EPUB 3 files with embedded
-          fonts, and Blurb, Promote, Story Map, and Scout analyze your writing locally without
-          sending your manuscript to external APIs.
+          Blurb, Promote, and Story Map run on a free AI tier with a daily request cap that resets
+          every 24 hours. If it runs dry, just wait for the reset. Self-hosting{' '}
+          <a
+            className="qs-casting__link"
+            href="https://github.com/viklahan/quietshelf"
+            target="_blank"
+            rel="noreferrer"
+          >
+            your own copy
+          </a>
+          ? Switch <code>LLM_PROVIDER</code> in <code>.env</code> to Gemini or Ollama. Format needs no
+          AI at all and always works.
         </span>
       </p>
 

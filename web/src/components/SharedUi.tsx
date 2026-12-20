@@ -47,27 +47,7 @@ export function saveLastMap(m: StoryMapData): void {
   }
 }
 
-const QS_NAME_NOISE: Record<string, number> = {
-  the: 1,
-  mr: 1,
-  mrs: 1,
-  ms: 1,
-  dr: 1,
-  sir: 1,
-  and: 1,
-};
-
-export function mapFitsText(map: StoryMapData | null, text: string): boolean {
-  if (!map || map.fabricated || !text || !text.trim()) return true;
-  const hay = ' ' + text.toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ') + ' ';
-  return (map.characters || []).some((c) =>
-    String(c.name || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ')
-      .split(' ')
-      .some((w) => w.length >= 3 && !QS_NAME_NOISE[w] && hay.indexOf(' ' + w + ' ') !== -1)
-  );
-}
+export { mapFitsText } from '../grounding';
 
 export function GroundRow({
   map,
