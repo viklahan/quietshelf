@@ -53,3 +53,15 @@ def test_no_firebase_config_files():
              "firestore.rules", "firestore.rules.test.ts"]
     present = [str(d / n) for d in (ROOT, WEB) for n in names if (d / n).exists()]
     assert present == []
+
+
+def test_format_page_has_no_inspect_flow():
+    # Python's Format does not perform the cleaning the inspect report
+    # describes, so the report would misstate what the EPUB contains.
+    page = (WEB / "src" / "pages" / "FormatPage.tsx").read_text(encoding="utf-8")
+    for needle in ["inspectManuscript", "ManuscriptInspectResult",
+                   "cleanMarkdown", "Inspect structure"]:
+        assert needle not in page, needle
+    callers = [p.relative_to(ROOT).as_posix() for p in _web_text_files()
+               if "/api/format/inspect" in p.read_text(encoding="utf-8")]
+    assert callers == []

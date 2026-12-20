@@ -22,66 +22,6 @@ export interface CoverSuggestion {
   search_term: string;
 }
 
-export interface ManuscriptTitlePageInfo {
-  title: string;
-  subtitle: string;
-  byLine: string;
-  author: string;
-  dedication: string;
-  rawLines: string[];
-}
-
-export interface ManuscriptHeadingSummary {
-  title: string;
-  level: 1 | 2;
-  foundBy: 'style' | 'contents' | 'new-page' | 'page-name';
-  category: 'frontmatter' | 'part' | 'body' | 'backmatter' | 'uncategorized';
-  semanticRole: string;
-}
-
-export interface ManuscriptRemovedSummary {
-  kind:
-    | 'page_numbers'
-    | 'running_headers_footers'
-    | 'table_of_contents'
-    | 'draft_notes'
-    | 'contact_lines';
-  label: string;
-  count: number;
-  firstExample?: string;
-}
-
-export interface ManuscriptWordCheck {
-  originalWords: number;
-  outputWords: number;
-  removedWords: number;
-  hyphenMerges: number;
-  difference: number;
-  unexplainedDelta: number;
-  verified: boolean;
-  summary: string;
-}
-
-export interface ManuscriptReport {
-  titlePage: ManuscriptTitlePageInfo;
-  headingsFound: ManuscriptHeadingSummary[];
-  removed: ManuscriptRemovedSummary[];
-  leftForWriter: {
-    unfoundTocTitles: string[];
-    uncertainHyphens: string[];
-    uncategorizedPages: string[];
-    ambiguousLines: string[];
-  };
-  wordCheck: ManuscriptWordCheck;
-}
-
-export interface ManuscriptInspectResult {
-  titlePage: ManuscriptTitlePageInfo;
-  sectionCount: number;
-  cleanMarkdown: string;
-  report: ManuscriptReport;
-}
-
 export interface BlurbResult {
   back_cover: string;
   back_cover_variants?: string[];

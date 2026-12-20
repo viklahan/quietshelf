@@ -1,7 +1,6 @@
 import type {
   BlurbResult,
   CoverSuggestion,
-  ManuscriptInspectResult,
   RawSegment,
   ScoutHarvestResult,
   ScoutSynthResult,
@@ -81,16 +80,6 @@ export async function fetchThemes(): Promise<ThemeInfo[]> {
   if (!resp.ok) throw await friendlyError(resp, 'Could not load themes just now.');
   const data = (await resp.json()) as { themes?: ThemeInfo[] };
   return data.themes || [];
-}
-
-export async function inspectManuscript(file: File): Promise<ManuscriptInspectResult> {
-  const fd = new FormData();
-  fd.append('file', file);
-  const resp = await apiFetch('/api/format/inspect', { method: 'POST', body: fd });
-  if (!resp.ok) {
-    throw await friendlyError(resp, 'Could not inspect that manuscript.');
-  }
-  return (await resp.json()) as ManuscriptInspectResult;
 }
 
 export async function formatBook(params: {
