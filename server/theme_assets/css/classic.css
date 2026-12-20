@@ -10,21 +10,86 @@
 }
 body {
   font-family: "BodySerif", "Georgia", serif;
-  font-size: 1em; line-height: 1.5;
-  margin: 1.2em 1.4em; text-align: justify; hyphens: auto;
+  font-size: 1em; line-height: 1.56;
+  margin: 1.3em 1.5em; text-align: justify; hyphens: auto;
+  color: #1f1a15;
 }
-h1, h2 {
+body.coverpage {
+  margin: 0; padding: 0; text-align: center;
+}
+body.coverpage img {
+  max-width: 100%; max-height: 100%; height: auto; display: block; margin: 0 auto;
+}
+body.titlepage {
+  text-align: center; margin: 1.8em;
+}
+.titlepage-wrap {
+  padding-top: 20%;
+}
+.titlepage-rule {
+  width: 3.5em; height: 1px; background: #8a5a2b; margin: 1.6em auto; border: 0; opacity: 0.65;
+}
+.titlepage-title {
+  font-size: 2.15em; line-height: 1.18; font-weight: normal; letter-spacing: 0.03em; margin: 0 0 0.5em;
+  page-break-before: auto;
+}
+.titlepage-subtitle {
+  font-size: 1.12em; font-style: italic; opacity: 0.8; margin: 0 0 1.4em; text-indent: 0; text-align: center;
+}
+.titlepage-author {
+  font-size: 1.05em; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85;
+  margin-top: 2.4em; text-indent: 0; text-align: center;
+}
+h1 {
   font-family: "BodySerif", serif; font-weight: normal;
-  text-align: center; margin: 2em 0 1.2em; page-break-before: always;
-  letter-spacing: 0.04em;
+  text-align: center; margin: 4.2em 0 2.2em; page-break-before: always;
+  letter-spacing: 0.05em; font-size: 1.55em; line-height: 1.25;
 }
-/* A chapter opens like a print book: the heading sits well down the page. */
-h1 { margin: 4.5em 0 2.4em; }
-p { margin: 0; text-indent: 1.4em; widows: 2; orphans: 2; }
-p:first-of-type, h1 + p, h2 + p { text-indent: 0; }
-/* Drop cap only on the paragraph that opens a chapter. */
-h1 + p::first-letter {
-  font-size: 3.2em; line-height: 0.9; float: left;
-  padding: 0.02em 0.06em 0 0; font-weight: normal;
+h2 {
+  font-family: "BodySerif", serif; font-weight: normal; font-style: italic;
+  text-align: center; margin: 2em 0 1em; page-break-before: auto;
+  page-break-after: avoid; font-size: 1.15em; letter-spacing: 0.02em;
 }
-blockquote { margin: 1em 2em; font-style: italic; }
+p { margin: 0; text-indent: 1.45em; widows: 2; orphans: 2; }
+p.first, h1 + p, h2 + p, hr.scene-break + p { text-indent: 0; }
+/* Drop cap only on narrative body chapters */
+section.chapter > h1 + p.first::first-letter {
+  font-size: 3.2em; line-height: 0.88; float: left;
+  padding: 0.04em 0.08em 0 0; font-weight: normal;
+}
+section.part-page {
+  text-align: center; padding-top: 28%;
+}
+section.part-page h1 {
+  margin: 0; font-size: 1.9em; letter-spacing: 0.08em;
+}
+section.dedication-page, section.epigraph-page {
+  padding-top: 22%; margin: 0 auto; max-width: 28em; text-align: center;
+}
+section.dedication-page p, section.epigraph-page p {
+  text-indent: 0; text-align: center; font-style: italic; margin-bottom: 0.85em;
+}
+section.frontmatter p, section.backmatter p {
+  text-indent: 0; margin-bottom: 0.85em; text-align: left;
+}
+hr.scene-break {
+  border: 0; text-align: center; margin: 1.8em auto; height: 1.4em; background: none;
+}
+hr.scene-break::after {
+  content: "*   *   *"; letter-spacing: 0.35em; color: #8a5a2b; font-size: 0.9em;
+}
+a.noteref {
+  font-size: 0.72em; vertical-align: super; line-height: 0; text-decoration: none;
+  color: #8a5a2b; padding: 0 0.12em;
+}
+section.footnotes {
+  margin-top: 2.8em; padding-top: 1em; border-top: 1px solid rgba(31, 26, 21, 0.22);
+  font-size: 0.86em; line-height: 1.45;
+}
+aside.footnote {
+  margin-bottom: 0.6em; text-indent: 0; text-align: left;
+}
+aside.footnote a.fn-back {
+  text-decoration: none; color: #8a5a2b; margin-right: 0.45em; font-weight: 600;
+}
+blockquote { margin: 1.1em 2em; font-style: italic; }

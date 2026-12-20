@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { NextFunction, Request, Response } from 'express';
+import { resolveRequestGeo, type RequestGeoInfo } from './geoLookup.ts';
 
 export type LedgerServiceName =
   | 'format'
@@ -23,6 +24,22 @@ export interface ServerLedgerEvent {
   source: 'server_live';
   sessionId: string;
   createdAtMs: number;
+  geo?: RequestGeoInfo;
+}
+
+export interface LocationRollup {
+  key: string;
+  label: string;
+  country: string;
+  countryCode: string;
+  region: string;
+  city: string;
+  latitude: number | null;
+  longitude: number | null;
+  totalCalls: number;
+  errorCalls: number;
+  lastAccessedMs: number;
+  geoSource: RequestGeoInfo['geoSource'];
 }
 
 interface ServiceCounter {
@@ -109,6 +126,17 @@ export function classifyApiService(reqPath: string): LedgerServiceName | null {
   return 'page';
 }
 
+export function formatLocationLabel(geo?: RequestGeoInfo): string {
+  if (!geo) return 'Unknown';
+  if (geo.geoSource === 'local' || geo.countryCode === 'LOCAL') return 'Local / Preview';
+  const parts: string[] = [];
+  if (geo.city && geo.city !== 'Unknown') parts.push(geo.city);
+  if (geo.region && geo.region !== geo.city) parts.push(geo.region);
+  if (geo.countryCode && geo.countryCode !== 'XX') parts.push(geo.countryCode);
+  else if (geo.country && geo.country !== 'Unresolved') parts.push(geo.country);
+  return parts.length > 0 ? parts.join(', ') : 'Unknown';
+}
+
 export function analyticsMiddleware(req: Request, res: Response, next: NextFunction) {
   const serviceName = classifyApiService(req.path);
   if (!serviceName) {
@@ -117,6 +145,8 @@ export function analyticsMiddleware(req: Request, res: Response, next: NextFunct
   }
 
   const started = Date.now();
+  const { initial: initialGeo, pendingPromise } = resolveRequestGeo(req);
+
   res.on('finish', () => {
     const durationMs = Math.max(0, Date.now() - started);
     const statusCode = res.statusCode || 200;
@@ -153,6 +183,7 @@ export function analyticsMiddleware(req: Request, res: Response, next: NextFunct
       source: 'server_live',
       sessionId,
       createdAtMs: Date.now(),
+      geo: initialGeo,
     };
 
     state.recent.unshift(event);
@@ -160,9 +191,54 @@ export function analyticsMiddleware(req: Request, res: Response, next: NextFunct
       state.recent.length = MAX_RECENT;
     }
     schedulePersist();
+
+    // Update the recorded event in-place once background IP geolocation resolves
+    if (pendingPromise) {
+      void pendingPromise
+        .then((resolvedGeo) => {
+          event.geo = resolvedGeo;
+          schedulePersist();
+        })
+        .catch(() => {
+          /* non-fatal */
+        });
+    }
   });
 
   next();
+}
+
+function buildLocationRollups(events: ServerLedgerEvent[]): LocationRollup[] {
+  const map = new Map<string, LocationRollup>();
+  for (const ev of events) {
+    const geo = ev.geo;
+    if (!geo) continue;
+    const key = `${geo.countryCode || 'XX'}|${geo.region || ''}|${geo.city || ''}`;
+    let entry = map.get(key);
+    if (!entry) {
+      entry = {
+        key,
+        label: formatLocationLabel(geo),
+        country: geo.country || 'Unknown',
+        countryCode: geo.countryCode || 'XX',
+        region: geo.region || '',
+        city: geo.city || 'Unknown',
+        latitude: geo.latitude ?? null,
+        longitude: geo.longitude ?? null,
+        totalCalls: 0,
+        errorCalls: 0,
+        lastAccessedMs: 0,
+        geoSource: geo.geoSource || 'unknown',
+      };
+      map.set(key, entry);
+    }
+    entry.totalCalls += 1;
+    if (ev.statusCode >= 400) entry.errorCalls += 1;
+    if (ev.createdAtMs > entry.lastAccessedMs) entry.lastAccessedMs = ev.createdAtMs;
+    if (entry.latitude === null && geo.latitude !== null) entry.latitude = geo.latitude;
+    if (entry.longitude === null && geo.longitude !== null) entry.longitude = geo.longitude;
+  }
+  return Array.from(map.values()).sort((a, b) => b.totalCalls - a.totalCalls);
 }
 
 export function getServerAnalyticsSummary() {
@@ -174,6 +250,7 @@ export function getServerAnalyticsSummary() {
     errorRequests: state.errorRequests,
     avgDurationMs,
     byService: state.byService,
+    byLocation: buildLocationRollups(state.recent),
     recent: state.recent.slice(0, 100),
   };
 }

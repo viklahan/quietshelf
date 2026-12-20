@@ -20,6 +20,33 @@ export type AnalyticsServiceName =
   | 'tour'
   | 'page';
 
+export interface RequestGeoInfo {
+  country: string;
+  countryCode: string;
+  region: string;
+  city: string;
+  latitude: number | null;
+  longitude: number | null;
+  timezone?: string;
+  ipMasked?: string;
+  geoSource?: 'proxy_header' | 'ip_lookup' | 'local' | 'unknown';
+}
+
+export interface LocationRollup {
+  key: string;
+  label: string;
+  country: string;
+  countryCode: string;
+  region: string;
+  city: string;
+  latitude: number | null;
+  longitude: number | null;
+  totalCalls: number;
+  errorCalls: number;
+  lastAccessedMs: number;
+  geoSource?: RequestGeoInfo['geoSource'];
+}
+
 export interface AnalyticsEventRecord {
   id: string;
   actorUid?: string;
@@ -31,6 +58,7 @@ export interface AnalyticsEventRecord {
   source: 'web' | 'server_sync' | 'server_live';
   sessionId: string;
   createdAtMs: number;
+  geo?: RequestGeoInfo;
 }
 
 export interface ServiceRollupRecord {
@@ -55,6 +83,7 @@ export interface ServerAnalyticsSummary {
       lastAccessedMs: number;
     }
   >;
+  byLocation?: LocationRollup[];
   recent: AnalyticsEventRecord[];
 }
 
@@ -70,6 +99,66 @@ export interface CoverSuggestion {
   photographer: string;
   source: string;
   search_term: string;
+}
+
+export interface ManuscriptTitlePageInfo {
+  title: string;
+  subtitle: string;
+  byLine: string;
+  author: string;
+  dedication: string;
+  rawLines: string[];
+}
+
+export interface ManuscriptHeadingSummary {
+  title: string;
+  level: 1 | 2;
+  foundBy: 'style' | 'contents' | 'new-page' | 'page-name';
+  category: 'frontmatter' | 'part' | 'body' | 'backmatter' | 'uncategorized';
+  semanticRole: string;
+}
+
+export interface ManuscriptRemovedSummary {
+  kind:
+    | 'page_numbers'
+    | 'running_headers_footers'
+    | 'table_of_contents'
+    | 'draft_notes'
+    | 'contact_lines';
+  label: string;
+  count: number;
+  firstExample?: string;
+}
+
+export interface ManuscriptWordCheck {
+  originalWords: number;
+  outputWords: number;
+  removedWords: number;
+  hyphenMerges: number;
+  difference: number;
+  unexplainedDelta: number;
+  verified: boolean;
+  summary: string;
+}
+
+export interface ManuscriptReport {
+  titlePage: ManuscriptTitlePageInfo;
+  headingsFound: ManuscriptHeadingSummary[];
+  removed: ManuscriptRemovedSummary[];
+  leftForWriter: {
+    unfoundTocTitles: string[];
+    uncertainHyphens: string[];
+    uncategorizedPages: string[];
+    ambiguousLines: string[];
+  };
+  wordCheck: ManuscriptWordCheck;
+}
+
+export interface ManuscriptInspectResult {
+  titlePage: ManuscriptTitlePageInfo;
+  sectionCount: number;
+  cleanMarkdown: string;
+  report: ManuscriptReport;
 }
 
 export interface BlurbResult {

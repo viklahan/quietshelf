@@ -837,9 +837,15 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 440);
 
+    const isInitialLight =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-theme') === 'light';
+    const DARK_STAGE_HEX = 0x15110d;
+    const LIGHT_STAGE_HEX = 0xebe4d7;
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x15110d);
-    scene.fog = new THREE.FogExp2(0x15110d, 0.042);
+    scene.background = new THREE.Color(isInitialLight ? LIGHT_STAGE_HEX : DARK_STAGE_HEX);
+    scene.fog = new THREE.FogExp2(isInitialLight ? LIGHT_STAGE_HEX : DARK_STAGE_HEX, 0.038);
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
     camera.position.set(0.45, 0.85, 6.95);
@@ -1062,6 +1068,16 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     });
     ro.observe(container);
 
+    let isLightMode = isInitialLight;
+    const themeObserver = new MutationObserver(() => {
+      isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    const targetStageColor = new THREE.Color(isInitialLight ? LIGHT_STAGE_HEX : DARK_STAGE_HEX);
+
     let frameId = 0;
     let disposed = false;
     let lastTime = performance.now();
@@ -1094,6 +1110,16 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       elapsed += delta;
 
       const cfg = configRef.current;
+
+      // Sync 3D stage background & fog smoothly with app light/dark theme
+      targetStageColor.setHex(isLightMode ? LIGHT_STAGE_HEX : DARK_STAGE_HEX);
+      if (scene.background instanceof THREE.Color) {
+        scene.background.lerp(targetStageColor, Math.min(1, delta * 9));
+      }
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.copy(scene.background as THREE.Color);
+      }
+      shadowMat.opacity = THREE.MathUtils.damp(shadowMat.opacity, isLightMode ? 0.28 : 0.65, 8, delta);
 
       // Swap atlas texture cleanly when finish changes
       if (cfg.atlasTheme !== currentAtlasTheme) {
@@ -1200,6 +1226,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       ro.disconnect();
+      themeObserver.disconnect();
       controls.dispose();
       domEl.removeEventListener('pointerdown', onPointerDown);
       domEl.removeEventListener('pointermove', onPointerMove);

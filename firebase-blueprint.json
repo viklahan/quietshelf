@@ -53,6 +53,36 @@
           "type": "string",
           "format": "date-time",
           "description": "Server timestamp when the event was persisted."
+        },
+        "geoCountry": {
+          "type": "string",
+          "description": "Optional coarse country name resolved from request headers or IP.",
+          "maxLength": 80
+        },
+        "geoCountryCode": {
+          "type": "string",
+          "description": "Optional ISO country code or LOCAL marker.",
+          "minLength": 2,
+          "maxLength": 8,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "geoRegion": {
+          "type": "string",
+          "description": "Optional state or region name.",
+          "maxLength": 80
+        },
+        "geoCity": {
+          "type": "string",
+          "description": "Optional city name.",
+          "maxLength": 80
+        },
+        "geoLat": {
+          "type": "number",
+          "description": "Optional approximate city latitude (-90 to 90)."
+        },
+        "geoLon": {
+          "type": "number",
+          "description": "Optional approximate city longitude (-180 to 180)."
         }
       },
       "required": [

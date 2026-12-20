@@ -3,6 +3,7 @@ import type {
   AnalyticsServiceName,
   BlurbResult,
   CoverSuggestion,
+  ManuscriptInspectResult,
   RawSegment,
   ScoutHarvestResult,
   ScoutSynthResult,
@@ -135,11 +136,23 @@ export async function fetchThemes(): Promise<ThemeInfo[]> {
   return data.themes || [];
 }
 
+export async function inspectManuscript(file: File): Promise<ManuscriptInspectResult> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const resp = await trackedFetch('/api/format/inspect', { method: 'POST', body: fd }, 'format');
+  if (!resp.ok) {
+    throw await friendlyError(resp, 'Could not inspect that manuscript.');
+  }
+  return (await resp.json()) as ManuscriptInspectResult;
+}
+
 export async function formatBook(params: {
   file: File;
   title: string;
+  subtitle?: string;
   author: string;
   theme: string;
+  autoTypography?: boolean;
   cover?: File | null;
   coverStyle?: string;
   coverAccent?: string;
@@ -147,8 +160,10 @@ export async function formatBook(params: {
   const fd = new FormData();
   fd.append('file', params.file);
   fd.append('title', params.title);
+  if (params.subtitle) fd.append('subtitle', params.subtitle);
   fd.append('author', params.author);
   fd.append('theme', params.theme);
+  if (params.autoTypography) fd.append('auto_typography', 'true');
   if (params.cover) fd.append('cover_image', params.cover);
   if (!params.cover && params.coverStyle) fd.append('cover_style', params.coverStyle);
   if (!params.cover && params.coverAccent) fd.append('cover_accent', params.coverAccent);

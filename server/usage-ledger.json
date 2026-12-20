@@ -1,38 +1,38 @@
 {
   "startedAtMs": 1797633669129,
-  "totalRequests": 20,
-  "errorRequests": 0,
-  "totalDurationMs": 278,
+  "totalRequests": 29,
+  "errorRequests": 3,
+  "totalDurationMs": 1144,
   "byService": {
     "format": {
-      "totalCalls": 13,
+      "totalCalls": 16,
       "errorCalls": 0,
-      "totalDurationMs": 13,
-      "lastAccessedMs": 1797639675660
+      "totalDurationMs": 721,
+      "lastAccessedMs": 1797743449003
     },
     "blurb": {
-      "totalCalls": 1,
-      "errorCalls": 0,
-      "totalDurationMs": 8,
-      "lastAccessedMs": 1797639532280
-    },
-    "promote": {
-      "totalCalls": 1,
-      "errorCalls": 0,
-      "totalDurationMs": 244,
-      "lastAccessedMs": 1797639560171
-    },
-    "storymap": {
       "totalCalls": 2,
       "errorCalls": 0,
-      "totalDurationMs": 5,
-      "lastAccessedMs": 1797639568878
+      "totalDurationMs": 19,
+      "lastAccessedMs": 1797743307595
+    },
+    "promote": {
+      "totalCalls": 2,
+      "errorCalls": 1,
+      "totalDurationMs": 245,
+      "lastAccessedMs": 1797743307599
+    },
+    "storymap": {
+      "totalCalls": 4,
+      "errorCalls": 1,
+      "totalDurationMs": 17,
+      "lastAccessedMs": 1797743307617
     },
     "scout": {
-      "totalCalls": 1,
-      "errorCalls": 0,
-      "totalDurationMs": 2,
-      "lastAccessedMs": 1797639683759
+      "totalCalls": 3,
+      "errorCalls": 1,
+      "totalDurationMs": 136,
+      "lastAccessedMs": 1797743307757
     },
     "health": {
       "totalCalls": 2,
@@ -42,6 +42,204 @@
     }
   },
   "recent": [
+    {
+      "id": "mxve16zv_u990hr",
+      "serviceName": "format",
+      "endpoint": "/api/format/inspect",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 47,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743449003,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy60d_rmmq60",
+      "serviceName": "scout",
+      "endpoint": "/api/scout/synthesize",
+      "method": "POST",
+      "statusCode": 422,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743307757,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy608_l0p5mi",
+      "serviceName": "scout",
+      "endpoint": "/api/scout/harvest",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 133,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743307752,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy5wh_8xrej1",
+      "serviceName": "storymap",
+      "endpoint": "/api/storymap/imagine",
+      "method": "POST",
+      "statusCode": 422,
+      "durationMs": 2,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743307617,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy5wc_0ppjdl",
+      "serviceName": "storymap",
+      "endpoint": "/api/storymap/map",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 10,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743307612,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy5vz_8emik8",
+      "serviceName": "promote",
+      "endpoint": "/api/promote",
+      "method": "POST",
+      "statusCode": 422,
+      "durationMs": 1,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743307599,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy5vv_rbqhhc",
+      "serviceName": "blurb",
+      "endpoint": "/api/blurb",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 11,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743307595,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy5ub_zu3t08",
+      "serviceName": "format",
+      "endpoint": "/api/format",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 600,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743307539,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
+    {
+      "id": "mxvdy5a5_hmm4ic",
+      "serviceName": "format",
+      "endpoint": "/api/format/inspect",
+      "method": "POST",
+      "statusCode": 200,
+      "durationMs": 61,
+      "source": "server_live",
+      "sessionId": "direct_api",
+      "createdAtMs": 1797743306813,
+      "geo": {
+        "country": "Local / Preview",
+        "countryCode": "LOCAL",
+        "region": "",
+        "city": "Localhost",
+        "latitude": null,
+        "longitude": null,
+        "timezone": "UTC",
+        "ipMasked": "local",
+        "geoSource": "local"
+      }
+    },
     {
       "id": "mxto957z_2es62s",
       "serviceName": "scout",

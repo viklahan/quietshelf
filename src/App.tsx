@@ -46,9 +46,33 @@ function tabToAnalyticsService(t: TabId): AnalyticsServiceName {
   return 'page';
 }
 
+function initialTheme(): 'dark' | 'light' {
+  try {
+    const saved = localStorage.getItem('qs.theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    /* ignore */
+  }
+  return 'dark';
+}
+
 export function App() {
   const [tab, setTab] = React.useState<TabId>(tabFromLocation);
   const [tourOpen, setTourOpen] = React.useState(false);
+  const [theme, setTheme] = React.useState<'dark' | 'light'>(initialTheme);
+
+  React.useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('qs.theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  const toggleTheme = React.useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const navigateTo = React.useCallback(
     (nextTab: TabId) => {
@@ -151,9 +175,20 @@ export function App() {
             className={`qs-nav__tab${tab === 'about' ? ' qs-nav__tab--active' : ''}`}
             onClick={() => navigateTo('about')}
             aria-current={tab === 'about' ? 'page' : undefined}
-            style={{ opacity: 0.72 }}
+            style={{ opacity: 0.78 }}
           >
             <span>About</span>
+          </button>
+          <span className="qs-nav__sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="qs-theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
+            <span className="qs-theme-toggle__label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
         </nav>
       </header>

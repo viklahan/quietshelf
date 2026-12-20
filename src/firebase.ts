@@ -27,6 +27,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 import type {
   AnalyticsEventRecord,
   AnalyticsServiceName,
+  RequestGeoInfo,
   ServiceRollupRecord,
 } from './types';
 
@@ -176,6 +177,48 @@ function toMillis(val: unknown): number {
   return Date.now();
 }
 
+let cachedClientGeo: RequestGeoInfo | null = null;
+let clientGeoPromise: Promise<RequestGeoInfo | null> | null = null;
+
+async function getClientGeo(): Promise<RequestGeoInfo | null> {
+  if (cachedClientGeo) return cachedClientGeo;
+  if (!clientGeoPromise) {
+    clientGeoPromise = fetch('/api/analytics/geo-me')
+      .then(async (resp) => {
+        if (!resp.ok) return null;
+        const data = (await resp.json()) as { geo?: RequestGeoInfo | null };
+        cachedClientGeo = data.geo || null;
+        return cachedClientGeo;
+      })
+      .catch(() => null);
+  }
+  return clientGeoPromise;
+}
+
+function buildFirestoreGeoFields(geo?: RequestGeoInfo | null): Record<string, string | number> {
+  if (!geo) return {};
+  const out: Record<string, string | number> = {};
+  const country = String(geo.country || '').trim().slice(0, 80);
+  const code = String(geo.countryCode || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9_]/g, '')
+    .slice(0, 8);
+  const region = String(geo.region || '').trim().slice(0, 80);
+  const city = String(geo.city || '').trim().slice(0, 80);
+
+  if (country) out.geoCountry = country;
+  if (code.length >= 2) out.geoCountryCode = code;
+  if (region) out.geoRegion = region;
+  if (city) out.geoCity = city;
+  if (typeof geo.latitude === 'number' && Number.isFinite(geo.latitude) && geo.latitude >= -90 && geo.latitude <= 90) {
+    out.geoLat = Math.round(geo.latitude * 10000) / 10000;
+  }
+  if (typeof geo.longitude === 'number' && Number.isFinite(geo.longitude) && geo.longitude >= -180 && geo.longitude <= 180) {
+    out.geoLon = Math.round(geo.longitude * 10000) / 10000;
+  }
+  return out;
+}
+
 export async function recordCloudUsageEvent(input: {
   serviceName: AnalyticsServiceName;
   endpoint: string;
@@ -183,6 +226,7 @@ export async function recordCloudUsageEvent(input: {
   statusCode: number;
   durationMs: number;
   source?: 'web' | 'server_sync';
+  geo?: RequestGeoInfo | null;
 }): Promise<boolean> {
   const user = auth.currentUser;
   if (!user || !user.emailVerified) return false;
@@ -195,6 +239,7 @@ export async function recordCloudUsageEvent(input: {
   const source = input.source === 'server_sync' && isAdminUser(user) ? 'server_sync' : 'web';
   const sessionId = getSessionId().slice(0, 64);
   const eventId = sanitizeId(`evt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`);
+  const resolvedGeo = input.geo !== undefined ? input.geo : await getClientGeo();
 
   const eventPath = `api_events/${eventId}`;
   try {
@@ -208,6 +253,7 @@ export async function recordCloudUsageEvent(input: {
       source,
       sessionId,
       createdAt: serverTimestamp(),
+      ...buildFirestoreGeoFields(resolvedGeo),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, eventPath);
@@ -276,6 +322,18 @@ export async function fetchCloudAnalytics(user: User): Promise<{
     const snap = await getDocs(eventsQuery);
     snap.forEach((docSnap) => {
       const d = docSnap.data();
+      const hasGeo = typeof d.geoCountryCode === 'string' || typeof d.geoCountry === 'string';
+      const geo: RequestGeoInfo | undefined = hasGeo
+        ? {
+            country: String(d.geoCountry || 'Unknown'),
+            countryCode: String(d.geoCountryCode || 'XX'),
+            region: String(d.geoRegion || ''),
+            city: String(d.geoCity || 'Unknown'),
+            latitude: typeof d.geoLat === 'number' ? d.geoLat : null,
+            longitude: typeof d.geoLon === 'number' ? d.geoLon : null,
+            geoSource: String(d.geoCountryCode || '') === 'LOCAL' ? 'local' : 'ip_lookup',
+          }
+        : undefined;
       events.push({
         id: docSnap.id,
         actorUid: String(d.actorUid || ''),
@@ -287,6 +345,7 @@ export async function fetchCloudAnalytics(user: User): Promise<{
         source: d.source === 'server_sync' ? 'server_sync' : 'web',
         sessionId: String(d.sessionId || ''),
         createdAtMs: toMillis(d.createdAt),
+        geo,
       });
     });
   } catch (error) {
@@ -338,6 +397,7 @@ export async function syncServerEventsToCloud(
       source: 'server_sync',
       sessionId: sanitizeId(ev.sessionId || 'server_req').slice(0, 64),
       createdAt: serverTimestamp(),
+      ...buildFirestoreGeoFields(ev.geo),
     });
   }
 

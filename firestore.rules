@@ -70,7 +70,13 @@ service cloud.firestore {
           'durationMs',
           'source',
           'sessionId',
-          'createdAt'
+          'createdAt',
+          'geoCountry',
+          'geoCountryCode',
+          'geoRegion',
+          'geoCity',
+          'geoLat',
+          'geoLon'
         ])
         && data.actorUid is string
         && data.actorUid == request.auth.uid
@@ -96,7 +102,18 @@ service cloud.firestore {
         && data.sessionId.size() >= 4
         && data.sessionId.size() <= 64
         && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
-        && data.createdAt == request.time;
+        && data.createdAt == request.time
+        && (!('geoCountry' in data) || (data.geoCountry is string && data.geoCountry.size() <= 80))
+        && (!('geoCountryCode' in data) || (
+          data.geoCountryCode is string
+          && data.geoCountryCode.size() >= 2
+          && data.geoCountryCode.size() <= 8
+          && data.geoCountryCode.matches('^[A-Z0-9_]+$')
+        ))
+        && (!('geoRegion' in data) || (data.geoRegion is string && data.geoRegion.size() <= 80))
+        && (!('geoCity' in data) || (data.geoCity is string && data.geoCity.size() <= 80))
+        && (!('geoLat' in data) || (data.geoLat is number && data.geoLat >= -90 && data.geoLat <= 90))
+        && (!('geoLon' in data) || (data.geoLon is number && data.geoLon >= -180 && data.geoLon <= 180));
     }
 
     function isValidServiceStat(data, serviceId) {

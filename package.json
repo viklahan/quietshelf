@@ -10,10 +10,8 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@types/three": "^0.187.0",
     "epubjs": "^0.3.93",
-    "eslint": "^10.17.0",
     "express": "^4.21.2",
     "firebase": "^13.5.1",
     "jszip": "^3.10.1",

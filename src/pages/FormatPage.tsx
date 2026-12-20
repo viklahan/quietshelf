@@ -4,14 +4,14 @@ import JSZip from 'jszip';
 import { Button, Icon } from '../components/DesignSystem';
 import { Becoming, Shelf, StepLabel, Tooltip } from '../components/SharedUi';
 import * as api from '../api';
-import type { CoverSuggestion } from '../types';
+import type { CoverSuggestion, ManuscriptInspectResult } from '../types';
 
 // Ensure epub.js sees JSZip in browser bundles
 if (typeof window !== 'undefined' && !(window as unknown as { JSZip?: typeof JSZip }).JSZip) {
   (window as unknown as { JSZip?: typeof JSZip }).JSZip = JSZip;
 }
 
-const QS_ALLOWED = ['docx', 'rtf', 'txt'];
+const QS_ALLOWED = ['docx', 'rtf', 'txt', 'md', 'markdown'];
 
 const QS_HIDDEN_INPUT: React.CSSProperties = {
   position: 'absolute',
@@ -581,19 +581,243 @@ function BookExperience({
   );
 }
 
+function formatCategoryLabel(cat: string): string {
+  switch (cat) {
+    case 'frontmatter':
+      return 'Front matter';
+    case 'backmatter':
+      return 'Back matter';
+    case 'part':
+      return 'Part divider';
+    case 'uncategorized':
+      return 'Review role';
+    default:
+      return 'Body';
+  }
+}
+
+function formatMethodLabel(method: string): string {
+  switch (method) {
+    case 'style':
+      return 'heading style';
+    case 'contents':
+      return 'from TOC';
+    case 'new-page':
+      return 'new page';
+    case 'page-name':
+      return 'named page';
+    default:
+      return method;
+  }
+}
+
+function ManuscriptReportPanel({
+  inspection,
+  open,
+  onToggle,
+  onDownloadMarkdown,
+}: {
+  inspection: ManuscriptInspectResult;
+  open: boolean;
+  onToggle: () => void;
+  onDownloadMarkdown: () => void;
+}) {
+  const { report } = inspection;
+  const { wordCheck, headingsFound, removed, leftForWriter, titlePage } = report;
+  const totalRemoved = removed.reduce((acc, r) => acc + r.count, 0);
+  const writerItemsCount =
+    leftForWriter.unfoundTocTitles.length +
+    leftForWriter.uncertainHyphens.length +
+    leftForWriter.uncategorizedPages.length +
+    leftForWriter.ambiguousLines.length;
+
+  return (
+    <div className="qs-freport">
+      <div className="qs-freport__bar">
+        <div className="qs-freport__status">
+          <span
+            className={`qs-freport__dot${wordCheck.verified ? ' qs-freport__dot--ok' : ' qs-freport__dot--warn'}`}
+            aria-hidden="true"
+          />
+          <div>
+            <p className="qs-freport__headline">
+              {wordCheck.verified
+                ? `Verbatim word check passed — ${wordCheck.outputWords.toLocaleString()} words`
+                : `Word check review needed — ${wordCheck.outputWords.toLocaleString()} words`}
+            </p>
+            <p className="qs-freport__meta">
+              {headingsFound.length} heading{headingsFound.length === 1 ? '' : 's'} detected
+              {' · '}
+              {totalRemoved} non-book artifact{totalRemoved === 1 ? '' : 's'} cleaned
+              {writerItemsCount > 0
+                ? ` · ${writerItemsCount} item${writerItemsCount === 1 ? '' : 's'} left for your eye`
+                : ' · Ready to typeset'}
+            </p>
+          </div>
+        </div>
+
+        <div className="qs-freport__actions">
+          <button
+            type="button"
+            className="qs-payoff__again"
+            onClick={onDownloadMarkdown}
+            title="Download clean Beuk-ready Markdown"
+          >
+            <Icon name="file-text" size={13} />
+            Clean .md
+          </button>
+          <button
+            type="button"
+            className="qs-payoff__again"
+            onClick={onToggle}
+            aria-expanded={open}
+          >
+            {open ? 'Hide report' : 'Inspect structure'}
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="qs-freport__body">
+          {/* 1. Structure found */}
+          <div className="qs-freport__section">
+            <h4 className="qs-freport__subhead">1. Structure found</h4>
+            {titlePage.title || titlePage.author || titlePage.dedication ? (
+              <p className="qs-freport__tp">
+                <strong>Title page:</strong> {titlePage.title || '—'}
+                {titlePage.subtitle ? ` · ${titlePage.subtitle}` : ''}
+                {titlePage.byLine ? ` · ${titlePage.byLine}` : ''}
+                {titlePage.dedication ? ' · Includes unheaded dedication' : ''}
+              </p>
+            ) : (
+              <p className="qs-freport__tp">
+                No separate title page detected — manuscript opens directly into the book.
+              </p>
+            )}
+
+            {headingsFound.length > 0 ? (
+              <div className="qs-freport__list">
+                {headingsFound.map((h, idx) => (
+                  <div
+                    key={`${h.title}-${idx}`}
+                    className={`qs-freport__row${h.level === 2 ? ' qs-freport__row--sub' : ''}`}
+                  >
+                    <span className="qs-freport__lvl">{h.level === 1 ? '#' : '##'}</span>
+                    <span className="qs-freport__htitle">{h.title}</span>
+                    <span className="qs-freport__tag">{formatMethodLabel(h.foundBy)}</span>
+                    <span className="qs-freport__role">{formatCategoryLabel(h.category)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="qs-freport__empty">
+                No chapter headings were found in the source — your manuscript will flow as continuous text without inventing a “Chapter One”.
+              </p>
+            )}
+          </div>
+
+          {/* 2. Removed */}
+          <div className="qs-freport__section">
+            <h4 className="qs-freport__subhead">2. Removed non-book material</h4>
+            {removed.length > 0 ? (
+              <ul className="qs-freport__ul">
+                {removed.map((item) => (
+                  <li key={item.kind}>
+                    <strong>{item.count}</strong> {item.label.toLowerCase()}
+                    {item.kind === 'contact_lines'
+                      ? ' (private details omitted from report)'
+                      : item.firstExample
+                        ? ` — e.g. “${item.firstExample}”`
+                        : ''}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="qs-freport__empty">
+                No page numbers, running headers, typed tables of contents, or draft notes needed removal.
+              </p>
+            )}
+          </div>
+
+          {/* 3. Left for the writer */}
+          <div className="qs-freport__section">
+            <h4 className="qs-freport__subhead">3. Left for the writer</h4>
+            {writerItemsCount === 0 ? (
+              <p className="qs-freport__empty">
+                Everything resolved cleanly — no unfound TOC titles, uncertain hyphen breaks, or ambiguous headings.
+              </p>
+            ) : (
+              <ul className="qs-freport__ul">
+                {leftForWriter.unfoundTocTitles.map((t, i) => (
+                  <li key={`toc-${i}`}>
+                    <strong>TOC entry not found in body:</strong> “{t}” (not guessed or placed)
+                  </li>
+                ))}
+                {leftForWriter.uncategorizedPages.map((p, i) => (
+                  <li key={`uncat-${i}`}>
+                    <strong>Named page kept as chapter:</strong> “{p}” — confirm if it belongs in front or back matter
+                  </li>
+                ))}
+                {leftForWriter.uncertainHyphens.map((h, i) => (
+                  <li key={`hyph-${i}`}>
+                    <strong>Line-end hyphen kept verbatim:</strong> “{h}” (joined form wasn’t found intact elsewhere)
+                  </li>
+                ))}
+                {leftForWriter.ambiguousLines.map((a, i) => (
+                  <li key={`amb-${i}`}>
+                    <strong>Kept as prose:</strong> {a}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* 4. Exact Word-Check Audit */}
+          <div className="qs-freport__section">
+            <h4 className="qs-freport__subhead">4. Word-count audit</h4>
+            <div className="qs-freport__audit">
+              <span>
+                Source: <strong>{wordCheck.originalWords.toLocaleString()}</strong>
+              </span>
+              <span>
+                Cleaned: <strong>{wordCheck.outputWords.toLocaleString()}</strong>
+              </span>
+              <span>
+                Removed artifacts: <strong>{wordCheck.removedWords.toLocaleString()}</strong>
+              </span>
+              <span>
+                Hyphen joins: <strong>{wordCheck.hyphenMerges.toLocaleString()}</strong>
+              </span>
+              <span>
+                Unexplained delta: <strong>{wordCheck.unexplainedDelta}</strong>
+              </span>
+            </div>
+            <p className="qs-freport__summary">{wordCheck.summary}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FormatPage() {
   const [phase, setPhase] = React.useState<'compose' | 'becoming' | 'done'>('compose');
   const [storyFile, setStoryFile] = React.useState<File | null>(null);
   const [coverFile, setCoverFile] = React.useState<File | null>(null);
   const [title, setTitle] = React.useState('');
+  const [subtitle, setSubtitle] = React.useState('');
   const [author, setAuthor] = React.useState('');
   const [theme, setTheme] = React.useState('classic');
+  const [autoTypography, setAutoTypography] = React.useState(false);
   const [error, setError] = React.useState('');
   const [themes, setThemes] = React.useState<ThemeOption[]>(QS_THEME_FALLBACK);
   const [result, setResult] = React.useState<{ blob: Blob; filename: string } | null>(null);
   const [suggestions, setSuggestions] = React.useState<CoverSuggestion[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = React.useState(false);
   const [chosenPhoto, setChosenPhoto] = React.useState<CoverSuggestion | null>(null);
+  const [inspection, setInspection] = React.useState<ManuscriptInspectResult | null>(null);
+  const [inspecting, setInspecting] = React.useState(false);
+  const [reportOpen, setReportOpen] = React.useState(false);
 
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const coverRef = React.useRef<HTMLInputElement | null>(null);
@@ -628,22 +852,54 @@ export function FormatPage() {
     };
   }, []);
 
-  function acceptStory(file: File) {
+  async function acceptStory(file: File) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!QS_ALLOWED.includes(ext)) {
-      setError('I can only read Word (.docx), RTF, or text files for now. Try one of those?');
+      setError('I can read Word (.docx), RTF, plain text (.txt), or Markdown (.md) manuscripts.');
       return;
     }
     setError('');
     setStoryFile(file);
     setSuggestions([]);
     setChosenPhoto(null);
-    if (!title) setTitle(stemFromFileName(file.name));
+    setInspection(null);
+    setReportOpen(false);
+
+    const fallbackStem = stemFromFileName(file.name);
+    if (!title) setTitle(fallbackStem);
+
+    setInspecting(true);
+    try {
+      const inspected = await api.inspectManuscript(file);
+      setInspection(inspected);
+      if (inspected.titlePage.title) {
+        setTitle(inspected.titlePage.title);
+      } else if (!title) {
+        setTitle(fallbackStem);
+      }
+      if (inspected.titlePage.subtitle) {
+        setSubtitle(inspected.titlePage.subtitle);
+      }
+      if (inspected.titlePage.author) {
+        setAuthor(inspected.titlePage.author);
+      }
+      // Open the report automatically if anything was cleaned or left for the writer
+      const needsEye =
+        inspected.report.removed.length > 0 ||
+        inspected.report.leftForWriter.unfoundTocTitles.length > 0 ||
+        inspected.report.leftForWriter.uncertainHyphens.length > 0 ||
+        inspected.report.leftForWriter.uncategorizedPages.length > 0;
+      if (needsEye) setReportOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not inspect that manuscript.');
+    } finally {
+      setInspecting(false);
+    }
   }
 
   function onPickStory(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files && e.target.files[0];
-    if (f) acceptStory(f);
+    if (f) void acceptStory(f);
   }
 
   function onPickCover(e: React.ChangeEvent<HTMLInputElement>) {
@@ -654,14 +910,29 @@ export function FormatPage() {
     }
   }
 
+  function downloadCleanMarkdown() {
+    if (!inspection) return;
+    const stem = slugify(title || storyFile?.name || 'manuscript');
+    const blob = new Blob([inspection.cleanMarkdown], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${stem}-clean.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function loadSuggestions() {
     if (!storyFile || suggestionsLoading) return;
     setSuggestionsLoading(true);
     setSuggestions([]);
     setChosenPhoto(null);
     try {
-      const text = await storyFile.text().catch(() => '');
-      const passage = text.split(/\s+/).slice(0, 600).join(' ');
+      const passage = inspection
+        ? inspection.cleanMarkdown.split(/\s+/).slice(0, 600).join(' ')
+        : (await storyFile.text().catch(() => '')).split(/\s+/).slice(0, 600).join(' ');
       const data = await api.getCoverSuggestions({
         title: title || storyFile.name,
         passage,
@@ -694,11 +965,13 @@ export function FormatPage() {
         api.formatBook({
           file: storyFile,
           title: title || stemFromFileName(storyFile.name),
+          subtitle,
           author: author || 'Unknown Author',
           theme,
+          autoTypography,
           cover: coverToSend,
         }),
-        api.calmDelay(1400),
+        api.calmDelay(1100),
       ]);
       setResult(out);
       setPhase('done');
@@ -715,11 +988,15 @@ export function FormatPage() {
     setCoverFile(null);
     setChosenPhoto(null);
     setTitle('');
+    setSubtitle('');
     setAuthor('');
     setTheme('classic');
+    setAutoTypography(false);
     setError('');
     setResult(null);
     setSuggestions([]);
+    setInspection(null);
+    setReportOpen(false);
   }
 
   function download() {
@@ -740,13 +1017,13 @@ export function FormatPage() {
       <div className="qs-page qs-page--narrow">
         <Becoming
           lines={[
-            'Reading your story…',
-            'Setting your words…',
-            'Binding the pages…',
+            'Preserving every word verbatim…',
+            'Mapping chapters, parts, and front matter…',
+            'Binding your EPUB 3 edition…',
             'Almost bound…',
           ]}
-          sub="This takes a moment. Stay a while."
-          duration={4200}
+          sub="Every word kept intact. Every heading properly marked."
+          duration={3600}
         />
       </div>
     );
@@ -763,7 +1040,7 @@ export function FormatPage() {
         <p className="qs-pay-announce">It’s your book now.</p>
         <p className="qs-pay-sub">
           {bookTitle}
-          {bookAuthor ? ` — by ${bookAuthor}` : ''}. Bound and ready.
+          {bookAuthor ? ` — by ${bookAuthor}` : ''}. Bound in EPUB 3, word-for-word.
         </p>
         <BookExperience
           blob={result ? result.blob : null}
@@ -778,6 +1055,12 @@ export function FormatPage() {
           <Button size="lg" icon="book-open" onClick={download}>
             Download your ebook
           </Button>
+          {inspection && (
+            <button type="button" className="qs-payoff__again" onClick={downloadCleanMarkdown}>
+              <Icon name="file-text" size={13} />
+              Download clean .md
+            </button>
+          )}
           <button type="button" className="qs-payoff__again" onClick={reset}>
             <Icon name="rotate-ccw" size={13} />
             Format another
@@ -794,7 +1077,7 @@ export function FormatPage() {
   return (
     <div className="qs-page qs-page--narrow">
       <p className="qs-lead">
-        Turn your manuscript into a beautiful book. One calm step at a time.
+        Turn your manuscript into a publication-grade EPUB 3 without changing a single word of your writing.
       </p>
 
       <div className="qs-step">
@@ -802,7 +1085,7 @@ export function FormatPage() {
         <input
           ref={fileRef}
           type="file"
-          accept=".docx,.rtf,.txt"
+          accept=".docx,.rtf,.txt,.md,.markdown"
           onChange={onPickStory}
           style={QS_HIDDEN_INPUT}
           tabIndex={-1}
@@ -831,9 +1114,26 @@ export function FormatPage() {
               <Icon name="book-open" size={28} />
             </span>
             <p className="qs-drop__line">Bring me your story.</p>
-            <p className="qs-drop__hint">Word, RTF, or text</p>
+            <p className="qs-drop__hint">Word (.docx), RTF, plain text, or Markdown</p>
           </button>
         )}
+
+        {inspecting && (
+          <p className="qs-freport__loading">
+            <Icon name="sparkles" size={14} />
+            Inspecting headings, line wraps, scene breaks, and word integrity…
+          </p>
+        )}
+
+        {inspection && !inspecting && (
+          <ManuscriptReportPanel
+            inspection={inspection}
+            open={reportOpen}
+            onToggle={() => setReportOpen((v) => !v)}
+            onDownloadMarkdown={downloadCleanMarkdown}
+          />
+        )}
+
         {error ? (
           <p className="qs-note">
             <Icon name="circle-alert" size={16} />
@@ -870,6 +1170,18 @@ export function FormatPage() {
             />
           </div>
         </div>
+        <div className="qs-field" style={{ marginTop: 'var(--space-4)' }}>
+          <label className="qs-field__label" htmlFor="qs-subtitle">
+            Subtitle <span className="qs-field__opt">(optional)</span>
+          </label>
+          <input
+            id="qs-subtitle"
+            className="qs-input"
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+            placeholder="A novel, a memoir, or leave blank"
+          />
+        </div>
       </div>
 
       <div className="qs-step">
@@ -879,6 +1191,20 @@ export function FormatPage() {
             <ThemeCard key={t.id} theme={t} selected={theme === t.id} onSelect={setTheme} />
           ))}
         </div>
+
+        <label className="qs-fopt">
+          <input
+            type="checkbox"
+            checked={autoTypography}
+            onChange={(e) => setAutoTypography(e.target.checked)}
+          />
+          <span>
+            <strong>Auto-format typography</strong>
+            <small>
+              Curl straight quotes and convert <code>--</code> / <code>...</code> into em-dashes and ellipses. Off by default so your exact punctuation stays verbatim.
+            </small>
+          </span>
+        </label>
       </div>
 
       {storyFile && (
@@ -906,22 +1232,8 @@ export function FormatPage() {
           )}
 
           {suggestionsLoading && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 'var(--space-3)',
-                padding: 'var(--space-5) var(--space-6)',
-                marginBottom: 'var(--space-4)',
-                border: '1px solid var(--edge-soft)',
-                borderRadius: 'var(--radius-xs)',
-                color: 'var(--text-faint)',
-                fontFamily: 'var(--font-body)',
-                fontStyle: 'italic',
-                fontSize: 'var(--fs-small)',
-              }}
-            >
-              <Icon name="sparkles" size={15} style={{ color: 'var(--ember-400)', flexShrink: 0 }} />
+            <div className="qs-freport__loading" style={{ marginBottom: 'var(--space-4)' }}>
+              <Icon name="sparkles" size={15} />
               Reading your story and finding atmospheric covers…
             </div>
           )}
@@ -1027,7 +1339,7 @@ export function FormatPage() {
       )}
 
       <div className="qs-actionrow">
-        <Button size="lg" disabled={!storyFile} onClick={begin}>
+        <Button size="lg" disabled={!storyFile || inspecting} onClick={begin}>
           Begin
         </Button>
         <span className="qs-quiethint">When you&apos;re ready. No rush.</span>

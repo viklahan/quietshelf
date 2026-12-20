@@ -20,6 +20,16 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Anton&display=swap"
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('qs.theme');
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.setAttribute('data-theme', t);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

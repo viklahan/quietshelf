@@ -7,6 +7,7 @@ import { extractTextFromUpload, UnsupportedFormatError } from './server/ingest.t
 import {
   buildEpubBuffer,
   getOfflineCoverSuggestions,
+  inspectManuscriptBuffer,
   listThemes,
   renderOfflineArtSvg,
   THEMES,
@@ -16,7 +17,7 @@ import {
   chunkScript,
   cleanTranscript,
   generateOfflineBlurb,
-  harvestScoutOffline,
+  harvestScoutHybrid,
   imagineStoryOffline,
   mapChunkOffline,
   mapFullScriptOffline,
@@ -33,6 +34,7 @@ import {
   analyticsMiddleware,
   getServerAnalyticsSummary,
 } from './server/analyticsLedger.ts';
+import { resolveRequestGeoAsync } from './server/geoLookup.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -80,6 +82,7 @@ function parseStoryMapInput(raw: unknown): StoryMapPayload | null {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(analyticsMiddleware);
@@ -95,6 +98,15 @@ async function startServer() {
 
   app.get('/api/analytics/summary', (_req, res) => {
     res.json(getServerAnalyticsSummary());
+  });
+
+  app.get('/api/analytics/geo-me', async (req, res) => {
+    try {
+      const geo = await resolveRequestGeoAsync(req);
+      res.json({ geo });
+    } catch {
+      res.json({ geo: null });
+    }
   });
 
   app.post('/api/feedback', (req, res) => {
@@ -151,6 +163,35 @@ async function startServer() {
     res.status(422).json({ detail: 'Offline mode only fetches built-in cover artwork.' });
   });
 
+  app.post('/api/format/inspect', upload.single('file'), async (req, res) => {
+    try {
+      const manuscriptFile = req.file;
+      if (!manuscriptFile) {
+        res.status(422).json({ detail: 'Upload a manuscript file (.docx, .rtf, .txt, or .md).' });
+        return;
+      }
+      const structured = await inspectManuscriptBuffer(
+        manuscriptFile.buffer,
+        manuscriptFile.originalname,
+      );
+      res.json({
+        titlePage: structured.titlePage,
+        sectionCount: structured.sections.length,
+        cleanMarkdown: structured.cleanMarkdown,
+        report: structured.report,
+      });
+    } catch (err) {
+      if (err instanceof UnsupportedFormatError) {
+        res.status(415).json({ error: 'unsupported_format', message: err.message });
+        return;
+      }
+      res.status(502).json({
+        error: 'inspect_failed',
+        message: 'Could not inspect that manuscript. Try a DOCX, RTF, TXT, or Markdown file.',
+      });
+    }
+  });
+
   app.post(
     '/api/format',
     upload.fields([
@@ -162,12 +203,14 @@ async function startServer() {
         const files = req.files as Record<string, Express.Multer.File[]> | undefined;
         const manuscriptFile = files?.file?.[0];
         if (!manuscriptFile) {
-          res.status(422).json({ detail: 'Upload a manuscript file (.docx, .rtf, or .txt).' });
+          res.status(422).json({ detail: 'Upload a manuscript file (.docx, .rtf, .txt, or .md).' });
           return;
         }
         const coverFile = files?.cover_image?.[0];
         const title = String(req.body?.title || '').trim() || 'Untitled Book';
+        const subtitle = String(req.body?.subtitle || '').trim();
         const author = String(req.body?.author || '').trim() || 'Unknown Author';
+        const autoTypography = String(req.body?.auto_typography || '').toLowerCase() === 'true';
         const themeInput = String(req.body?.theme || 'classic').toLowerCase() as ThemeId;
         const theme: ThemeId = themeInput in THEMES ? themeInput : 'classic';
 
@@ -175,8 +218,10 @@ async function startServer() {
           fileBuffer: manuscriptFile.buffer,
           filename: manuscriptFile.originalname,
           title,
+          subtitle,
           author,
           theme,
+          autoTypography,
           coverBuffer: coverFile?.buffer,
           coverMime: coverFile?.mimetype,
         });
@@ -192,7 +237,7 @@ async function startServer() {
         }
         res.status(502).json({
           error: 'conversion_failed',
-          message: 'Something went wrong converting that file. Try a DOCX or TXT export.',
+          message: 'Something went wrong converting that file. Try a DOCX, RTF, TXT, or Markdown export.',
         });
       }
     },
@@ -468,15 +513,20 @@ async function startServer() {
     }
   });
 
-  /* ── Scout Service (Seed Harvest & Offline Synthesis) ───────────── */
-  app.post('/api/scout/harvest', (req, res) => {
-    const seeds = Array.isArray(req.body?.seeds) ? req.body.seeds.map(String) : [];
-    const sources = Array.isArray(req.body?.sources) ? req.body.sources.map(String) : [];
-    if (seeds.length === 0 && sources.length === 0) {
-      res.status(422).json({ detail: 'Give me at least one source or seed phrase.' });
-      return;
+  /* ── Scout Service (Hybrid Live Autocomplete & Topic-Adaptive Synthesis) ── */
+  app.post('/api/scout/harvest', async (req, res) => {
+    try {
+      const seeds = Array.isArray(req.body?.seeds) ? req.body.seeds.map(String) : [];
+      const sources = Array.isArray(req.body?.sources) ? req.body.sources.map(String) : [];
+      if (seeds.length === 0 && sources.length === 0) {
+        res.status(422).json({ detail: 'Give me at least one source or seed phrase.' });
+        return;
+      }
+      const harvested = await harvestScoutHybrid(seeds, sources);
+      res.json(harvested);
+    } catch {
+      res.status(500).json({ detail: 'Harvest failed. Please try again.' });
     }
-    res.json(harvestScoutOffline(seeds, sources));
   });
 
   app.post('/api/scout/synthesize', (req, res) => {
