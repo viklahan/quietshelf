@@ -348,10 +348,20 @@ export async function scoutSynthesize(params: {
   return (await resp.json()) as ScoutSynthResult;
 }
 
-export async function health(): Promise<{ status: string; provider: string; services: string[] }> {
-  const resp = await apiFetch('/api/health', undefined);
+export interface HealthInfo {
+  status: string;
+  provider: string;
+  services: string[];
+  version: string;
+  commit: string;
+  build: string; // e.g. "1.2.0+abc1234" or "1.2.0+abc1234-dirty"
+  commit_date: string | null;
+}
+
+export async function health(): Promise<HealthInfo> {
+  const resp = await apiFetch('/api/health');
   if (!resp.ok) throw await friendlyError(resp, 'The service is unavailable.');
-  return (await resp.json()) as { status: string; provider: string; services: string[] };
+  return (await resp.json()) as HealthInfo;
 }
 
 export async function sendFeedback(message: string): Promise<{ ok: boolean }> {

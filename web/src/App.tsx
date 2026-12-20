@@ -10,6 +10,7 @@ import { StoryMapPage } from './pages/StoryMapPage';
 import { ScoutPage } from './pages/ScoutPage';
 import { HelpPage } from './pages/HelpPage';
 import { AboutPage } from './pages/AboutPage';
+import * as api from './api';
 import type { TabId } from './types';
 
 const QS_TABS: Array<{ id: TabId; label: string; icon: string }> = [
@@ -50,6 +51,16 @@ export function App() {
   const [tab, setTab] = React.useState<TabId>(tabFromLocation);
   const [tourOpen, setTourOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<'dark' | 'light'>(initialTheme);
+  // What is actually running, read from the server — never assumed. If
+  // health fails the footer simply isn't shown.
+  const [build, setBuild] = React.useState<api.HealthInfo | null>(null);
+
+  React.useEffect(() => {
+    api
+      .health()
+      .then((h) => setBuild(h.build ? h : null))
+      .catch(() => {});
+  }, []);
 
   React.useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -167,6 +178,15 @@ export function App() {
       <main className="qs-main" key={tab}>
         <ErrorBoundary>{view}</ErrorBoundary>
       </main>
+      {build && (
+        <footer
+          className="qs-build"
+          title={build.commit_date ? `Built from ${build.commit} · ${build.commit_date}` : undefined}
+        >
+          v{build.version} · {build.commit}
+          {build.build.endsWith('-dirty') ? ' · modified' : ''}
+        </footer>
+      )}
       <SpotlightTour
         open={tourOpen}
         currentTab={tab}

@@ -3104,3 +3104,14 @@ body {
     display: none;
   }
 }
+
+/* Build stamp: what the server says is running (version · commit). */
+.qs-build {
+  padding: 18px 24px 22px;
+  text-align: center;
+  font: 11px/1 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  opacity: 0.55;
+  user-select: all;
+}

@@ -108,3 +108,12 @@ def test_ui_copy_does_not_claim_offline_ai():
         for claim in ["runs completely offline", "offline studio mode",
                       "without sending your manuscript", "offline engine mode"]:
             assert claim not in text, f"{f.name}: {claim}"
+
+
+def test_react_footer_reads_health_build():
+    # Versioning habit: v{version} · {commit}, from /api/health, never invented.
+    app_src = (WEB / "src" / "App.tsx").read_text(encoding="utf-8")
+    api_src = (WEB / "src" / "api.ts").read_text(encoding="utf-8")
+    assert "qs-build" in app_src
+    assert ".build" in app_src and ".health()" in app_src
+    assert "commit_date" in api_src and "build: string" in api_src
