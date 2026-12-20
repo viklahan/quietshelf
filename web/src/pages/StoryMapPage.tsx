@@ -8,6 +8,7 @@ import {
   useKeptDraft,
 } from '../components/SharedUi';
 import * as api from '../api';
+import { cleanCastings } from '../safeUrl';
 import type {
   Character,
   CharacterTexture,
@@ -720,7 +721,7 @@ export function StoryMapPage() {
         saveLastMap(m);
         if (m.castings && typeof m.castings === 'object' && !Array.isArray(m.castings)) {
           try {
-            localStorage.setItem('qs.promote.castings', JSON.stringify(m.castings));
+            localStorage.setItem('qs.promote.castings', JSON.stringify(cleanCastings(m.castings)));
           } catch {
             /* ignore */
           }

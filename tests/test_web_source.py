@@ -65,3 +65,13 @@ def test_format_page_has_no_inspect_flow():
     callers = [p.relative_to(ROOT).as_posix() for p in _web_text_files()
                if "/api/format/inspect" in p.read_text(encoding="utf-8")]
     assert callers == []
+
+
+def test_casting_links_pass_through_safe_url():
+    # Castings come from localStorage and loaded map files: untrusted.
+    promote = (WEB / "src" / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
+    storymap = (WEB / "src" / "pages" / "StoryMapPage.tsx").read_text(encoding="utf-8")
+    assert "href={castings[n].url}" not in promote
+    assert "cleanCastings(" in promote and "safeHttpUrl(" in promote
+    assert "JSON.stringify(m.castings)" not in storymap
+    assert "cleanCastings(m.castings)" in storymap

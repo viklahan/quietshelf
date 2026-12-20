@@ -10,6 +10,7 @@ import {
 import { ThumbnailStudio } from './ThumbnailStudio';
 import { NarrateStudio } from './NarrateStudio';
 import * as api from '../api';
+import { cleanCastings, safeHttpUrl } from '../safeUrl';
 import type { DisplayCard, RawSegment, ShotListCard } from '../types';
 
 const QS_MIN_WORDS = 100;
@@ -77,7 +78,7 @@ function toCard(seg: RawSegment): ShotListCard {
 const QS_CASTINGS_KEY = 'qs.promote.castings';
 function loadCastings(): Record<string, { url: string }> {
   try {
-    return (JSON.parse(localStorage.getItem(QS_CASTINGS_KEY) || '{}') as Record<string, { url: string }>) || {};
+    return cleanCastings(JSON.parse(localStorage.getItem(QS_CASTINGS_KEY) || '{}'));
   } catch {
     return {};
   }
@@ -318,8 +319,9 @@ export function PromotePage() {
 
   function keepClip(names: string[], url: string) {
     const next = { ...castings };
+    const safe = safeHttpUrl(url);
     names.forEach((n) => {
-      if (url) next[n] = { url };
+      if (safe) next[n] = { url: safe };
       else delete next[n];
     });
     setCastings(next);
@@ -903,12 +905,12 @@ export function PromotePage() {
                     </a>
                   ) : null}
                   {s.cast
-                    .filter((n) => castings[n] && castings[n].url)
+                    .filter((n) => castings[n] && safeHttpUrl(castings[n].url))
                     .map((n) => (
                       <a
                         key={n}
                         className="qs-casting__link"
-                        href={castings[n].url}
+                        href={safeHttpUrl(castings[n].url) || undefined}
                         target="_blank"
                         rel="noreferrer"
                       >
