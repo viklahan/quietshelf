@@ -1,103 +1,99 @@
-# Quiet Shelf
+<img width="860" height="752" alt="logo-mark" src="https://github.com/user-attachments/assets/ad111b08-4df7-46d5-9c5d-6b8b9ab5e56a" />
 
-> **Your story, made real.** A calm, lamplit editorial workbench for independent authors—combining five manuscript-centered studios, an interactive 360° antique parchment and brass Service Globe, a guided multi-page tour, and live Firebase Firestore usage analytics.
 
-![Quiet Shelf — Live 360° Antique Service Globe](docs/assets/qs_shot_home.png)
+## Quiet Shelf
 
----
+Hand over the hard part. Quiet Shelf takes a writer's manuscript and quietly
+returns finished, sellable, promotable things — your story, on the shelf. It's
+free, open-source, and runs on free-tier or fully-local AI. No accounts, no
+billing, no paid AI keys.
 
-## Interactive 360° Antique Service Globe
+## Five services
+- **Format** — turn a manuscript (DOCX/RTF/TXT) into a beautiful, themed EPUB. No AI at all.
+- **Blurb** — turn a manuscript into back-cover copy, taglines, and store keywords.
+- **Scout** — find out what people are actually asking *before* you write. Seed
+  phrases pull live autocomplete from Google, YouTube, Bing, Yahoo, and Yandex
+  (what people are typing, not just what they posted); subreddits pull recent
+  discussion. Synthesis is **bring-your-own-prompt** — the editorial instruction
+  lives in a textbox in your browser, never in this codebase.
+- **Promote** — turn a written piece into a stock-footage shot list for a promo
+  video. Once you have a shot list, two studios open on top of it:
+  **Thumbnail Studio** (1280×720 YouTube thumbnails — hook extraction, stock or
+  uploaded faces, three layouts, PNG export) and **Narrate** (voice-over drafting).
+- **Story Map** — turn a manuscript into a character/relationship map. A *mirror*:
+  it reflects what's on the page and never invents. When there's nothing to
+  reflect, the opt-in **Imagine** door lets you ask it to dream a cast up instead
+  — everything imagined is clearly stamped as invented, never passed off as found.
 
-Quiet Shelf opens on a turnable **Three.js / WebGL antique library globe** mounted in a brushed-brass meridian ring and turned walnut stand, offered in Parchment, Sage Atlas, and Midnight Folio finishes. Five fluttering cloth flags are pinned across all 360°—**Format** (Edinburgh), **Blurb** (Kyoto), **Scout** (New York), **Promote** (Buenos Aires), and **Story Map** (Cape Town)—rotating smoothly with the world and launching each studio on click (or via keyboard shortcuts `1`–`5`).
+Each service is fully independent — they share only the provider layer and file
+ingestion, never each other.
 
----
+### The map is the pipeline
 
-## Five Studios & Application Screenshots
+Save a Story Map and you can **ground** Blurb and Promote with it: the confirmed
+cast becomes shared truth, so names, roles, and relationships stay consistent
+instead of being re-guessed on every run. Promote also reuses the same
+stock-footage search per character across segments, so the same person keeps the
+same look through the whole video. The honesty rule travels: a *found* map
+grounds by default, an *imagined* one only when you opt in, and the "imagined"
+stamp follows the data everywhere it goes.
 
-| # | Studio | What Goes In | What Comes Out |
-| :- | :----- | :----------- | :------------- |
-| **01** | **Format** | `.txt`, `.rtf`, or `.docx` manuscript + optional cover | Validated **EPUB 3** archive with bundled OFL fonts, 3D book preview & in-browser **OpenBook** reader |
-| **02** | **Blurb** | Chapter excerpt (50+ words) + optional Story Map grounding | Three distinct back-cover takes, taglines, query paragraph, comps, keywords & live jacket mockup |
-| **03** | **Promote** | Trailer script (100+ words) or uploaded document | Streamed SSE shot list, **Thumbnail Studio** (1280×720 PNG), **Narrate Studio** (local WAV cadence tracks) |
-| **04** | **Story Map** | Excerpt (10+ words) or saved JSON | Draggable SVG-threaded **Corkboard**, character drawer, Notion export & **Imagine** door |
-| **05** | **Scout** | Up to 4 topic seeds + persistent custom editorial prompt | Structured reader-question research brief + synthesized editorial findings (Markdown export) |
+## Quickest start (Windows)
 
-<table>
-  <tr>
-    <td><img src="docs/assets/qs_shot_format.png" alt="Format Studio live screenshot" /><br /><sub><strong>01. Format Studio</strong> — EPUB 3 manuscript builder &amp; literary typography themes</sub></td>
-    <td><img src="docs/assets/qs_shot_blurb.png" alt="Blurb Studio live screenshot" /><br /><sub><strong>02. Blurb Studio</strong> — Back-cover copy takes &amp; live paperback jacket preview</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/assets/qs_shot_promote.png" alt="Promote Studio live screenshot" /><br /><sub><strong>03. Promote Studio</strong> — Streamed trailer shot list, stock search chips &amp; Thumbnail/Narrate studios</sub></td>
-    <td><img src="docs/assets/qs_shot_storymap.png" alt="Story Map live screenshot" /><br /><sub><strong>04. Story Map</strong> — Draggable character corkboard &amp; live SVG relationship threads</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/assets/qs_shot_scout.png" alt="Scout Studio live screenshot" /><br /><sub><strong>05. Scout Studio</strong> — Reader-question seed harvest &amp; editorial synthesis prompt</sub></td>
-    <td><img src="docs/assets/qs_shot_help.png" alt="Help Page live screenshot" /><br /><sub><strong>Help &amp; Studio Handbook</strong> — Visual walkthrough, studio guides, typefaces &amp; API reference</sub></td>
-  </tr>
-</table>
+Double-click **`Start Quiet Shelf.bat`**. First run sets up its own Python
+environment and installs dependencies; after that it just opens the app in your
+browser at http://localhost:8090. Built so a non-technical writer can run it
+without a terminal. (You still need a free AI key in `.env` — see below.)
 
----
+## Run it free (Gemini or Groq)
 
-## Guided Tour, Help Showcase & Live Usage Insights
+1. `git clone` this repo.
+2. Get a free key (no card): Gemini at https://aistudio.google.com, or Groq at
+   https://console.groq.com.
+3. `cp .env.example .env`, set `LLM_PROVIDER` to `gemini` or `groq`, and paste
+   the matching key.
+4. `docker compose up --build`
+5. Open http://localhost:8000
 
-- **Interactive Multi-Page Spotlight Tour**: Launch from Home or Help to step automatically across the 360° Service Globe, all five studios, Help, and Insights with illuminated target frames and keyboard controls (`←`, `→`, `Esc`).
-- **In-App Help & Standalone GitHub Pages Site**: Browse full-screen editorial plates, typeface specimens, and copyable cURL commands inside Quiet Shelf’s **Help** tab—or publish [`docs/index.html`](docs/index.html) directly via GitHub Pages.
-- **Firebase Firestore Cloud Analytics + Express Request Ledger**: Open **Insights** to verify live API calls, per-service breakdowns, response latencies, and recent traffic across both real-time Express server logs and persistent Firebase Firestore cloud storage (with Google Sign-In owner gating and CSV export).
+## Run it private / offline (Ollama)
 
----
+Install Ollama (https://ollama.com), then:
 
-## Typography & Color System
-
-Quiet Shelf self-hosts all fonts in `public/assets/fonts/` for zero external font latency:
-
-| Role | Typeface | Usage |
-| :--- | :------- | :---- |
-| **Display Serif** | `Newsreader` | Page titles, studio headings, jacket titles, globe pins |
-| **Body Prose** | `Source Serif 4` | Manuscripts, blurbs, studio instructions, reading proofs |
-| **Tabular Mono** | `IBM Plex Mono` | API endpoints, timestamps, latencies, coordinates & KPIs (`tabular-nums`) |
-
-| Swatch | Hex | Role |
-| :----- | :-- | :--- |
-| Desk Ground | `#15110D` | Primary writing-room canvas (60%) |
-| Writing Sheet | `#1D1812` | Elevated studio surfaces & panels (30%) |
-| Parchment Ink | `#EDE4D3` | Primary reading typography |
-| Lamp Amber | `#C5893B` | Active controls, brass meridian & focal actions (10%) |
-| Wax Seal | `#7E2B23` | Semantic error accents & editorial seals |
-
----
-
-## API Reference
-
-Every API request is automatically timed and recorded in the server usage ledger (`GET /api/analytics/summary`) and synced to Firebase Firestore when signed in.
-
-| Service | Method | Endpoint | Purpose |
-| :------ | :----- | :------- | :------ |
-| Health | `GET` | `/api/health` | Server health, offline mode status & active services |
-| Format | `POST` | `/api/format` | Build validated EPUB 3 archive from manuscript upload |
-| Blurb | `POST` | `/api/blurb` | Draft back-cover takes, taglines, comps & store keywords |
-| Promote | `POST` | `/api/promote/stream` | Stream Server-Sent Events (SSE) scene shot lists |
-| Story Map | `POST` | `/api/storymap/map` | Extract characters, arcs & relationship links |
-| Scout | `POST` | `/api/scout/harvest` | Harvest structured reader-question research briefs |
-| Analytics | `GET` | `/api/analytics/summary` | Inspect live API call counts, per-service totals & recent requests |
-
----
-
-## Quick Start
-
-All five studios run locally with deterministic, manuscript-grounded processing—no third-party AI keys required.
-
-```bash
-npm install
-npm run dev      # Express + Vite middleware on http://localhost:3000
-npm run build    # Production Vite bundle to dist/
-npm start        # Production Express server on http://localhost:3000
+```
+ollama pull qwen2.5:latest
 ```
 
-## GitHub Pages Publishing
+Set `LLM_PROVIDER=ollama` and `OLLAMA_HOST=http://localhost:11434` in `.env`.
+Nothing leaves your machine. (Format never uses AI at all.)
 
-The standalone showcase site lives in [`docs/index.html`](docs/index.html) alongside its assets in [`docs/assets/`](docs/assets/). In your GitHub repository settings under **Pages**, choose **Deploy from a branch** and select the **`/docs`** folder to publish immediately.
+## CLI
+
+```
+pip install -e .
+quiet-shelf format manuscript.docx --title "My Stories" --author "Name" --theme cozy --out book.epub
+quiet-shelf blurb manuscript.docx --tone warm
+quiet-shelf promote script.txt --out shotlist.json
+quiet-shelf storymap manuscript.docx --out map.json
+quiet-shelf imagine notes.txt --mode seed --nudge "cozy mystery" --out imagined.json
+quiet-shelf themes
+quiet-shelf health
+```
+
+`storymap` reflects only what's in the text; `imagine` (modes: `seed`, `full`,
+`prompts`) is the opt-in door that invents from any material — add `--reroll`
+for a fresh take. Every CLI command runs in-process with the same provider
+config as the server.
+
+**Scout is web-UI only** — it has no CLI command, because its synthesis step is
+built around a prompt you write and revise in the browser.
+
+## A note on EPUBs
+
+EPUB is reflowable: we preserve your structure, styling, images, and embed the
+theme's font, but the layout is not pixel-perfect — readers re-flow text to fit
+any screen. Some e-readers override embedded fonts; we embed them anyway. Plain
+TXT has no structure, so those books lean entirely on the chosen theme.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT.
