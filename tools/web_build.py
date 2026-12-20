@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -59,6 +60,17 @@ def _check(root: Path) -> int:
     if have != want:
         print("web/dist is stale: web/ source changed since the last build - run: python tools/web_build.py")
         return 1
+    # The stamp proves the source; this proves the build is whole. Every build
+    # renames its bundles, so a half-committed dist (new index.html, old
+    # assets) would pass the stamp and serve a blank page.
+    index = root / "web" / "dist" / "index.html"
+    if index.is_file():
+        refs = re.findall(r'(?:src|href)="/(assets/[^"?#]+)"', index.read_text(encoding="utf-8"))
+        missing = [r for r in refs if not (root / "web" / "dist" / r).is_file()]
+        if missing:
+            print("web/dist is incomplete: index.html references missing " + ", ".join(missing)
+                  + " - run: python tools/web_build.py and commit all of web/dist")
+            return 1
     print(f"web/dist is current ({want[:12]})")
     return 0
 

@@ -72,3 +72,27 @@ def test_check_accepts_current_stamp(tmp_path):
 def test_committed_dist_is_current():
     # Fails when web/ source changed and `python tools/web_build.py` wasn't rerun.
     assert main(["--check"]) == 0
+
+
+def test_check_refuses_index_pointing_at_missing_bundle(tmp_path, capsys):
+    # A half-committed build: new index.html + stamp, old bundles. The stamp
+    # alone says "current" and / would serve a blank page.
+    root = _tree(tmp_path, {
+        "src/x.tsx": b"x\n",
+        "dist/index.html": b'<script type="module" src="/assets/index-NEW.js"></script>'
+                           b'<link rel="stylesheet" href="/assets/index-NEW.css">',
+        "dist/assets/index-NEW.css": b"body{}",
+    })
+    _tree(root, {"dist/.source-hash": (source_hash(root) + "\n").encode()})
+    assert main(["--check", "--root", str(root)]) == 1
+    assert "index-NEW.js" in capsys.readouterr().out
+
+
+def test_check_accepts_index_whose_bundles_exist(tmp_path):
+    root = _tree(tmp_path, {
+        "src/x.tsx": b"x\n",
+        "dist/index.html": b'<script type="module" src="/assets/index-NEW.js"></script>',
+        "dist/assets/index-NEW.js": b"1",
+    })
+    _tree(root, {"dist/.source-hash": (source_hash(root) + "\n").encode()})
+    assert main(["--check", "--root", str(root)]) == 0

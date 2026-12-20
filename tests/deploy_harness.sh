@@ -40,6 +40,8 @@ git checkout -q -b ui-stale "$UIGOOD" && echo "// edited after the build" >> web
 UISTALE=$(git rev-parse HEAD)
 git checkout -q -b ui-nodist "$UIGOOD" && git rm -rq web/dist && git commit -qm "lose the build"
 UINODIST=$(git rev-parse HEAD)
+git checkout -q -b ui-halfdist "$UIGOOD" && git rm -q web/dist/assets/index-*.js && git commit -qm "commit index.html but not its bundle"
+UIHALF=$(git rev-parse HEAD)
 git checkout -q --detach fd00575
 
 run() {
@@ -61,6 +63,7 @@ run "E: good commit, health never up"        origin/main down
 run "F: already on target"                   fd00575 up
 run "H: web/src edited after the build"      "$UISTALE" up
 run "I: web/src present, web/dist missing"   "$UINODIST" up
+run "K: index.html without its JS bundle"    "$UIHALF" up
 run "J: React UI with a current build"       "$UIGOOD" up
 git -C "$H/live" checkout -q --detach fd00575
 
