@@ -85,22 +85,15 @@ if busy:
 else:
     ok("port 8090 free")
 
-# 6. Frontend files present + referenced
+# 6. Frontend: the committed React build is current and whole
 print("\n[6] Frontend integrity")
-idx = ROOT / "static" / "index.html"
-if not idx.exists():
-    bad("static/index.html missing", "restore it")
+r = subprocess.run([sys.executable, str(ROOT / "tools" / "web_build.py"), "--check"],
+                   capture_output=True, text=True, cwd=str(ROOT))
+msg = (r.stdout + r.stderr).strip()
+if r.returncode == 0:
+    ok(msg)
 else:
-    html = idx.read_text(encoding="utf-8", errors="ignore")
-    import re
-    missing = []
-    for m in re.finditer(r'src="/static/([^"]+)"', html):
-        if not (ROOT / "static" / m.group(1)).exists():
-            missing.append(m.group(1))
-    if missing:
-        bad(f"index.html references missing files: {missing}", "create them or remove the tags")
-    else:
-        ok("every script/css referenced in index.html exists on disk")
+    bad(msg, "python tools/web_build.py, then commit web/src and web/dist")
 
 print("\n" + "=" * 62)
 print(f"  RESULT: {PASS} ok, {WARN} warnings, {FAIL} failures")

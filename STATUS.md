@@ -66,7 +66,7 @@ by design and doesn't need any.
 |---|---|---|
 | **Format** | DOCX/RTF/TXT → themed EPUB. **No AI.** Always works even when the AI quota is dry. | Live |
 | **Blurb** | Manuscript → back-cover copy, taglines, keywords | Live |
-| **Scout** | Seed phrases → live search-autocomplete material (5 engines), then bring-your-own-prompt synthesis. Subreddit sources are BUILT but hidden behind `QS_SCOUT_REDDIT_ENABLED=false` in `scout.jsx` pending Reddit API approval. | Live |
+| **Scout** | Seed phrases → live search-autocomplete material (5 engines), then bring-your-own-prompt synthesis. Subreddit sources are BUILT server-side but not offered in the UI, pending Reddit API approval. | Live |
 | **Promote** | Writing → stock-footage shot list, with orientation filter | Live |
 | **Story Map** | Manuscript → **corkboard** of characters/relationships (a mirror; opt-in Imagine invents, always stamped) | Live |
 
@@ -79,7 +79,7 @@ Promote also opens two sub-studios once a shot list exists: **Thumbnail Studio**
 UI, served by the same FastAPI app; the Python API did not change. Its "AI"
 was regex templates and it logged every click to Firestore: all of that is
 gone (`tests/test_web_source.py` keeps it gone). Classic UI stays at
-**`/classic`** for this release as an instant fallback.
+**`/classic`** for this release as an instant fallback (retired in 1.3.1).
 
 **How it ships.** Prod has no Node. The UI is built on the Legion and the build
 is committed: `python tools/web_build.py` (runs `npm --prefix web run build`,
@@ -486,24 +486,24 @@ provider fast. Until provider health recovers, prod wants
 run dev` (Vite proxies `/api` to 8090). Ship: `python tools/web_build.py`,
 commit `web/src` AND `web/dist`. `npm --prefix web run typecheck` before that.
 Pure logic lives in `.ts` files (`grounding.ts`, `safeUrl.ts`, `api.ts`) so
-pytest can run it under Node. The notes below describe the classic UI at
-`/classic`, which retires in 1.2.1.
+pytest can run it under Node.
 
-- **No build system, no package.json.** `static/*.jsx` is loaded by explicit
-  `<script>` tags in `static/index.html`, compiled by Babel in the browser,
-  wired together via plain `window` globals.
-- **A new file does nothing until you add its `<script>` tag to index.html.**
-- **`frontend/components/*.jsx` is REFERENCE ONLY** — there is no rebuild step,
-  so editing those files has zero effect on the running app.
-- **`static/_ds_bundle.js` is pre-built. Never edit it.**
+- **The classic UI (`static/*.jsx`, Babel in the browser) retired in 1.3.1.**
+  `/classic` now redirects to `/` (307, so a rollback can still serve it). The
+  last build with it is `v1.3.0`; the code is in git history.
+- **Stylesheet:** `web/src/styles/index.css` (imported by `main.tsx`). Design
+  tokens (`--ember-*`, `--ink-*`, `--paper-*`, `--space-*`) live there; app
+  background `#15110d`.
+- **`frontend/` is REFERENCE ONLY** (design-system source) — nothing serves it.
 - `.qs-note` is a flex row expecting exactly two children (icon + one span).
   More loose children fragment the layout — wrap text in a single `<span>`.
-- Design tokens in `static/tokens/colors.css`; app background `#15110d`.
+- **No `web/dist` on a checkout = `/` answers 503** naming the fix; the API
+  still works. `deploy.sh` refuses such a tree before it goes live.
 
 ## Known gaps (real, not blocking)
 
 - **Access gate is not wired.** `app/deps.py` checks an `X-Access-Code` header,
-  but `static/api.js` never sends one, and the server `.env` has no
+  but the UI (`web/src/api.ts`) never sends one, and the server `.env` has no
   `ACCESS_CODE` line — so the check is bypassed entirely. **The site is open**,
   protected only by the hourly rate limiter and obscurity. Accepted for now.
   Building the frontend prompt + storage + header is the task before going wide.

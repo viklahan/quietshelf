@@ -1,4 +1,4 @@
-"""FastAPI serves the React build at /, keeps the classic UI at /classic."""
+"""FastAPI serves the React build at /. The classic UI retired in 1.3.1."""
 import logging
 import re
 from pathlib import Path
@@ -34,21 +34,34 @@ def test_public_assets_served(client):
     assert "svg" in r.headers["content-type"]
 
 
-def test_classic_still_reachable(client):
-    r = client.get("/classic")
-    assert r.status_code == 200
-    assert "/static/app.jsx" in r.text
+def test_classic_bookmark_lands_on_the_app(client):
+    # Temporary (307), not permanent: a 301 cached in a browser would break
+    # /classic if prod is ever rolled back to a build that still has it.
+    r = client.get("/classic", follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "/"
 
 
-def test_root_falls_back_to_classic_when_dist_missing(client, monkeypatch, caplog):
+def test_classic_ui_files_are_gone(client):
+    assert not (ROOT / "static").exists()
+    assert client.get("/static/app.jsx").status_code == 404
+
+
+def test_root_without_a_build_says_so(client, monkeypatch, caplog):
     import app.main as main
 
     monkeypatch.setattr(main, "WEB_DIST", ROOT / "web" / "no-such-dist")
-    with caplog.at_level(logging.WARNING, logger="quietshelf.api"):
+    with caplog.at_level(logging.ERROR, logger="quietshelf.api"):
         r = client.get("/")
-    assert r.status_code == 200
-    assert "/static/app.jsx" in r.text
+    assert r.status_code == 503
+    assert "python tools/web_build.py" in r.json()["message"]
     assert any("web/dist missing" in rec.getMessage() for rec in caplog.records)
+
+
+def test_docker_image_ships_the_react_build():
+    docker = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY web/dist/ web/dist/" in docker
+    assert "static/" not in docker
 
 
 def test_version_header_on_react_routes(client):

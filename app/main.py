@@ -1,5 +1,5 @@
 """Quiet Shelf: one FastAPI app mounting five independent services, plus a
-health check, the React UI (web/dist) and the classic UI (/classic)."""
+health check and the React UI (web/dist)."""
 from __future__ import annotations
 
 import logging
@@ -11,7 +11,7 @@ from typing import AsyncIterator
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -31,7 +31,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger("quietshelf.api")
 
-STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 # The React UI, built on a dev machine and committed (prod has no Node).
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 
@@ -118,17 +117,8 @@ def submit_feedback(body: FeedbackIn, _: None = Depends(guard)) -> dict:
     return {"ok": True}
 
 
-if STATIC_DIR.is_dir():
-    app.mount("/static", RevalidateStaticFiles(directory=STATIC_DIR), name="static")
 if (WEB_DIST / "assets").is_dir():
     app.mount("/assets", RevalidateStaticFiles(directory=WEB_DIST / "assets"), name="assets")
-
-
-def _classic_index() -> FileResponse | JSONResponse:
-    index_file = STATIC_DIR / "index.html"
-    if index_file.is_file():
-        return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
-    return JSONResponse({"status": "ok", "message": "Quiet Shelf API. See /api/health"})
 
 
 @app.get("/", include_in_schema=False, response_model=None)
@@ -136,11 +126,16 @@ def index() -> FileResponse | JSONResponse:
     react_index = WEB_DIST / "index.html"
     if react_index.is_file():
         return FileResponse(react_index, headers={"Cache-Control": "no-cache"})
-    logger.warning("web/dist missing - serving classic UI")
-    return _classic_index()
+    # deploy.sh refuses a tree like this, so reaching here means a hand-made
+    # checkout. Say what is wrong instead of a blank page; the API still works.
+    logger.error("web/dist missing - no UI to serve")
+    return JSONResponse(
+        {"status": "no-ui", "message": "The UI isn't built. Run: python tools/web_build.py - the API is up, see /api/health"},
+        status_code=503,
+    )
 
 
-@app.get("/classic", include_in_schema=False, response_model=None)
-def classic() -> FileResponse | JSONResponse:
-    """The pre-React UI, kept for one release as an instant fallback."""
-    return _classic_index()
+@app.get("/classic", include_in_schema=False)
+def classic() -> RedirectResponse:
+    """The classic UI retired in 1.3.1; old bookmarks land on the app."""
+    return RedirectResponse("/", status_code=307)

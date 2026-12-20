@@ -1,7 +1,7 @@
 """Cover suggestions: extract visual search terms from the story, then source
 portrait photos from a free-API waterfall (Unsplash -> Pexels -> Pixabay).
 
-Contract (frontend static/api.js):
+Contract (frontend web/src/api.ts):
     get_cover_suggestions(title, passage, n) -> [
         {url, thumb_url, photographer, source, search_term}, ...
     ]

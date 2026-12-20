@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Layer A — static validation. No server, no network, instant.
-Checks: every .py compiles, every .jsx transforms (needs node+babel, skips
-gracefully if absent), css braces balanced, index.html refs resolve, and the
+Checks: every .py compiles, the web/ TypeScript typechecks (skips if npm is
+absent), css braces balanced, the committed web/dist build is current, and the
 app's internal import graph (from app.X import Y => Y exists in X).
 Run: python tools/layer_a_static.py   (any python; pure stdlib)
 """
 import ast
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -75,48 +76,37 @@ for p, tree in trees.items():
 if graph_bad == 0:
     ok("every 'from app.X import Y' resolves")
 
-# 3. CSS braces
+# 3. CSS braces (the React UI's stylesheets)
 print("\n[A3] CSS")
-for c in (ROOT / "static").glob("*.css"):
+for c in sorted((ROOT / "web" / "src").rglob("*.css")):
     t = c.read_text(encoding="utf-8", errors="ignore")
     if t.count("{") != t.count("}"):
         bad(f"{c.name}: braces {t.count('{')} vs {t.count('}')}")
     else:
         ok(f"{c.name} balanced")
 
-# 4. index.html references
-print("\n[A4] index.html references")
-idx = ROOT / "static" / "index.html"
-html = idx.read_text(encoding="utf-8", errors="ignore")
-miss = 0
-for m in re.finditer(r'(?:src|href)="/static/([^"]+)"', html):
-    if not (ROOT / "static" / m.group(1)).exists():
-        miss += 1
-        bad(f"index.html -> /static/{m.group(1)} missing on disk")
-if miss == 0:
-    ok("all local references exist")
-
-# 5. JSX transforms (browser-equivalent babel) — best effort, needs node
-print("\n[A5] JSX (babel transform)")
-node = None
-for cand in ("node", "node.exe"):
-    try:
-        subprocess.run([cand, "--version"], capture_output=True, check=True)
-        node = cand
-        break
-    except Exception:
-        pass
-if not node:
-    print("  [SKIP] node not found — JSX check runs in Claude's sandbox instead")
+# 4. The committed build: current with its source, and whole.
+print("\n[A4] web/dist build")
+r = subprocess.run([sys.executable, str(ROOT / "tools" / "web_build.py"), "--check"],
+                   capture_output=True, text=True, cwd=str(ROOT))
+msg = (r.stdout + r.stderr).strip()
+if r.returncode == 0:
+    ok(msg)
 else:
-    helper = ROOT / "tools" / "_babel_check.js"
-    if helper.exists():
-        r = subprocess.run([node, str(helper)], capture_output=True, text=True, cwd=str(ROOT))
-        print(r.stdout.strip() or r.stderr.strip())
-        if "FAILED" in (r.stdout + r.stderr):
-            bad("JSX transform failure (see above)")
+    bad(msg)
+
+# 5. TypeScript — best effort, needs node + web/node_modules
+print("\n[A5] TypeScript (tsc --noEmit)")
+npm = shutil.which("npm")
+if not npm or not (ROOT / "web" / "node_modules").is_dir():
+    print("  [SKIP] npm or web/node_modules missing — run: npm --prefix web install")
+else:
+    r = subprocess.run([npm, "--prefix", "web", "run", "typecheck"],
+                       capture_output=True, text=True, cwd=str(ROOT))
+    if r.returncode == 0:
+        ok("typecheck clean")
     else:
-        print("  [SKIP] tools/_babel_check.js not present")
+        bad("typecheck failed:\n" + (r.stdout + r.stderr).strip()[-2000:])
 
 print("\n" + "=" * 62)
 print(f"  LAYER A: {'GREEN' if not FAIL else f'RED — {len(FAIL)} failures'}")

@@ -8,7 +8,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app/ app/
-COPY static/ static/
+# The UI is built on a dev machine and committed (python tools/web_build.py).
+COPY web/dist/ web/dist/
 COPY pyproject.toml .
 
 RUN useradd --create-home --shell /usr/sbin/nologin shelf

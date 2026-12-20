@@ -9,12 +9,12 @@ Double-click **`QS Test.bat`** (or run it from a terminal). It runs, in order:
 1. **DOCTOR** (`tools/qs_doctor.py`) — is the environment even capable of running the app?
    Verifies the `.venv` interpreter, imports every dependency, imports `app.main`
    (catches the exact crash uvicorn would die with), checks `.env`, port 8090,
-   and that every file `index.html` references exists on disk.
+   and that the committed `web/dist` build is current and whole.
 2. **LAYER A** (`tools/layer_a_static.py`) — static checks, instant.
    Every `.py` compiles, the internal import graph resolves
    (`from app.X import Y` where Y doesn't exist = the class of bug that took the
-   server down twice), CSS braces balanced, index.html references resolve,
-   JSX transforms (if node + babel installed).
+   server down twice), CSS braces balanced, the committed `web/dist` is
+   current and whole, TypeScript typechecks (if npm + web/node_modules).
 3. **PYTEST** — the full unit/endpoint suite in `tests/` (48+ tests: providers,
    waterfall, json engine, promote validation/fallback/429 behavior, infra).
 4. **LAYER B** (`tests/layer_b_contract.py`) — boots the REAL app in-process
@@ -35,8 +35,8 @@ these directly off disk, so a failed run needs zero terminal copy-pasting.
   **Caveat learned the hard way:** on Windows, `--reload` does NOT reliably
   detect Python files written through the Claude Filesystem connector. After
   any backend (.py) change, double-click the dev bat again — it kills and
-  restarts in one click. Static files (jsx/css/html) are served fresh without
-  a restart.
+  restarts in one click. UI changes need `python tools/web_build.py` (or run
+  `npm --prefix web run dev` for live reload against the API on 8090).
 - **`Start Quiet Shelf.bat`** — for normal use. Kills stale servers, checks
   deps, starts without reload, opens the browser.
 
