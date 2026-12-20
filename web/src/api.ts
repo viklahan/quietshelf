@@ -186,6 +186,7 @@ export function promoteStream(
 ): () => void {
   let aborted = false;
   let completed = false;
+  let reported = false;
   const ctrl = new AbortController();
 
   apiFetch(
@@ -237,6 +238,7 @@ export function promoteStream(
               completed = true;
               handlers.onDone(String(evt.title || ''), Number(evt.estimated_runtime_seconds || 0));
             } else if (evt.type === 'error') {
+              reported = true;
               handlers.onError(String(evt.message || 'Mapping failed.'));
             }
           } catch {
@@ -244,9 +246,16 @@ export function promoteStream(
           }
         }
       }
+      // Closed cleanly but never said `done` (proxy cut, server restart):
+      // say so, or the run sits on pending cards forever.
+      if (!aborted && !completed && !reported) {
+        reported = true;
+        handlers.onError('The connection ended before mapping finished.');
+      }
     })
     .catch((err: unknown) => {
-      if (!aborted && !completed) {
+      if (!aborted && !completed && !reported) {
+        reported = true;
         handlers.onError(err instanceof Error ? err.message : 'Stream interrupted.');
       }
     });

@@ -70,7 +70,7 @@ if [ -d "$PRE/web/src" ]; then
   [ -f "$PRE/tools/web_build.py" ] || die "target has web/src but no tools/web_build.py to verify its build. Live site untouched."
   [ -f "$PRE/web/dist/index.html" ] || die "target has web/src but no built web/dist - run python tools/web_build.py on the Legion and commit. Live site untouched."
   (cd "$PRE" && "$PY" tools/web_build.py --check) >&2 \
-    || die "built UI is stale - run python tools/web_build.py on the Legion and commit. Live site untouched."
+    || die "built UI failed its check (above) - run python tools/web_build.py on the Legion and commit all of web/dist. Live site untouched."
 fi
 if ! git diff --quiet "$PREV" "$NEW" -- requirements.txt && [ "${QS_DEPS_OK:-}" != 1 ]; then
   git diff "$PREV" "$NEW" -- requirements.txt | grep -E '^[+-][^+-]' >&2

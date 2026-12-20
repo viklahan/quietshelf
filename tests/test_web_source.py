@@ -117,3 +117,21 @@ def test_react_footer_reads_health_build():
     assert "qs-build" in app_src
     assert ".build" in app_src and ".health()" in app_src
     assert "commit_date" in api_src and "build: string" in api_src
+
+
+def test_promote_keeps_received_cards_when_the_stream_fails():
+    # Review Focus 2 (transport): a dropped stream must not throw away the
+    # segments already on screen, and the shot-list view must show the error.
+    page = (WEB / "src" / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
+    on_error = page[page.index("onError(msg) {"):page.index("streamCleanupRef.current = cleanup;")]
+    assert "chunkBufferRef.current" in on_error
+    done_view = page[page.index("if (phase === 'done') {"):]
+    done_view = done_view[:done_view.index("\n  }\n")]
+    assert "{error ? (" in done_view
+
+
+def test_promote_new_piece_clears_the_error():
+    page = (WEB / "src" / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
+    clear_all = page[page.index("function clearAll"):]
+    clear_all = clear_all[:clear_all.index("\n  }\n")]
+    assert "setError('')" in clear_all

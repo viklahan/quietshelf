@@ -400,10 +400,21 @@ export function PromotePage() {
         setDoneChunks(0);
       },
       onError(msg) {
-        setError(msg || 'The mapping engine is unavailable right now. Try again in a moment.');
-        setPhase('compose');
+        const received = Object.values(chunkBufferRef.current).flat();
         setTotalChunks(0);
         setDoneChunks(0);
+        if (received.length) {
+          // Keep what already arrived; the coverage line then reads
+          // "⚠️ incomplete" and New piece re-runs the whole script.
+          setSegs(received.map((c, i) => ({ ...c, index: i + 1 })));
+          setError(
+            `${msg || 'Mapping stopped early.'} The cards below are what arrived; the rest of the piece wasn't mapped.`,
+          );
+          setPhase('done');
+          return;
+        }
+        setError(msg || 'The mapping engine is unavailable right now. Try again in a moment.');
+        setPhase('compose');
       },
     });
     streamCleanupRef.current = cleanup;
@@ -630,6 +641,7 @@ export function PromotePage() {
   function clearAll() {
     setPhase('compose');
     setFound({});
+    setError('');
     setSegs([]);
     setGroundedBy(null);
     setFile(null);
@@ -709,6 +721,12 @@ export function PromotePage() {
         <p className="qs-lead">
           Your visuals, scene by scene. Open a search, find the clip, check it off.
         </p>
+        {error ? (
+          <p className="qs-note">
+            <Icon name="circle-alert" size={16} />
+            <span>{error}</span>
+          </p>
+        ) : null}
 
         <div className="qs-mapline">
           <Icon name="list-checks" size={16} />
