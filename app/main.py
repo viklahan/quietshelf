@@ -1,5 +1,5 @@
 """Quiet Shelf: one FastAPI app mounting five independent services, plus a
-health check and the static frontend."""
+health check, the React UI (web/dist) and the classic UI (/classic)."""
 from __future__ import annotations
 
 import logging
@@ -32,6 +32,8 @@ logging.basicConfig(
 logger = logging.getLogger("quietshelf.api")
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+# The React UI, built on a dev machine and committed (prod has no Node).
+WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 
 
 class RevalidateStaticFiles(StaticFiles):
@@ -118,11 +120,27 @@ def submit_feedback(body: FeedbackIn, _: None = Depends(guard)) -> dict:
 
 if STATIC_DIR.is_dir():
     app.mount("/static", RevalidateStaticFiles(directory=STATIC_DIR), name="static")
+if (WEB_DIST / "assets").is_dir():
+    app.mount("/assets", RevalidateStaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
 
-@app.get("/", include_in_schema=False, response_model=None)
-def index() -> FileResponse | JSONResponse:
+def _classic_index() -> FileResponse | JSONResponse:
     index_file = STATIC_DIR / "index.html"
     if index_file.is_file():
         return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
     return JSONResponse({"status": "ok", "message": "Quiet Shelf API. See /api/health"})
+
+
+@app.get("/", include_in_schema=False, response_model=None)
+def index() -> FileResponse | JSONResponse:
+    react_index = WEB_DIST / "index.html"
+    if react_index.is_file():
+        return FileResponse(react_index, headers={"Cache-Control": "no-cache"})
+    logger.warning("web/dist missing - serving classic UI")
+    return _classic_index()
+
+
+@app.get("/classic", include_in_schema=False, response_model=None)
+def classic() -> FileResponse | JSONResponse:
+    """The pre-React UI, kept for one release as an instant fallback."""
+    return _classic_index()
