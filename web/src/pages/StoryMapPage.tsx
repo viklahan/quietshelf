@@ -8,6 +8,8 @@ import {
   useKeptDraft,
 } from '../components/SharedUi';
 import * as api from '../api';
+import { anchor, buildThreads, charId, layoutCork, placeLabels } from '../corkboard';
+import type { Box, Thread } from '../corkboard';
 import { cleanCastings } from '../safeUrl';
 import type {
   Character,
@@ -78,35 +80,10 @@ function Importance({ n }: { n?: number }) {
 const QS_CORK_W = 1200;
 const QS_CORK_H = 680;
 const QS_CARD_W = 190;
-
-function qsCharId(c: Character, i: number): string {
-  return c.id || `c${i}`;
-}
-
-function computeCorkLayout(cast: Character[]): Record<string, CorkPosition> {
-  const cx = QS_CORK_W / 2 - QS_CARD_W / 2;
-  const cy = QS_CORK_H / 2 - 80;
-  const sorted = cast
-    .map((c, i) => ({ c, i }))
-    .sort((a, b) => (b.c.importance || 3) - (a.c.importance || 3));
-  const pos: Record<string, CorkPosition> = {};
-  sorted.forEach((entry, rank) => {
-    const id = qsCharId(entry.c, entry.i);
-    if (rank === 0) {
-      pos[id] = { x: cx, y: cy };
-      return;
-    }
-    const others = Math.max(1, sorted.length - 1);
-    const angle = ((rank - 1) / others) * Math.PI * 2 - Math.PI / 2;
-    const jx = ((entry.i * 137) % 48) - 24;
-    const jy = ((entry.i * 89) % 40) - 20;
-    pos[id] = {
-      x: Math.round(Math.max(8, Math.min(QS_CORK_W - QS_CARD_W - 8, cx + Math.cos(angle) * 420 + jx))),
-      y: Math.round(Math.max(14, Math.min(QS_CORK_H - 160, cy + Math.sin(angle) * 215 + jy))),
-    };
-  });
-  return pos;
-}
+// Tallest card (name, role, two lines of texture) — used to keep cards apart.
+const QS_CARD_H = 130;
+const QS_BOARD: Box = { w: QS_CORK_W, h: QS_CORK_H };
+const QS_CARD: Box = { w: QS_CARD_W, h: QS_CARD_H };
 
 function qsRelStroke(label: string): string {
   const t = (label || '').toLowerCase();
@@ -116,27 +93,6 @@ function qsRelStroke(label: string): string {
     return '#c5893b';
   }
   return '#a89b82';
-}
-
-function buildThreads(cast: Character[]) {
-  const idset: Record<string, boolean> = {};
-  cast.forEach((c, i) => {
-    idset[qsCharId(c, i)] = true;
-  });
-  const seen: Record<string, boolean> = {};
-  const out: Array<{ key: string; a: string; b: string; label: string }> = [];
-  cast.forEach((c, i) => {
-    const a = qsCharId(c, i);
-    (c.relationships || []).forEach((r) => {
-      const b = r.with;
-      if (!b || !idset[b] || b === a) return;
-      const key = (a < b ? `${a}|${b}` : `${b}|${a}`) + '|' + (r.type || 'other');
-      if (seen[key]) return;
-      seen[key] = true;
-      out.push({ key, a, b, label: r.type || 'connected' });
-    });
-  });
-  return out;
 }
 
 function CorkBoard({
@@ -157,8 +113,11 @@ function CorkBoard({
   const canvasRef = React.useRef<HTMLDivElement | null>(null);
   const frameRef = React.useRef<HTMLDivElement | null>(null);
   const dragRef = React.useRef<{ id: string; dx: number; dy: number; moved: boolean } | null>(null);
-  const threads = buildThreads(cast);
+  const threads = React.useMemo(() => buildThreads(cast), [cast]);
   const [scale, setScale] = React.useState(1);
+  const [openThread, setOpenThread] = React.useState<string | null>(null);
+  const names: Record<string, string> = {};
+  cast.forEach((c, i) => (names[charId(c, i)] = c.name));
 
   React.useEffect(() => {
     function fit() {
@@ -197,7 +156,7 @@ function CorkBoard({
       Math.max(4, Math.min(QS_CORK_W - QS_CARD_W - 4, (e.clientX - rect.left) / scale - d.dx))
     );
     const y = Math.round(
-      Math.max(10, Math.min(QS_CORK_H - 100, (e.clientY - rect.top) / scale - d.dy))
+      Math.max(10, Math.min(QS_CORK_H - QS_CARD_H - 4, (e.clientY - rect.top) / scale - d.dy))
     );
     const cur = positions[d.id];
     if (!d.moved && cur && Math.abs(x - cur.x) < 4 && Math.abs(y - cur.y) < 4) return;
@@ -219,51 +178,84 @@ function CorkBoard({
         ref={canvasRef}
         className="qs-cork__canvas"
         style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setOpenThread(null);
+        }}
       >
-        <svg className="qs-cork__svg" aria-hidden="true">
-          {threads.map((t) => {
-            const pa = positions[t.a];
-            const pb = positions[t.b];
-            if (!pa || !pb) return null;
-            const x1 = pa.x + QS_CARD_W / 2;
-            const y1 = pa.y + 4;
-            const x2 = pb.x + QS_CARD_W / 2;
-            const y2 = pb.y + 4;
-            const mx = (x1 + x2) / 2;
-            const my = (y1 + y2) / 2 + 30;
-            const lx = 0.25 * x1 + 0.5 * mx + 0.25 * x2;
-            const ly = 0.25 * y1 + 0.5 * my + 0.25 * y2;
-            const col = qsRelStroke(t.label);
-            return (
-              <g key={t.key}>
-                <path
-                  d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`}
-                  fill="none"
-                  stroke="rgba(0,0,0,0.5)"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  transform="translate(1,2)"
-                />
-                <path
-                  d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`}
-                  fill="none"
-                  stroke={col}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <foreignObject x={lx - 60} y={ly - 11} width="120" height="22" style={{ overflow: 'visible' }}>
-                  <div style={{ display: 'flex', justifyContent: 'center' }}>
-                    <span className="qs-corklabel" style={{ borderColor: col }}>
-                      {t.label}
-                    </span>
-                  </div>
-                </foreignObject>
-              </g>
+        <svg className="qs-cork__svg">
+          {(() => {
+            const drawn = threads
+              .map((t) => {
+                const pa = positions[t.a];
+                const pb = positions[t.b];
+                if (!pa || !pb) return null;
+                const s1 = anchor(pa, pb, QS_CARD);
+                const s2 = anchor(pb, pa, QS_CARD);
+                // A gentle sag, like a string pinned at both ends.
+                const mx = (s1.x + s2.x) / 2;
+                const my = (s1.y + s2.y) / 2 + Math.min(24, Math.hypot(s2.x - s1.x, s2.y - s1.y) / 12);
+                const mid = { x: 0.25 * s1.x + 0.5 * mx + 0.25 * s2.x, y: 0.25 * s1.y + 0.5 * my + 0.25 * s2.y };
+                return { t, d: `M ${s1.x} ${s1.y} Q ${mx} ${my} ${s2.x} ${s2.y}`, mid };
+              })
+              .filter((x): x is { t: Thread; d: string; mid: { x: number; y: number } } => !!x);
+            // Pill width estimate: 10px type, ~6px per character, plus padding.
+            const labelAt = placeLabels(
+              drawn.map((x) => x.mid),
+              24,
+              drawn.map((x) => (x.t.label ? x.t.label.length * 6 + 18 : 0))
             );
-          })}
+            return drawn.map(({ t, d }, i) => {
+              const col = qsRelStroke(t.type);
+              const open = openThread === t.key;
+              const at = labelAt[i];
+              return (
+                <g key={t.key} className={`qs-thread${open ? ' qs-thread--open' : ''}`}>
+                  <path d={d} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth="3" strokeLinecap="round" transform="translate(1,2)" />
+                  <path d={d} fill="none" stroke={col} strokeWidth={open ? 3 : 2} strokeLinecap="round" />
+                  <path
+                    d={d}
+                    className="qs-thread__hit"
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth="14"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${names[t.a]} and ${names[t.b]}${t.label ? `: ${t.label}` : ''}`}
+                    onClick={() => setOpenThread(open ? null : t.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setOpenThread(open ? null : t.key);
+                      }
+                    }}
+                  />
+                  {t.label ? (
+                    <foreignObject x={at.x - 60} y={at.y - 11} width="120" height="22" style={{ overflow: 'visible', pointerEvents: 'none' }}>
+                      <div style={{ display: 'flex', justifyContent: 'center' }}>
+                        <span className="qs-corklabel" style={{ borderColor: col }}>
+                          {t.label}
+                        </span>
+                      </div>
+                    </foreignObject>
+                  ) : null}
+                  {open ? (
+                    <foreignObject x={at.x - 130} y={at.y + 14} width="260" height="140" style={{ overflow: 'visible' }}>
+                      <div className="qs-threadnote" role="dialog" aria-label="How they connect">
+                        {t.sides.map((sd, k) => (
+                          <p key={k}>
+                            <b>{names[sd.from]}:</b> {sd.note || sd.label || sd.type}
+                          </p>
+                        ))}
+                      </div>
+                    </foreignObject>
+                  ) : null}
+                </g>
+              );
+            });
+          })()}
         </svg>
         {cast.map((c, i) => {
-          const id = qsCharId(c, i);
+          const id = charId(c, i);
           const p = positions[id];
           if (!p) return null;
           const tex = c.texture || {};
@@ -851,7 +843,7 @@ export function StoryMapPage() {
     });
 
     const applyCharEdit = (id: string, patch: Partial<Character>) => {
-      const nextChars = cast.map((c, i) => (qsCharId(c, i) === id ? { ...c, ...patch } : c));
+      const nextChars = cast.map((c, i) => (charId(c, i) === id ? { ...c, ...patch } : c));
       const next: StoryMapData = { ...map, characters: nextChars };
       setMap(next);
       if (!next.fabricated && next.story_detected) setFoundMap(next);
@@ -889,7 +881,7 @@ export function StoryMapPage() {
       );
     }
 
-    const selectedChar = cast.find((c, i) => qsCharId(c, i) === selectedId) || null;
+    const selectedChar = cast.find((c, i) => charId(c, i) === selectedId) || null;
     const closeDrawer = () => {
       setEditingChar(false);
       setSelectedId(null);
@@ -956,7 +948,7 @@ export function StoryMapPage() {
           <>
             <CorkBoard
               cast={cast}
-              positions={map.positions || computeCorkLayout(cast)}
+              positions={layoutCork(cast, buildThreads(cast), QS_BOARD, QS_CARD, map.positions)}
               onChange={(p) => setMap((prev) => (prev ? { ...prev, positions: p } : prev))}
               onCommit={() =>
                 setMap((prev) => {

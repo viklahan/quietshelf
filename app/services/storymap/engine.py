@@ -94,6 +94,11 @@ INFERENCE RULES:
   clearly shown in the text. A link that exists only through a third character
   (A is affected by what B did to C) is NOT a relationship between A and B -
   omit it. "label" uses the text's own words; leave it "" rather than guess.
+- "label" is pairwise: on Mara's entry, {"with": "<Elias id>", "label": "father"}
+  means Elias is Mara's father. Describe only what the other character is to
+  THIS character, never what they are to someone else. If they are not related
+  by a named bond and only interact, label what passes between them in the
+  text's words ("told the secret"), or leave it "".
 - Give every character a unique id: c1, c2, c3, ...
 
 INTEGRITY (the most important rule): extract ONLY characters, relationships, and
@@ -133,6 +138,18 @@ def map_story(text: str) -> StoryMap:
     return story
 
 
+_JOINING_WORDS = {"of", "to", "the", "a", "an", "and", "with", "for", "in", "on", "at", "by", "from"}
+
+
+def _short_label(label: str) -> str:
+    """At most 3 words, never ending on a joining word ("former fiancée of" ->
+    "former fiancée"). Mirrors trimWords in web/src/corkboard.ts."""
+    words = label.split()[:3]
+    while words and words[-1].lower() in _JOINING_WORDS:
+        words.pop()
+    return " ".join(words)
+
+
 def _normalize(story: StoryMap, extra_names: list[str] | None = None) -> StoryMap:
     """Clamp importance into 1-5, backfill missing/duplicate ids, drop nameless
     characters, and enforce the core rule: no usable characters means no story,
@@ -162,7 +179,7 @@ def _normalize(story: StoryMap, extra_names: list[str] | None = None) -> StoryMa
     for ch in kept:
         resolved = []
         for rel in ch.relationships:
-            rel.label = " ".join(rel.label.split()[:3])
+            rel.label = _short_label(rel.label)
             target = (rel.with_ or "").strip()
             if not target:
                 continue

@@ -26,8 +26,13 @@ export function charId(c: Character, i: number): string {
   return c.id || `c${i}`;
 }
 
+// Mirrors _short_label in app/services/storymap/engine.py.
+const JOINING_WORDS = new Set(['of', 'to', 'the', 'a', 'an', 'and', 'with', 'for', 'in', 'on', 'at', 'by', 'from']);
+
 function trimWords(s: string | undefined): string {
-  return (s || '').split(/\s+/).filter(Boolean).slice(0, MAX_LABEL_WORDS).join(' ');
+  const words = (s || '').split(/\s+/).filter(Boolean).slice(0, MAX_LABEL_WORDS);
+  while (words.length && JOINING_WORDS.has(words[words.length - 1].toLowerCase())) words.pop();
+  return words.join(' ');
 }
 
 function isProtagonist(c: Character): boolean {
@@ -81,7 +86,9 @@ export interface Box {
 
 type Pt = { x: number; y: number };
 
-const GAP = 16; // breathing room between cards
+// Room between cards, widest first: enough for a label pill, then tighter only
+// when the board is crowded.
+const GAPS = [56, 40, 16, 0];
 const ITERATIONS = 300;
 
 function overlaps(p: Pt, q: Pt, card: Box, gap: number): boolean {
@@ -100,19 +107,26 @@ function clampTo(p: Pt, board: Box, card: Box): Pt {
   };
 }
 
-/** Nearest spot to `want` (spiral search) that clears every placed card. */
-function freeSpot(want: Pt, placed: Pt[], board: Box, card: Box): Pt {
+/**
+ * Nearest spot to `want` that clears every placed card. The spiral starts on
+ * the side facing away from `from` (the board centre) and alternates either
+ * way round, so crowded cards spread outward instead of all one direction.
+ */
+function freeSpot(want: Pt, from: Pt, placed: Pt[], board: Box, card: Box): Pt {
   const fits = (p: Pt, gap: number) => placed.every((q) => !overlaps(p, q, card, gap));
   const start = clampTo(want, board, card);
+  const out = Math.atan2(want.y - from.y, want.x - from.x);
   const maxR = Math.hypot(board.w, board.h);
-  for (const gap of [GAP, 0]) {
+  for (const gap of GAPS) {
     if (fits(start, gap)) return start;
     for (let r = 10; r <= maxR; r += 10) {
       const steps = Math.max(8, Math.round(r / 8));
-      for (let s = 0; s < steps; s++) {
-        const a = (s / steps) * Math.PI * 2;
-        const p = clampTo({ x: want.x + Math.cos(a) * r, y: want.y + Math.sin(a) * r }, board, card);
-        if (fits(p, gap)) return p;
+      for (let s = 0; s <= steps / 2; s++) {
+        for (const sign of s === 0 ? [1] : [1, -1]) {
+          const a = out + sign * (s / steps) * Math.PI * 2;
+          const p = clampTo({ x: want.x + Math.cos(a) * r, y: want.y + Math.sin(a) * r }, board, card);
+          if (fits(p, gap)) return p;
+        }
       }
     }
   }
@@ -141,8 +155,8 @@ export function layoutCork(
 
   // Work in card-centre coordinates.
   const pos: Record<string, Pt> = {};
-  const rx = board.w * 0.33;
-  const ry = board.h * 0.33;
+  const rx = board.w * 1.0;
+  const ry = board.h * 1.0;
   ids.forEach((id, k) => {
     if (fixed(id)) {
       pos[id] = { x: saved![id].x + card.w / 2, y: saved![id].y + card.h / 2 };
@@ -154,8 +168,15 @@ export function layoutCork(
     }
   });
 
-  const k = Math.sqrt((board.w * board.h) / ids.length) * 0.6;
-  const links = threads.filter((t) => t.a in pos && t.b in pos);
+  // Ideal spacing: a card's width plus room for a label, more when there's space.
+  const k = Math.max(card.w + 90, Math.sqrt((board.w * board.h) / ids.length) * 0.9);
+  const links: Array<{ a: string; b: string }> = threads.filter((t) => t.a in pos && t.b in pos);
+  // A character with no strings is tied loosely to the centre character, so it
+  // settles at normal spacing instead of being pushed into a corner.
+  const linked = new Set(links.flatMap((t) => [t.a, t.b]));
+  ids.slice(1).forEach((id) => {
+    if (!linked.has(id)) links.push({ a: ids[0], b: id });
+  });
   for (let it = 0; it < ITERATIONS; it++) {
     const temp = (board.w / 10) * (1 - it / ITERATIONS);
     const disp: Record<string, Pt> = {};
@@ -210,7 +231,7 @@ export function layoutCork(
     if (fixed(id)) p = { x: saved![id].x, y: saved![id].y };
     else if (id === pinned) p = centre;
     else {
-      p = freeSpot({ x: pos[id].x - card.w / 2, y: pos[id].y - card.h / 2 }, placed, board, card);
+      p = freeSpot({ x: pos[id].x - card.w / 2, y: pos[id].y - card.h / 2 }, centre, placed, board, card);
       p = { x: Math.round(p.x), y: Math.round(p.y) };
     }
     placed.push(p);
@@ -230,18 +251,26 @@ export function anchor(from: CorkPosition, to: CorkPosition, card: Box): Pt {
   return { x: cx + dx * s, y: cy + dy * s };
 }
 
-/** Same order as given; labels closer than `minGap` are nudged apart vertically. */
-export function placeLabels(mids: Pt[], minGap: number): Pt[] {
+/**
+ * Same order as given. Labels whose pills would touch are nudged apart
+ * vertically. `widths` (pill widths in px) makes side-by-side pills count as
+ * touching; without it labels are treated as points `minGap` apart.
+ */
+export function placeLabels(mids: Pt[], minGap: number, widths?: number[]): Pt[] {
   const out = mids.map((p) => ({ x: p.x, y: p.y }));
+  const touching = (i: number, j: number) => {
+    const a = out[i];
+    const b = out[j];
+    if (!widths) return Math.hypot(a.x - b.x, a.y - b.y) < minGap;
+    return Math.abs(a.x - b.x) < (widths[i] + widths[j]) / 2 && Math.abs(a.y - b.y) < minGap;
+  };
   for (let pass = 0; pass < 50; pass++) {
     let moved = false;
     for (let i = 0; i < out.length; i++) {
       for (let j = i + 1; j < out.length; j++) {
-        const a = out[i];
-        const b = out[j];
-        if (Math.hypot(a.x - b.x, a.y - b.y) >= minGap) continue;
-        const dir = b.y >= a.y ? 1 : -1;
-        b.y = a.y + dir * minGap;
+        if (!touching(i, j)) continue;
+        const dir = out[j].y >= out[i].y ? 1 : -1;
+        out[j].y = out[i].y + dir * minGap;
         moved = true;
       }
     }

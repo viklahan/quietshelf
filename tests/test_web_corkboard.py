@@ -186,3 +186,45 @@ def test_labels_are_pushed_apart():
         for j in range(i + 1, 3):
             d = ((out[i]["x"] - out[j]["x"]) ** 2 + (out[i]["y"] - out[j]["y"]) ** 2) ** 0.5
             assert d >= 24, (i, j, out)
+
+
+@pytest.mark.parametrize("n", [6, 8])
+def test_cast_spreads_around_the_centre_not_into_one_corner(n):
+    pos = _layout(_cast(n))
+    others = [p for cid, p in pos.items() if cid != "c0"]
+    cx = sum(p["x"] for p in others) / len(others) + CARD["w"] / 2
+    cy = sum(p["y"] for p in others) / len(others) + CARD["h"] / 2
+    assert abs(cx - BOARD["w"] / 2) < 150 and abs(cy - BOARD["h"] / 2) < 100, (cx, cy)
+    # Room for a label between any two cards: no pair closer than 40px edge to edge.
+    ps = list(pos.values())
+    for i in range(len(ps)):
+        for j in range(i + 1, len(ps)):
+            gx = max(ps[j]["x"] - ps[i]["x"] - CARD["w"], ps[i]["x"] - ps[j]["x"] - CARD["w"])
+            gy = max(ps[j]["y"] - ps[i]["y"] - CARD["h"], ps[i]["y"] - ps[j]["y"] - CARD["h"])
+            assert max(gx, gy) >= 40, (i, j, ps[i], ps[j])
+
+
+def test_trimmed_label_never_ends_on_a_joining_word():
+    cast = [
+        _ch("c1", "Wren", 5, rels=[{"with": "c2", "label": "former fiancée of Elias"}]),
+        _ch("c2", "Mara", 3),
+    ]
+    assert _threads(cast)[0]["label"] == "former fiancée"
+
+
+def test_wide_labels_side_by_side_are_pushed_apart():
+    # Two 110px-wide pills 40px apart horizontally overlap; a 24px row gap is not enough
+    # unless they also separate vertically.
+    out = _node("return m.placeLabels([{x:100,y:100},{x:140,y:104}], 24, [110, 110])")
+    assert abs(out[0]["y"] - out[1]["y"]) >= 24 or abs(out[0]["x"] - out[1]["x"]) >= 110
+    # Far apart horizontally: untouched even on the same row.
+    far = _node("return m.placeLabels([{x:100,y:100},{x:400,y:100}], 24, [110, 110])")
+    assert far == [{"x": 100, "y": 100}, {"x": 400, "y": 100}]
+
+
+def test_unconnected_character_stays_near_the_cast():
+    cast = _cast(6)
+    cast.append(_ch("c6", "Loner", 2))
+    p = _layout(cast)["c6"]
+    cx, cy = p["x"] + CARD["w"] / 2, p["y"] + CARD["h"] / 2
+    assert ((cx - BOARD["w"] / 2) ** 2 + (cy - BOARD["h"] / 2) ** 2) ** 0.5 <= 420, p

@@ -468,3 +468,32 @@ def test_map_prompt_asks_for_label_and_forbids_third_party_links():
     assert "directly between" in MAP_SYSTEM_PROMPT
     assert '"label"' in MAP_SYSTEM_PROMPT
     assert '"label"' in _FAB_MAP_SHAPE
+
+
+def test_map_story_label_never_ends_on_a_joining_word(monkeypatch):
+    from app.services.storymap.engine import map_story
+
+    raw = StoryMap(
+        story_detected=True,
+        confidence="high",
+        characters=[
+            Character(
+                id="c1",
+                name="Wren",
+                relationships=[
+                    Relationship.model_validate({"with": "c2", "label": "former fiancée of Elias"})
+                ],
+            ),
+            Character(id="c2", name="Mara"),
+        ],
+    )
+    _patch_map(monkeypatch, raw)
+    result = map_story("Wren had once been engaged to Elias and later told Mara the truth.")
+    assert result.characters[0].relationships[0].label == "former fiancée"
+
+
+def test_map_prompt_label_example_is_pairwise():
+    from app.services.storymap.engine import MAP_SYSTEM_PROMPT
+
+    assert "is Mara's father" in MAP_SYSTEM_PROMPT
+    assert "never what they are to someone else" in MAP_SYSTEM_PROMPT

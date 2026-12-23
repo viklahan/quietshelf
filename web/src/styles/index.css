@@ -3184,3 +3184,9 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-tl__voice canvas { display: block; width: 100%; height: 100%; }
 .qs-tl__text { display: flex; align-items: center; padding: 0 6px; border: 1px solid var(--edge-strong); white-space: nowrap; text-overflow: ellipsis; font-size: 0.6875rem; color: var(--text-muted); }
 .qs-tl__head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ember-400); pointer-events: none; }
+.qs-cork__svg .qs-thread__hit { pointer-events: stroke; cursor: pointer; }
+.qs-cork__svg .qs-thread__hit:focus-visible { outline: none; stroke: rgba(217, 164, 88, 0.25); }
+.qs-threadnote { background: var(--surface-raised); border: 1px solid var(--ember-500); border-radius: var(--radius-xs); padding: 8px 10px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); font-size: var(--fs-small); color: var(--text-body); }
+.qs-threadnote p { margin: 2px 0; line-height: 1.35; }
+/* Uniform index cards: strings attach to a known edge (QS_CARD_H in StoryMapPage). */
+.qs-cork .qs-pincard { min-height: 130px; box-sizing: border-box; }
