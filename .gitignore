@@ -44,3 +44,6 @@ _live.log
 
 # React UI (web/): deps stay local; web/dist IS committed
 web/node_modules/
+
+# brainstorm mockups and agent ledgers (local only; repo is public)
+.superpowers/
