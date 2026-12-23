@@ -31,6 +31,16 @@ export function keysToEvict(entries: Array<{ key: string; savedAt: number }>, ke
     .map((e) => e.key);
 }
 
+/**
+ * Where the open scene should move while the whole track plays: the position of the
+ * scene being spoken, or -1 to stay put (not playing, no word lit, already there).
+ */
+export function sceneToFollow(wholePlaying: boolean, segment: number | undefined, sceneIndexes: number[], selected: number): number {
+  if (!wholePlaying || segment === undefined) return -1;
+  const at = sceneIndexes.indexOf(segment);
+  return at >= 0 && at !== selected ? at : -1;
+}
+
 // This visit's last recording: the step still has it when IndexedDB is
 // unavailable (private mode, quota), it just won't survive a reload.
 let memory: { key: string; n: Narration } | null = null;

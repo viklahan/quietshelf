@@ -443,3 +443,12 @@ def test_clip_swaps_and_real_durations_keep_the_voice():
       s = m.flowReducer(s, {{type:'pick', index:2, clip:{CLIP}}});
       return [m.sceneVoiceKey(s.scenes, s.voice) === k, s.voiceKey === k, s.scenes[1].startTime, m.mainButton(s).disabled]""")
     assert r == [True, True, "0:07", False]
+
+
+def test_open_scene_follows_the_whole_track_only_while_it_plays():
+    # Paused or ended, the last-lit word must not pull the writer back to its scene.
+    r = _mod(AUDIO, """const idx = [1, 2, 3, 4, 5];
+      return [s.sceneToFollow(true, 3, idx, 0), s.sceneToFollow(false, 3, idx, 4),
+              s.sceneToFollow(true, 3, idx, 2), s.sceneToFollow(true, undefined, idx, 0),
+              s.sceneToFollow(true, 9, idx, 0)]""")
+    assert r == [2, -1, -1, -1, -1]

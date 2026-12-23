@@ -1,4 +1,4 @@
-import{f as Ps,d as so,c as ao}from"./index-Bn0Kmotj.js";/*!
+import{f as Ps,d as so,c as ao}from"./index-BDn8HXQ7.js";/*!
  * Copyright (c) 2026-present, Vanilagy and contributors
  *
  * This Source Code Form is subject to the terms of the Mozilla Public

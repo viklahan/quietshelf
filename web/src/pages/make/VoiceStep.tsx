@@ -1,7 +1,7 @@
 import React from 'react';
 import { Icon } from '../../components/DesignSystem';
 import { ReadAlongSegment, useReadAlong } from '../../components/ReadAlong';
-import { loadVoice, narrationDurations, replaceSegment, saveVoice } from '../../make/audioStore';
+import { loadVoice, narrationDurations, replaceSegment, saveVoice, sceneToFollow } from '../../make/audioStore';
 import { sceneVoiceKey, type FlowAction } from '../../make/flowState';
 import { floatToWavBlob, narrate, narrateOne, QS_NARRATE_VOICES, stitch, type Narration } from '../../narration';
 import type { TimedWord } from '../../readAlong';
@@ -160,6 +160,7 @@ export function VoiceStep({
   React.useEffect(() => {
     let live = true;
     setChecked(false);
+    setNarration(null); // the shown take belongs to the old key until the check says otherwise
     if (job && job.key === key) {
       attach(job);
       setChecked(true);
@@ -190,13 +191,16 @@ export function VoiceStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  // The whole track playing moves the open scene along with it.
+  // The whole track PLAYING moves the open scene along with it. Driven by the lit word
+  // only: clicking another scene while paused must not be pulled back.
+  const followRef = React.useRef({ media, scenes, selected });
+  followRef.current = { media, scenes, selected };
   React.useEffect(() => {
-    if (!wholeRef.current || active < 0 || !media) return;
-    const seg = media.words[active]?.segment;
-    const at = scenes.findIndex((c) => c.index === seg);
-    if (at >= 0 && at !== selected) dispatch({ type: 'select', index: at });
-  }, [active, media, scenes, selected, dispatch]);
+    const f = followRef.current;
+    const seg = active >= 0 ? f.media?.words[active]?.segment : undefined;
+    const at = sceneToFollow(wholeRef.current, seg, f.scenes.map((c) => c.index), f.selected);
+    if (at >= 0) dispatch({ type: 'select', index: at });
+  }, [active, dispatch]);
 
   function chooseVoice(id: string) {
     if (id === voice) return;
@@ -215,7 +219,7 @@ export function VoiceStep({
     audios.current.forEach((el) => {
       if (el && el !== e.currentTarget) el.pause();
     });
-    wholeRef.current = whole;
+    wholeRef.current = whole && !e.currentTarget.paused;
     follow(e.currentTarget, offset);
   }
 
@@ -335,7 +339,7 @@ export function VoiceStep({
             ) : (
               <span className="qs-quiethint">Not recorded yet</span>
             )}
-            <button type="button" className="qs-payoff__again" disabled={!!busy || !scene.excerpt.trim()} onClick={() => redo(scene)}>
+            <button type="button" className="qs-payoff__again" disabled={!!busy || !checked || !scene.excerpt.trim()} onClick={() => redo(scene)}>
               <Icon name="rotate-ccw" size={13} />
               {busy && busy.scene === scene.index ? 'Recording…' : 'Redo this scene'}
             </button>
@@ -351,6 +355,12 @@ export function VoiceStep({
                 }}
                 onPlay={(e) => solo(e, true, 0)}
                 onSeeked={(e) => solo(e, true, 0)}
+                onPause={() => {
+                  wholeRef.current = false;
+                }}
+                onEnded={() => {
+                  wholeRef.current = false;
+                }}
               />
             </div>
           ) : null}
