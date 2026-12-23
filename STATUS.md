@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-23 (1.5.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-23 (1.6.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,27 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.6.0: Story Map strings you can read (built 2026-12-23, not deployed)
+
+The corkboard drew two strings per pair, labelled them "other", and tangled them
+through the cards. Now:
+
+- One string per pair, labelled with a short phrase from the text ("father",
+  "former fiancée", "shipmate"). Relationships gain a `label` field; the model
+  is told the label is pairwise and that links through a third character are
+  not relationships. Click a string to see both sides' notes.
+- Board geometry lives in `web/src/corkboard.ts` (pure, tested under Node in
+  `tests/test_web_corkboard.py`): deterministic layout with the main character
+  in the centre, no overlapping cards or labels, strings meet card edges,
+  characters with no strings stay near the centre. Dragged positions still win.
+- Maps saved before 1.6.0 load fine (labels fall back to the type; "other"
+  shows no label).
+- Verified live on Groq: the lighthouse test story (3 runs), the repo's fiction
+  sample, and a nonfiction book (honest "no story"). Known limit: about one
+  label per map comes back with its direction flipped ("grandfather" where it
+  should say "granddaughter"). It only shows when it is on the more central
+  character's side. The note under the string is right.
 
 ## 1.5.0: Make video (built 2026-12-23, not deployed)
 
