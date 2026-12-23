@@ -3,7 +3,7 @@ import { Button, Icon } from '../components/DesignSystem';
 import { useCopied } from '../components/SharedUi';
 import {
   addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, promoteHasWork,
-  restore, sendToPromote, SCOUT_MAX, SCOUT_MIN, type ScoutEvidence,
+  MAX_VERSIONS, restore, sendToPromote, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
 import type { TabId } from '../types';
@@ -67,8 +67,9 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const version = currentVersion(desk);
   const words = countWords(desk.script);
   const blocked = finalizeBlock(desk.title, desk.script);
-  const [from, to] = picked;
-  const passage = to > from && to <= desk.script.length ? desk.script.slice(from, to) : '';
+  const [from, to] = wholeLines(desk.script, picked[0], picked[1]);
+  const passage = desk.script.slice(from, to);
+  const stale = hasEdits(desk) || !!version?.stale;
   const posts = desk.research?.evidence.filter((e) => e.date) || [];
   const typed = desk.research?.evidence.filter((e) => !e.date) || [];
   const trend = desk.research?.trend;
@@ -102,7 +103,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       return {
         ...addVersion(kept, {
           title: kept.title, script: kept.script, label: 'Final',
-          problems: currentVersion(kept)?.problems || [], writer: currentVersion(kept)?.writer || '',
+          problems: currentVersion(kept)?.problems || [], stale: currentVersion(kept)?.stale, writer: currentVersion(kept)?.writer || '',
         }),
         final: true,
       };
@@ -147,7 +148,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         </Button>
       </div>
       <p className="qs-quiethint" role="status" aria-live="polite">
-        {busy || (desk.script ? 'A new run adds a version. Nothing here is lost.' : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
+        {busy || (desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
       </p>
       {error ? (
         <p className="qs-note" role="alert"><Icon name="circle-alert" size={16} /><span>{error}</span></p>
@@ -161,7 +162,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           <div>
             {desk.versions.length ? (
               <>
-                {version?.angle ? <p className="qs-scout__angle">The angle: {version.angle.contradiction}</p> : null}
+                {version?.angle ? <p className="qs-scout__angle">The angle: {version.angle.contradiction}{version.angle.why ? <span className="qs-scout__meta">Why: {version.angle.why}</span> : null}</p> : null}
                 <input className="qs-input qs-scout__title" value={desk.title} readOnly={!!busy} aria-label="Title" placeholder="Title"
                   onChange={(e) => store.updateDesk((d) => ({ ...d, title: e.target.value, final: false }))} />
                 <textarea className={`qs-input qs-scout__script${desk.final ? ' qs-scout__script--final' : ''}`} value={desk.script}
@@ -177,8 +178,11 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                     <span className="qs-scout__count qs-scout__count--off">the best writer was unavailable; a backup wrote this</span>
                   ) : null}
                 </div>
-                {version?.problems.length && !hasEdits(desk) ? (
-                  <ul className="qs-scout__problems">{version.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+                {version?.problems.length ? (
+                  <>
+                    {stale ? <p className="qs-quiethint">Found before your edits, so check whether these still apply:</p> : null}
+                    <ul className="qs-scout__problems">{version.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+                  </>
                 ) : null}
 
                 <div className="qs-scout__bar">
@@ -192,7 +196,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                 </div>
                 <div className="qs-scout__bar">
                   {passage.trim() ? (
-                    <span className="qs-scout__count">Only the {countWords(passage)} words you selected will change</span>
+                    <span className="qs-scout__count">Only the lines you selected will change ({countWords(passage)} words)</span>
                   ) : (
                     <>
                       <button type="button" className="qs-pill" disabled={!!busy || !desk.research?.evidence.length} onClick={() => void store.differentAngle()}>Different angle</button>

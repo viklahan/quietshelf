@@ -11,11 +11,10 @@ billing, no paid AI keys.
 ## Five services
 - **Format** — turn a manuscript (DOCX/RTF/TXT) into a beautiful, themed EPUB. No AI at all.
 - **Blurb** — turn a manuscript into back-cover copy, taglines, and store keywords.
-- **Scout** — find out what people are actually asking *before* you write. Seed
-  phrases pull live autocomplete from Google, YouTube, Bing, Yahoo, and Yandex
-  (what people are typing, not just what they posted); subreddits pull recent
-  discussion. Synthesis is **bring-your-own-prompt** — the editorial instruction
-  lives in a textbox in your browser, never in this codebase.
+- **Scout** — start from a feeling (trust, loss, hope…) and leave with a script.
+  It reads a week of public posts and what people type into search bars, finds
+  an angle, and drafts 800 to 1,000 words. You revise until it's right, finalize
+  it, and send it to Promote. Your last 200 versions are kept in your browser.
 - **Promote** — turn a written piece into a stock-footage shot list for a promo
   video. Once you have a shot list, two studios open on top of it:
   **Thumbnail Studio** (1280×720 YouTube thumbnails — hook extraction, stock or
@@ -84,8 +83,8 @@ quiet-shelf health
 for a fresh take. Every CLI command runs in-process with the same provider
 config as the server.
 
-**Scout is web-UI only** — it has no CLI command, because its synthesis step is
-built around a prompt you write and revise in the browser.
+**Scout is web-UI only** — it has no CLI command, because revising the draft is
+the point of it.
 
 ## A note on EPUBs
 

@@ -308,3 +308,43 @@ def test_scout_has_its_own_allowance(scout, monkeypatch):
     monkeypatch.setattr(deps, "_scout_limiter", RateLimiter(limit=1))
     codes = [scout[0].post("/api/scout/research", json={"feeling": "loss"}).status_code for _ in range(2)]
     assert codes == [200, 429]
+
+
+def test_one_visitor_cannot_hold_every_slot(scout, monkeypatch):
+    client, r = scout
+    monkeypatch.setattr(r, "_running", r.Counter({"testclient": r.MAX_JOBS_PER_IP}))
+    ev = _events(client.post("/api/scout/research", json={"feeling": "loss"}))
+    assert ev[-1]["type"] == "error" and "busy" in ev[-1]["message"]
+    monkeypatch.setattr(r, "_running", r.Counter())
+    assert _events(client.post("/api/scout/research", json={"feeling": "loss"}))[-1]["type"] == "done"
+    assert r._running.total() == 0  # and the slot is given back
+
+
+def test_open_streams_do_not_use_up_server_threads(scout):
+    import inspect
+    _, r = scout
+    from starlette.requests import Request
+    req = Request({"type": "http", "headers": [], "client": ("1.2.3.4", 1)})
+    assert inspect.isasyncgen(r._stream(req, lambda p: {}).body_iterator)
+
+
+def test_new_drafts_have_a_daily_limit(scout, monkeypatch):
+    from app import deps
+    from app.ratelimit import RateLimiter
+    client, r = scout
+    monkeypatch.setattr(deps, "_scout_script_limiter", RateLimiter(limit=0, window_seconds=86400))
+    assert client.post("/api/scout/script", json={"feeling": "loss", "evidence": EV}).status_code == 429
+    assert client.post("/api/scout/research", json={"feeling": "loss"}).status_code == 200
+
+
+def test_finished_research_is_reused_but_partial_is_not(scout, monkeypatch):
+    client, r = scout
+    r._found.clear()
+    calls, errors = [], ["bing"]
+    monkeypatch.setattr(r.research, "gather", lambda f, p: calls.append(f) or {
+        "evidence": EV, "trend": None, "terms": [], "errors": list(errors), "since": "2026-12-16"})
+    ask = lambda: _events(client.post("/api/scout/research", json={"feeling": "Loss"}))[-1]["type"]
+    assert [ask(), ask(), len(calls)] == ["done", "done", 2]
+    errors.clear()
+    assert [ask(), ask(), len(calls)] == ["done", "done", 3]
+    r._found.clear()

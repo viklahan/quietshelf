@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from app import config
 from app.providers import registry
-from app.providers.base import ProviderError
+from app.providers.base import ProviderError, ProviderTimeout
 from app.providers.gemini import GeminiProvider
 from app.providers.json_engine import JSONParseError, _extract_json, generate_json
 from app.providers.waterfall import _generate_with_deadline
@@ -145,7 +145,7 @@ WHAT IT NEVER DOES
 
 def _clean(text: str) -> str:
     text = re.sub(r"^```\w*\s*|\s*```$", "", text.strip())
-    text = re.sub(r"\s*\u2014\s*", "\u2026 ", text)
+    text = re.sub(r"[ \t]*\u2014[ \t]*", "\u2026 ", text)
     text = re.sub(r"[*_#]{1,3}(?=\S)|(?<=\S)[*_]{1,3}", "", text)
     lines = [ln.rstrip() for ln in text.replace("...", "\u2026").splitlines()]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
@@ -220,6 +220,9 @@ def pick_angle(feeling: str, evidence: list[dict], avoid: list[str]) -> Angle:
     system = ANGLE_PROMPT % feeling
     best = _best(system, user, True, lambda raw: Angle.model_validate(_extract_json(raw)))
     angle = best[0] if best else generate_json(system, user, Angle)
+    # The page sends the angle back with every revision; keep it inside AngleIn's limits.
+    angle.contradiction, angle.moment, angle.question = (
+        angle.contradiction[:600], angle.moment[:1000], angle.question[:400])
     known = {e["id"] for e in evidence}
     angle.evidence_ids = [i for i in dict.fromkeys(angle.evidence_ids) if i in known]
     return angle
@@ -233,6 +236,7 @@ def _angle_block(feeling: str, angle: dict) -> str:
 
 
 _benched: dict[str, float] = {}
+_timeouts: dict[str, int] = {}
 
 
 def _wait_for(error: str) -> float:
@@ -254,9 +258,19 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
             continue
         for attempt in (1, 2):
             try:
-                got = usable(_generate_with_deadline(GeminiProvider(model), system, user, json_mode) or "")
+                raw = _generate_with_deadline(GeminiProvider(model), system, user, json_mode) or ""
+                _timeouts.pop(model, None)
+                got = usable(raw)
             except ValueError:
                 got = None
+            except ProviderTimeout:
+                # The wait includes our own queue, so one timeout may be our doing.
+                _timeouts[model] = _timeouts.get(model, 0) + 1
+                logger.warning("scout writer %s timed out (%d in a row)", model, _timeouts[model])
+                if _timeouts[model] >= 2:
+                    _benched[model] = time.time() + BENCH_SECONDS
+                    _timeouts.pop(model, None)
+                break
             except ProviderError as exc:
                 logger.warning("scout writer %s attempt %d: %.200s", model, attempt, exc)
                 if "503" in str(exc) and attempt == 1:
@@ -294,9 +308,22 @@ def _withhold_leaks(script: str, given: str) -> None:
             raise ProviderError("output reproduced a voice sample")
 
 
-def _cost(script: str, problems: list[str]) -> tuple[int, int]:
+def _off_length(script: str) -> int:
     n = checks.count_words(script)
-    return len(problems), max(checks.MIN_WORDS - n, n - checks.MAX_WORDS, 0)
+    return max(checks.MIN_WORDS - n, n - checks.MAX_WORDS, 0)
+
+
+def _better(new: str, new_problems: list[str], old: str, old_problems: list[str]) -> bool:
+    """Fewer problems, and never further from the right length: "I can't help with
+    that." has only one problem, and must not beat a full draft that has two."""
+    if not new or _off_length(new) > _off_length(old):
+        return False
+    return (len(new_problems), _off_length(new)) < (len(old_problems), _off_length(old))
+
+
+def _public(problem: str) -> str:
+    """The repair prompt may quote a private voice sample. A visitor may not see it."""
+    return "It copies a line from a voice sample." if problem.startswith("It copies a line from a voice") else problem
 
 
 def _trim(script: str) -> str:
@@ -324,7 +351,7 @@ def _trim(script: str) -> str:
 
 
 def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict],
-            progress: Progress, given: str = "") -> dict:
+            progress: Progress, given: str = "", floor: int = 200) -> dict:
     """At most two repairs. The best version wins, which may not be the last."""
     texts, voices = [e["text"] for e in evidence], voice_samples()
     script, writer = first
@@ -332,12 +359,12 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
     for _ in range(MAX_REPAIRS):
         if not problems:
             break
-        progress("Fixing: " + problems[0])
+        progress("Fixing: " + _public(problems[0]))
         n = checks.count_words(script)
         if n > checks.MAX_WORDS:
             attempt = _trim(script)
             found = checks.check(attempt, texts, voices)
-            if _cost(attempt, found) < _cost(script, problems):
+            if _better(attempt, found, script, problems):
                 script, problems = attempt, found
             continue
         length = ""
@@ -350,12 +377,12 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
             + "\n\nReturn the whole script with those fixed and everything else left as it is. "
               "Only the script."))
         found = checks.check(attempt, texts, voices)
-        if attempt and _cost(attempt, found) < _cost(script, problems):
+        if _better(attempt, found, script, problems):
             script, writer, problems = attempt, by, found
-    if not script:
-        raise ProviderError("no writer returned any text")
+    if checks.count_words(script) < max(floor, 1):
+        raise ProviderError("no writer returned a script")  # empty, or a refusal
     _withhold_leaks(script, given)
-    return {"script": script, "problems": problems, "writer": writer}
+    return {"script": script, "problems": [_public(p) for p in problems], "writer": writer}
 
 
 def draft(feeling: str, angle: dict, evidence: list[dict], progress: Progress,
@@ -369,15 +396,19 @@ def draft(feeling: str, angle: dict, evidence: list[dict], progress: Progress,
 
 
 def _drop_overlap(before: str, fresh: str, after: str) -> str:
-    """Models like to "join" a passage by repeating its neighbours. Take those off."""
+    """Models like to "join" a passage by repeating its neighbours, sometimes
+    several lines of them. Take the longest repeat off each end."""
     def lines(text: str) -> list[str]:
         return [ln.strip().lower() for ln in text.splitlines() if ln.strip()]
-    out, prev, nxt = fresh.splitlines(), lines(before)[-1:], lines(after)[:1]
-    while out and (not out[0].strip() or [out[0].strip().lower()] == prev):
-        out.pop(0)
-    while out and (not out[-1].strip() or [out[-1].strip().lower()] == nxt):
-        out.pop()
-    return "\n".join(out)
+    prev, nxt = lines(before), lines(after)
+    out = fresh.splitlines()
+    real = [i for i, ln in enumerate(out) if ln.strip()]
+    said = [out[i].strip().lower() for i in real]
+    head = next((k for k in range(min(len(said), len(prev)), 0, -1) if said[:k] == prev[-k:]), 0)
+    real, said = real[head:], said[head:]
+    tail = next((k for k in range(min(len(said), len(nxt)), 0, -1) if said[-k:] == nxt[:k]), 0)
+    real = real[:len(real) - tail]
+    return "\n".join(out[real[0]:real[-1] + 1]) if real else ""
 
 
 def revise(before: str, passage: str, after: str, instruction: str, angle: dict, feeling: str,
@@ -391,19 +422,38 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
             "enough to notice. Keep the lines that already work. Stay between 800 and 1,000 words. "
             "Return only the script."))
         progress("Checking the revision\u2026")
-        return _repair(system, first, brief, evidence, progress, given=passage)
-    fresh, writer = _generate(system, (
-        f"{brief}\n\nHere is the script, with one passage marked:\n\n{before}[[START]]{passage}[[END]]"
-        f"{after}\n\nRewrite only the marked passage, so it does what the writer asked and still joins "
-        "the lines around it. Do not repeat the lines before or after it. Return only the new "
-        "passage, without the markers."))
-    fresh = _drop_overlap(before, re.sub(r"\[\[(?:START|END)\]\]", "", fresh).strip(), after)
-    if not fresh:
-        return {"script": before + passage + after, "writer": writer,
-                "problems": ["The AI returned nothing, so nothing changed."]}
+        return _repair(system, first, brief, evidence, progress, given=passage,
+                       floor=min(200, checks.count_words(passage) // 5))
+    texts, voices = [e["text"] for e in evidence], voice_samples()
+    whole = before + passage + after
+    already = checks.check(whole, texts, voices)
     lead = passage[:len(passage) - len(passage.lstrip())]
     trail = passage[len(passage.rstrip()):]
-    script = before + lead + fresh + trail + after
-    _withhold_leaks(script, before + passage + after)
-    return {"script": script, "writer": writer,
-            "problems": checks.check(script, [e["text"] for e in evidence], voice_samples())}
+    ask = (f"{brief}\n\nHere is the script, with one passage marked:\n\n{before}[[START]]{passage}[[END]]"
+           f"{after}\n\nRewrite only the marked passage, so it does what the writer asked and still joins "
+           "the lines around it. Do not repeat the lines before or after it. Return only the new "
+           "passage, without the markers.")
+
+    def rewrite(prompt: str):
+        fresh, by = _generate(system, prompt)
+        fresh = _drop_overlap(before, re.sub(r"\[\[(?:START|END)\]\]", "", fresh).strip(), after)
+        if not fresh:
+            return None
+        script = before + lead + fresh + trail + after
+        return script, by, checks.check(script, texts, voices), fresh
+
+    best = rewrite(ask)
+    if not best:
+        raise ProviderError("the writer returned nothing for the passage")
+    for _ in range(MAX_REPAIRS):
+        # Only what this rewrite added: the rest of the script was not ours to touch.
+        if len(best[2]) <= len(already):
+            break
+        progress("Fixing: " + _public(best[2][0]))
+        again = rewrite(f"{ask}\n\nYour last version was:\n\n{best[3]}\n\nWith it in place, an editor found "
+                        "these problems. Fix the ones your passage causes:\n" + "\n".join(f"- {p}" for p in best[2]))
+        if again and len(again[2]) < len(best[2]):
+            best = again
+    script, by, problems, _ = best
+    _withhold_leaks(script, whole)
+    return {"script": script, "writer": by, "problems": [_public(p) for p in problems]}

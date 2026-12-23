@@ -115,7 +115,7 @@ const STUDIO_GUIDES: Array<{
     outputs: 'A script of 800 to 1,000 words, with the evidence behind it',
     steps: [
       'Pick a feeling or type your own, then choose Research and write. It takes a minute or two.',
-      'Ask for changes, select lines to rewrite only those, or edit by hand. Every version is kept.',
+      'Ask for changes, select lines to rewrite only those, or edit by hand. Your last 200 versions are kept.',
       'Finalize when it is right, then send it to Promote to make the video.',
     ],
   },

@@ -92,9 +92,10 @@ def test_passage_revision_leaves_the_rest_untouched(ai):
 
 
 def test_passage_revision_that_returns_nothing_changes_nothing(ai):
-    ai("")
-    out = writer.revise("Before\n", "old", "\nAfter", "warmer", ANGLE, "trust", [], quiet)
-    assert out["script"] == "Before\nold\nAfter" and "nothing changed" in out["problems"][0]
+    """An error, so the page keeps the script as it was and adds no version."""
+    ai("  ")
+    with pytest.raises(writer.ProviderError):
+        writer.revise("Before\n", "old", "\nAfter", "warmer", ANGLE, "trust", [], quiet)
 
 
 def test_samples_keep_their_line_breaks_and_house_style_is_included(ai, tmp_path):
@@ -212,3 +213,51 @@ def test_second_choice_writer_is_marked_backup(ai, monkeypatch):
     ("429 {'retryDelay': '38450s'}", 21600), ("429 {'retryDelay': '41s'}", 41), ("HTTP 401", 600)])
 def test_a_refused_model_is_left_alone_as_long_as_it_asks(error, seconds):
     assert writer._wait_for(error) == seconds
+
+
+def test_a_refusal_never_replaces_a_draft(ai):
+    draft = script(860) + "\nIt is 40 percent true.\nGoogle says so."
+    ai(draft, "I can't help with that.", "I can't help with that.")
+    out = writer.draft("trust", ANGLE, [], quiet)
+    assert out["script"].startswith(draft[:200]) and len(out["problems"]) == 2
+
+
+def test_a_refusal_is_an_error_not_a_script(ai):
+    ai(*["I can't help with that."] * 3)
+    with pytest.raises(writer.ProviderError):
+        writer.draft("trust", ANGLE, [], quiet)
+
+
+def test_several_repeated_neighbours_are_removed():
+    assert writer._drop_overlap("a\nb\nc\n", "b\nc\n\nnew\nx\ny", "\nx\ny\nz") == "new"
+    assert writer._drop_overlap("a\n", "new\n\nlines", "\nb") == "new\n\nlines"
+
+
+def test_a_passage_that_adds_a_problem_is_repaired(ai):
+    fake = ai("Half of us, 50 percent.", "Half of us.")
+    before, after = script(850) + "\n", "\nAnd you stay."
+    out = writer.revise(before, "Some of us.", after, "bolder", ANGLE, "trust", [], quiet)
+    assert out["script"] == before + "Half of us." + after and len(fake.calls) == 2
+
+
+def test_dash_at_a_line_end_keeps_the_line_break():
+    assert writer._clean("You wait \u2014\nand then \u2014 nothing") == "You wait\u2026\nand then\u2026 nothing"
+
+
+def test_one_timeout_does_not_bench_a_writer_but_two_do(ai, monkeypatch):
+    ai("backup", "backup")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("SCOUT_WRITER_MODELS", "slow")
+    writer._timeouts.clear()
+
+    def slow(*a):
+        raise writer.ProviderTimeout("90s")
+    monkeypatch.setattr(writer, "_generate_with_deadline", slow)
+    writer._generate("s", "u")
+    assert writer._benched == {}
+    writer._generate("s", "u")
+    assert "slow" in writer._benched
+
+
+def test_a_copied_voice_line_is_not_quoted_to_the_visitor():
+    assert "kettle" not in writer._public('It copies a line from a voice sample: "the kettle is on"')

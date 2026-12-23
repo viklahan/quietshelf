@@ -10,6 +10,7 @@ from app.ratelimit import RateLimiter
 _rate_limiter = RateLimiter(limit=config.rate_limit_per_hour())
 _footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
 _scout_limiter = RateLimiter(limit=config.SCOUT_RATE_LIMIT)
+_scout_script_limiter = RateLimiter(limit=config.SCOUT_SCRIPTS_PER_DAY, window_seconds=86400)
 
 
 def client_ip(request: Request) -> str:
@@ -58,3 +59,8 @@ def scout_guard(request: Request) -> None:
     use up the runs the writer needs to turn it into a video."""
     require_access(request)
     _enforce(_scout_limiter, request)
+
+
+def scout_script_guard(request: Request) -> None:
+    """New drafts only, on top of scout_guard, so one visitor can't take the day's quota."""
+    _enforce(_scout_script_limiter, request)

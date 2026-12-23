@@ -3,7 +3,7 @@
 export const SCOUT_MIN = 800;
 export const SCOUT_MAX = 1000; // Promote and Narrate stop here
 export const DESK_KEY = 'qs.scout.desk';
-const MAX_VERSIONS = 60;
+export const MAX_VERSIONS = 200;
 
 export interface ScoutEvidence {
   id: number;
@@ -38,6 +38,7 @@ export interface ScoutVersion {
   script: string;
   angle: ScoutAngle | null;
   problems: string[];
+  stale?: boolean; // edited by hand since the problems were found
   writer: string;
 }
 export interface ScoutDesk {
@@ -75,7 +76,8 @@ export function addVersion(
   d: ScoutDesk,
   next: Pick<ScoutVersion, 'title' | 'script' | 'label'> & Partial<ScoutVersion>,
 ): ScoutDesk {
-  const id = d.versions.reduce((m, v) => Math.max(m, v.id), 0) + 1;
+  // Clock-based, so two tabs don't both make "version 2".
+  const id = d.versions.reduce((m, v) => Math.max(m, v.id + 1), Date.now());
   const v: ScoutVersion = {
     angle: currentVersion(d)?.angle ?? null, problems: [], writer: '', at: new Date().toISOString(), ...next, id,
   };
@@ -84,13 +86,32 @@ export function addVersion(
 
 /** Hand edits become a version of their own before anything replaces them. */
 export function keepEdits(d: ScoutDesk): ScoutDesk {
-  return hasEdits(d) ? addVersion(d, { title: d.title, script: d.script, label: 'Your edit' }) : d;
+  if (!hasEdits(d)) return d;
+  const problems = currentVersion(d)?.problems ?? [];
+  return addVersion(d, { title: d.title, script: d.script, label: 'Your edit', problems, stale: problems.length > 0 });
 }
 
 export function restore(d: ScoutDesk, id: number): ScoutDesk {
+  const v = d.versions.find((x) => x.id === id); // first: keeping edits can push the oldest out
   const kept = keepEdits(d);
-  const v = kept.versions.find((x) => x.id === id);
   return v ? { ...kept, title: v.title, script: v.script, current: id, final: false } : d;
+}
+
+/** Every version either tab knows, so neither can erase the other's. */
+export function mergeVersions(mine: ScoutDesk, theirs: ScoutDesk): ScoutDesk {
+  const have = new Set(mine.versions.map((v) => v.id));
+  const extra = theirs.versions.filter((v) => !have.has(v.id));
+  if (!extra.length) return mine;
+  return { ...mine, versions: [...mine.versions, ...extra].sort((a, b) => a.id - b.id).slice(-MAX_VERSIONS) };
+}
+
+/** The whole lines a selection touches: the AI rewrites lines, not half-lines. */
+export function wholeLines(script: string, from: number, to: number): [number, number] {
+  if (!script.slice(from, to).trim()) return [0, 0];
+  const start = script.lastIndexOf('\n', from - 1) + 1;
+  if (script[to - 1] === '\n') return [from ? start : 0, to];
+  const end = script.indexOf('\n', to);
+  return [from ? start : 0, end < 0 ? script.length : end];
 }
 
 /** Promote lifts an unpunctuated first line out as the title, so give it one. */

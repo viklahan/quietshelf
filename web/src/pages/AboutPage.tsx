@@ -316,7 +316,8 @@ export function AboutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         The one promise that matters
       </p>
       <p className="qs-quiethint" style={{ display: 'block', maxWidth: '640px' }}>
-        Everything here reads what you actually wrote — it never invents your story. Story
+        Format, Blurb, Promote and Story Map read what you actually wrote and never invent your
+        story. Scout is different: it drafts a script for you to change and make your own. Story
         Map&apos;s character readings are drawn only from your own text. If you ever ask it to
         imagine something instead, that result is always marked <strong>Imagined</strong>, and that
         mark travels with it into Blurb and Promote — so you never lose track of what&apos;s yours

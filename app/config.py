@@ -54,6 +54,7 @@ DEFAULT_PROVIDER_RPM = {"gemini": 8, "cerebras": 25}
 DEFAULT_RATE_LIMIT = 20  # requests per hour per IP
 FOOTAGE_RATE_LIMIT = 120  # clip searches per hour per IP; costs no AI, so counted apart
 SCOUT_RATE_LIMIT = 60  # research, drafts and revisions per hour per IP
+SCOUT_SCRIPTS_PER_DAY = 15  # new drafts per IP; each costs several calls of a small quota
 # Who writes Scout's scripts, best first; the ordinary provider order is the
 # last resort. Compared on one brief 2026-12-23: gemini-3.5-flash wrote 852
 # connected words that passed every check, gpt-oss-120b wrote fragments and

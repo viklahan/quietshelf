@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-23 (1.6.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-23 (1.7.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,31 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.7.0: Scout is a script desk (built 2026-12-23, branch `scout-script-desk`, not merged or deployed)
+
+Pick a feeling; Scout researches the past week, picks an angle, drafts 800 to
+1,000 words, and the writer revises until they finalize it and send it to Promote.
+
+- `research.py` gathers and counts in code. Sources: Bluesky posts (dated) and
+  search autocomplete (undated, and labelled so). Wikipedia readership is off
+  until `SCOUT_CONTACT` is set. Reddit code is kept but unused.
+- The drafting prompt never sees the posts, so nobody's words are lifted;
+  `checks.py` enforces length, invented numbers or sources, and copied lines.
+  Overlong drafts are cut by removing whole lines, never by a rewrite.
+- **Writer quota:** `gemini-3.5-flash` writes best, but its free tier allows 20
+  requests a DAY (Google counts it as `gemini-3.6-flash`) and a script uses
+  several. After that `gemini-flash-lite-latest` writes and the page says a
+  backup did. Override with `SCOUT_WRITER_MODELS`.
+- **Voice samples are private and off by default.** Set `SCOUT_VOICE_DIR` only
+  where strangers can't reach the server: a sample in a prompt can be coaxed
+  out. On the public site, paste one into House style instead.
+- The desk (`web/src/scoutDesk.ts`, `scoutStore.ts`) lives in localStorage and
+  outside React, so a draft survives changing tabs, and nothing is overwritten:
+  hand edits become a version before any AI pass. The last 200 versions are kept,
+  and two open tabs merge their versions.
+- Limits: 60 Scout requests an hour and 15 new drafts a day per visitor; 2 jobs at
+  once per visitor, 8 overall. One visitor can still use up the free writer quota.
 
 ## 1.6.0: Story Map strings you can read (built 2026-12-23, not deployed)
 

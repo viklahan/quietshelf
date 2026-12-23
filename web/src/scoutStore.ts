@@ -2,7 +2,7 @@
 // tab must neither cancel it nor lose what comes back.
 import * as api from './api';
 import {
-  addVersion, currentVersion, keepEdits, loadDesk, saveDesk,
+  addVersion, currentVersion, DESK_KEY, hasEdits, keepEdits, loadDesk, mergeVersions, saveDesk,
   type ScoutAngle, type ScoutDesk, type ScoutResearch,
 } from './scoutDesk';
 
@@ -18,9 +18,23 @@ const listeners = new Set<() => void>();
 
 function set(patch: Partial<ScoutState>) {
   state = { ...state, ...patch };
-  if (patch.desk) state.unsaved = !saveDesk(window.localStorage, patch.desk);
+  if (patch.desk) {
+    state.desk = mergeVersions(patch.desk, loadDesk(window.localStorage));
+    state.unsaved = !saveDesk(window.localStorage, state.desk);
+  }
   listeners.forEach((l) => l());
 }
+
+// Another tab saved. Take in its versions; if this tab holds edits, make them a
+// version now, because the other tab's save just replaced them in storage.
+window.addEventListener('storage', (e) => {
+  if (e.key !== DESK_KEY) return;
+  if (hasEdits(state.desk)) set({ desk: keepEdits(state.desk) });
+  else {
+    state = { ...state, desk: mergeVersions(state.desk, loadDesk(window.localStorage)) };
+    listeners.forEach((l) => l());
+  }
+});
 
 export const getState = () => state;
 export function subscribe(l: () => void) {

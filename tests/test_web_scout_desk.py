@@ -34,7 +34,7 @@ def test_no_edit_no_extra_version():
 
 
 def test_going_back_deletes_nothing_and_keeps_edits():
-    r = _node("d = m.addVersion(d, {title:'T', script:'two', label:'b'}); d = m.restore({...d, script:'two!', final:true}, 1);"
+    r = _node("d = m.addVersion(d, {title:'T', script:'two', label:'b'}); d = m.restore({...d, script:'two!', final:true}, d.versions[0].id);"
               "return [d.script, d.final, d.versions.map(v => v.script)]")
     assert r == ["one", False, ["one", "two", "two!"]]
 
@@ -70,3 +70,30 @@ def test_promote_lifts_exactly_the_title_scout_sent():
     sent = _node("return m.forPromote('Why We Wait?', 'You wait at the door\\nand wait.')")
     body, title = _clean_transcript(sent)
     assert title == "Why We Wait" and body.split() == "You wait at the door and wait.".split()
+
+
+def test_two_tabs_keep_each_others_versions():
+    r = _node("const a = m.addVersion(d, {title:'T', script:'from a', label:'a'});"
+              "const later = Date.now() + 5; const now = Date.now; Date.now = () => later;"
+              "const b = m.addVersion(d, {title:'T', script:'from b', label:'b'}); Date.now = now;"
+              "const x = m.mergeVersions(a, b); return [x.versions.map(v => v.script), x.script]")
+    assert r == [["one", "from a", "from b"], "from a"]
+
+
+def test_oldest_version_opens_even_when_history_is_full():
+    r = _node("for (let i = 0; i < m.MAX_VERSIONS - 1; i++) d = m.addVersion(d, {title:'T', script:'v' + i, label:'x'});"
+              "d = m.restore({...d, script:'edited'}, d.versions[0].id); return [d.script, d.versions.length, d.versions.at(-1).script]")
+    assert r == ["one", 200, "edited"]
+
+
+def test_editing_never_hides_known_problems():
+    r = _node("d = m.addVersion(d, {title:'T', script:'x', label:'a', problems:['bad stat']});"
+              "d = m.keepEdits({...d, script:'x!'}); return [d.versions.at(-1).problems, d.versions.at(-1).stale]")
+    assert r == [["bad stat"], True]
+
+
+@pytest.mark.parametrize("picked,lines", [
+    ("12, 13", "line two"), ("0, 2", "line one"), ("9, 18", "line two\n"), ("12, 22", "line two\nline three"), ("3, 3", "")])
+def test_a_selection_grows_to_whole_lines(picked, lines):
+    text = "line one\nline two\nline three"
+    assert _node(f"const s = {json.dumps(text)}; const [a, b] = m.wholeLines(s, {picked}); return s.slice(a, b)") == lines
