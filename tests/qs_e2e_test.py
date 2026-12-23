@@ -333,35 +333,16 @@ except Exception as e:
 # ── 6. SCOUT TAB ────────────────────────────────────────────────────────────
 section("6. SCOUT TAB")
 
+# Research and drafting spend AI quota, so the default run only proves the guard.
 try:
-    t0 = time.time()
-    r = requests.post(BASE + "/api/scout/harvest",
-        json={"sources": [], "seeds": ["feeling stuck"]},
-        timeout=90)
-    elapsed = round(time.time() - t0, 1)
-    if r.status_code == 200:
-        d = r.json()
-        sc = d.get("suggestion_count", 0)
-        wc = d.get("word_count", 0)
-        if sc > 0:
-            ok("Scout harvest (seeds only)", f"{sc} suggestions, {wc} words in {elapsed}s")
-        else:
-            fail("Scout harvest (seeds only)", "200 but zero suggestions")
-    else:
-        # NOTE: suggestion engines may block datacenter IPs. A 502 here with
-        # engine errors is the server telling the truth about its network.
-        fail("Scout harvest (seeds only)", f"HTTP {r.status_code}: {r.text[:200]}")
-except Exception as e:
-    fail("Scout harvest (seeds only)", str(e))
-
-try:
-    r = requests.post(BASE + "/api/scout/harvest", json={"sources": [], "seeds": []}, timeout=15)
+    r = requests.post(BASE + "/api/scout/research", json={"feeling": ""}, timeout=15)
     if r.status_code == 422:
         ok("Scout empty-input rejection", "422 as designed")
     else:
         fail("Scout empty-input rejection", f"expected 422, got {r.status_code}")
 except Exception as e:
     fail("Scout empty-input rejection", str(e))
+
 
 # ── SUMMARY ─────────────────────────────────────────────────────────────────
 print(f"\n{'='*50}")

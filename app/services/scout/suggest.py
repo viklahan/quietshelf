@@ -17,6 +17,7 @@ import httpx
 
 logger = logging.getLogger("quietshelf.scout")
 
+USER_AGENT = "QuietShelf-Scout/1.0 (writer research tool)"
 MAX_SEEDS = 4
 PREFIXES = ["", "why ", "how to stop ", "is it normal "]
 # Every engine here exposes a keyless "Firefox format" suggest endpoint that
@@ -46,7 +47,7 @@ def fetch_suggestions(client: httpx.Client, engine: str, query: str) -> list[str
     params = dict(cfg["params"])
     params[cfg["qkey"]] = query
     r = client.get(cfg["url"], params=params, timeout=8,
-                   headers={"User-Agent": "QuietShelf-Scout/1.0 (writer research tool)"})
+                   headers={"User-Agent": USER_AGENT})
     r.raise_for_status()
     payload = r.json()
     suggestions = [s for s in (payload[1] if isinstance(payload, list) and len(payload) > 1 else []) if isinstance(s, str)]

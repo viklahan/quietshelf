@@ -51,123 +51,6 @@ def test_build_material_contains_signal_numbers():
     assert "https://reddit.com" in mat
 
 
-def test_harvest_endpoint_contract(monkeypatch, tmp_path):
-    from app.main import app
-    client = TestClient(app)
-
-    def fake_fetch(client_, sub, listing):
-        return [reddit.strip_post(_child(
-            title=f"{sub} {listing} question?",
-            permalink=f"/r/{sub}/comments/{listing}/",
-            subreddit=sub,
-        ))]
-    monkeypatch.setattr(reddit, "fetch_listing", fake_fetch)
-    monkeypatch.setattr(reddit, "SNAPSHOT_DIR", tmp_path)
-
-    r = client.post("/api/scout/harvest", json={"sources": ["r/selfimprovement", "DecidingToBeBetter"]})
-    assert r.status_code == 200
-    d = r.json()
-    assert d["post_count"] >= 2
-    assert d["word_count"] > 0
-    assert "selfimprovement" in d["sources"]
-    assert d["snapshot"] and d["snapshot"].endswith(".json")
-    # snapshot really landed
-    assert list(tmp_path.glob("*.json"))
-
-
-def test_harvest_endpoint_rejects_garbage():
-    from app.main import app
-    client = TestClient(app)
-    r = client.post("/api/scout/harvest", json={"sources": [], "seeds": []})
-    assert r.status_code == 422
-    r = client.post("/api/scout/harvest", json={"sources": ["///"]})
-    assert r.status_code in (422, 502)
-
-
-def test_harvest_seeds_only_succeeds(monkeypatch):
-    from app.main import app
-    from app.services.scout import router as scout_router
-    monkeypatch.setattr(scout_router.suggest, "gather",
-                        lambda seeds: {"section": "SEARCH SUGGESTIONS (what people are typing right now):\n\nwhy am i like this", "count": 3, "errors": []})
-    client = TestClient(app)
-    r = client.post("/api/scout/harvest", json={"sources": [], "seeds": ["stuck"]})
-    assert r.status_code == 200
-    d = r.json()
-    assert d["post_count"] == 0
-    assert d["suggestion_count"] == 3
-    assert d["material"].startswith("SEARCH SUGGESTIONS")
-
-
-def test_synthesize_contract(monkeypatch):
-    from app.main import app
-    from app.services.scout import router as scout_router
-
-    class FakeProvider:
-        def generate(self, system, user, json_mode=True):
-            assert json_mode is False
-            assert "MATERIAL:" in user
-            assert "editorial researcher" in system
-            return "## THE ONE TO MAKE THIS WEEK\n\nBeing seen vs being connected."
-    monkeypatch.setattr(scout_router.registry, "get_provider", lambda: FakeProvider())
-
-    client = TestClient(app)
-    r = client.post("/api/scout/synthesize", json={
-        "prompt": "You are an editorial researcher for a quiet channel. Find contradictions.",
-        "material": "[r/x] Why does achieving my goal feel empty? " * 5,
-    })
-    assert r.status_code == 200
-    d = r.json()
-    assert "THE ONE" in d["result"]
-    assert d["material_truncated"] is False
-
-
-def test_synthesize_caps_huge_material(monkeypatch):
-    from app.main import app
-    from app.services.scout import router as scout_router
-
-    seen = {}
-    class FakeProvider:
-        def generate(self, system, user, json_mode=True):
-            seen["user_words"] = len(user.split())
-            return "ok"
-    monkeypatch.setattr(scout_router.registry, "get_provider", lambda: FakeProvider())
-
-    client = TestClient(app)
-    r = client.post("/api/scout/synthesize", json={
-        "prompt": "Editorial prompt long enough to pass validation here.",
-        "material": "word " * 20000,
-    })
-    assert r.status_code == 200
-    assert r.json()["material_truncated"] is True
-    assert seen["user_words"] <= scout_router.SYNTH_MATERIAL_CAP + 20
-
-
-def test_synthesize_rejects_empty_prompt():
-    from app.main import app
-    client = TestClient(app)
-    r = client.post("/api/scout/synthesize", json={"prompt": "hi", "material": "x " * 50})
-    assert r.status_code == 422
-
-
-def test_synthesize_dead_providers_is_clean_502(monkeypatch):
-    from app.main import app
-    from app.services.scout import router as scout_router
-    from app.providers.base import ProviderError
-
-    class DeadProvider:
-        def generate(self, *a, **k):
-            raise ProviderError("All waterfall providers failed")
-    monkeypatch.setattr(scout_router.registry, "get_provider", lambda: DeadProvider())
-
-    client = TestClient(app)
-    r = client.post("/api/scout/synthesize", json={
-        "prompt": "Editorial prompt long enough to pass validation.",
-        "material": "x " * 50,
-    })
-    assert r.status_code == 502
-    assert "unavailable" in r.json()["detail"]
-
-
 def test_suggest_gather_fans_and_dedupes(monkeypatch):
     from app.services.scout import suggest
 
@@ -188,41 +71,6 @@ def test_suggest_gather_fans_and_dedupes(monkeypatch):
     # fanout hit ALL engines x prefixes
     engines = {c[0] for c in calls}
     assert engines == {"google", "youtube", "bing", "yahoo", "yandex"}
-
-
-def test_harvest_with_seeds_merges_sections(monkeypatch, tmp_path):
-    from app.main import app
-    from app.services.scout import router as scout_router
-
-    def fake_fetch(client_, sub, listing):
-        return [reddit.strip_post(_child(
-            title=f"{sub} {listing} question?",
-            permalink=f"/r/{sub}/comments/{listing}/", subreddit=sub))]
-    monkeypatch.setattr(reddit, "fetch_listing", fake_fetch)
-    monkeypatch.setattr(reddit, "SNAPSHOT_DIR", tmp_path)
-    monkeypatch.setattr(scout_router.suggest, "gather",
-                        lambda seeds: {"section": "SEARCH SUGGESTIONS (what people are typing right now):\n\nwhy am i stuck", "count": 1, "errors": []})
-
-    client = TestClient(app)
-    r = client.post("/api/scout/harvest", json={
-        "sources": ["selfimprovement"], "seeds": ["stuck"]})
-    assert r.status_code == 200
-    d = r.json()
-    assert d["suggestion_count"] == 1
-    assert d["material"].startswith("SEARCH SUGGESTIONS")
-    assert "---" in d["material"]
-
-
-def test_harvest_without_seeds_unchanged(monkeypatch, tmp_path):
-    from app.main import app
-    def fake_fetch(client_, sub, listing):
-        return [reddit.strip_post(_child(permalink=f"/r/x/{listing}/"))]
-    monkeypatch.setattr(reddit, "fetch_listing", fake_fetch)
-    monkeypatch.setattr(reddit, "SNAPSHOT_DIR", tmp_path)
-    client = TestClient(app)
-    r = client.post("/api/scout/harvest", json={"sources": ["selfimprovement"]})
-    assert r.status_code == 200
-    assert r.json()["suggestion_count"] == 0
 
 
 def test_fetch_listing_never_masks_identity(monkeypatch):
@@ -276,28 +124,6 @@ def test_fetch_listing_404_does_not_burn_attempts(monkeypatch):
     with pytest.raises(_httpx.HTTPStatusError):
         reddit.fetch_listing(FakeClient(), "nonexistent_sub_xyz", "rising")
     assert len(calls) == 1  # 404 means the sub is gone; UA switching is pointless
-
-
-def test_harvest_error_reports_status_code(monkeypatch, tmp_path):
-    import httpx as _httpx
-    from app.main import app
-    reddit._cache.clear()
-    monkeypatch.setattr(reddit, "SNAPSHOT_DIR", tmp_path)
-    monkeypatch.setattr(reddit.time, "sleep", lambda s: None)
-
-    class FakeResp:
-        status_code = 403
-        def raise_for_status(self):
-            raise _httpx.HTTPStatusError("x", request=None, response=self)
-
-    def dead_fetch(client, sub, listing):
-        raise _httpx.HTTPStatusError("x", request=None, response=FakeResp())
-    monkeypatch.setattr(reddit, "fetch_listing", dead_fetch)
-
-    client = TestClient(app)
-    r = client.post("/api/scout/harvest", json={"sources": ["selfimprovement"]})
-    assert r.status_code == 502
-    assert "HTTP 403" in r.json()["detail"]
 
 
 def test_oauth_path_used_when_creds_present(monkeypatch):
@@ -406,3 +232,79 @@ def test_engine_configs_use_right_query_params(monkeypatch):
     assert any("yahoo.com" in u and p.get("command") == "feeling stuck" and p.get("output") == "fxjson" for u, p in seen)
     assert any("yandex.com" in u and p.get("part") == "feeling stuck" for u, p in seen)
     assert any("google.com" in u and p.get("ds") == "yt" for u, p in seen)
+
+
+# ------------------------------------------------------------- the endpoints
+
+
+def _events(resp):
+    return [json.loads(ln[6:]) for ln in resp.text.splitlines() if ln.startswith("data: ")]
+
+
+EV = [{"id": 1, "source": "bluesky", "text": "I set the table for two again", "url": "u",
+       "date": "2026-12-22", "likes": 1, "replies": 0},
+      {"id": 2, "source": "bluesky", "text": "the match was sad", "url": "u",
+       "date": "2026-12-22", "likes": 1, "replies": 0}]
+
+
+@pytest.fixture
+def scout(client, monkeypatch):
+    from app.services.scout import router as r
+    monkeypatch.setattr(r.research, "gather", lambda f, p: {
+        "evidence": EV, "trend": None, "terms": [], "errors": ["bing"], "since": "2026-12-16"})
+    monkeypatch.setattr(r.writer, "sift", lambda f, e: e[:1])
+    return client, r
+
+
+def test_research_streams_progress_then_the_kept_evidence(scout):
+    client, _ = scout
+    ev = _events(client.post("/api/scout/research", json={"feeling": " LOSS "}))
+    assert [e["type"] for e in ev][-1] == "done" and ev[0]["type"] == "progress"
+    r = ev[-1]["result"]
+    assert (len(r["evidence"]), r["gathered"], r["errors"]) == (1, 2, ["bing"])
+
+
+@pytest.mark.parametrize("feeling", ["", "   ", "123 !!", "x" * 61])
+def test_research_needs_a_feeling(scout, feeling):
+    assert scout[0].post("/api/scout/research", json={"feeling": feeling}).status_code == 422
+
+
+def test_script_and_revise_contract(scout, monkeypatch):
+    client, r = scout
+    angle = r.writer.Angle(contradiction="You wait, and yet", moment="a set table", question="For whom?")
+    monkeypatch.setattr(r.writer, "pick_angle", lambda f, e, a: angle)
+    monkeypatch.setattr(r.writer, "draft", lambda *a: {"script": "s", "problems": [], "writer": "w"})
+    done = _events(client.post("/api/scout/script", json={"feeling": "loss", "evidence": EV}))[-1]
+    assert done["result"]["script"] == "s" and done["result"]["angle"]["question"] == "For whom?"
+    monkeypatch.setattr(r.writer, "revise", lambda b, p, a, *rest: {"script": b + "NEW" + a, "problems": [], "writer": "w"})
+    done = _events(client.post("/api/scout/revise", json={
+        "feeling": "loss", "before": "a ", "passage": "old", "after": " z", "instruction": "colder"}))[-1]
+    assert done["result"]["script"] == "a NEW z"
+
+
+def test_ai_failure_says_so_without_internals(scout, monkeypatch):
+    from app.providers.base import ProviderError
+    client, r = scout
+
+    def dead(*a):
+        raise ProviderError("groq key gsk_secret rejected")
+    monkeypatch.setattr(r.writer, "pick_angle", dead)
+    resp = client.post("/api/scout/script", json={"feeling": "loss", "evidence": EV})
+    assert _events(resp)[-1]["type"] == "error" and "gsk_" not in resp.text
+
+
+def test_oversized_requests_are_refused(scout):
+    client, _ = scout
+    assert client.post("/api/scout/script", json={"feeling": "loss", "evidence": EV * 100}).status_code == 422
+    assert client.post("/api/scout/revise", json={
+        "feeling": "loss", "passage": "x" * 12001, "instruction": "colder"}).status_code == 422
+
+
+def test_scout_has_its_own_allowance(scout, monkeypatch):
+    from app import deps
+    from app.ratelimit import RateLimiter
+    monkeypatch.setattr(deps, "_rate_limiter", RateLimiter(limit=0))
+    assert scout[0].post("/api/scout/research", json={"feeling": "loss"}).status_code == 200
+    monkeypatch.setattr(deps, "_scout_limiter", RateLimiter(limit=1))
+    codes = [scout[0].post("/api/scout/research", json={"feeling": "loss"}).status_code for _ in range(2)]
+    assert codes == [200, 429]

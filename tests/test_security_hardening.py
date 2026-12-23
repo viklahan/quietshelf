@@ -16,28 +16,11 @@ import pytest
 # ---------------------------------------------------------------- 1. Scout guard
 
 
-@pytest.mark.parametrize("path,body", [
-    ("/api/scout/harvest", {"sources": ["r/writing"]}),
-    ("/api/scout/synthesize", {"material": "m " * 30, "prompt": "p " * 15}),
-])
-def test_scout_requires_access_code_when_set(client, monkeypatch, path, body):
+@pytest.mark.parametrize("path", ["/api/scout/research", "/api/scout/script", "/api/scout/revise"])
+def test_scout_requires_access_code_when_set(client, monkeypatch, path):
     monkeypatch.setenv("ACCESS_CODE", "sekrit")
-    assert client.post(path, json=body).status_code == 401
-
-
-def test_scout_synthesize_accepts_correct_code(client, monkeypatch):
-    monkeypatch.setenv("ACCESS_CODE", "sekrit")
-    from app.providers import registry
-
-    class _Fake:
-        def generate(self, *a, **kw):
-            return "topic cards"
-
-    monkeypatch.setattr(registry, "get_provider", lambda: _Fake())
-    r = client.post("/api/scout/synthesize",
-                    json={"material": "m " * 30, "prompt": "p " * 15},
-                    headers={"X-Access-Code": "sekrit"})
-    assert r.status_code == 200
+    assert client.post(path, json={}).status_code == 401
+    assert client.post(path, json={}, headers={"X-Access-Code": "sekrit"}).status_code == 422
 
 
 # ---------------------------------------------------- 2. promote/extract caps

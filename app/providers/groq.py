@@ -71,6 +71,13 @@ class GroqProvider(Provider):
             # nicely in the prompt is enough for these.
             if json_mode and not model.startswith(NO_RESPONSE_FORMAT_PREFIXES):
                 kwargs["response_format"] = {"type": "json_object"}
+            if not json_mode:
+                # Long prose. Groq stops at 3,072 tokens by default and a
+                # reasoning model can spend all of them thinking: measured
+                # 2026-12-23, an 850-word script came back as an empty string.
+                kwargs["max_completion_tokens"] = 8000
+                if model.startswith("openai/gpt-oss"):
+                    kwargs["reasoning_effort"] = "low"
             try:
                 response = client.chat.completions.create(**kwargs)
                 if model != primary:

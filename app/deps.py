@@ -9,6 +9,7 @@ from app.ratelimit import RateLimiter
 
 _rate_limiter = RateLimiter(limit=config.rate_limit_per_hour())
 _footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
+_scout_limiter = RateLimiter(limit=config.SCOUT_RATE_LIMIT)
 
 
 def client_ip(request: Request) -> str:
@@ -50,3 +51,10 @@ def footage_guard(request: Request) -> None:
     """As guard, but browsing stock clips never uses up the AI allowance."""
     require_access(request)
     _enforce(_footage_limiter, request)
+
+
+def scout_guard(request: Request) -> None:
+    """As guard, with its own allowance: revising a script ten times must not
+    use up the runs the writer needs to turn it into a video."""
+    require_access(request)
+    _enforce(_scout_limiter, request)

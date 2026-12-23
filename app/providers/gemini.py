@@ -20,6 +20,9 @@ from app.providers.pacing import acquire_slot
 class GeminiProvider(Provider):
     name = "gemini"
 
+    def __init__(self, model: str | None = None) -> None:
+        self.model = model  # None = the configured default
+
     def validate_config(self) -> None:
         if not config.gemini_api_key():
             raise ProviderConfigError(
@@ -38,7 +41,7 @@ class GeminiProvider(Provider):
                 timeout=int(config.LLM_TIMEOUT_SECONDS * 1000)  # milliseconds
             ),
         )
-        model = config.model_name("gemini")
+        model = self.model or config.model_name("gemini")
         # This is structured extraction / short-form copy, not reasoning -
         # 2.5 Flash's default "thinking" only adds latency, so turn it off
         # there. thinking_budget is a 2.5-era knob: newer models (including

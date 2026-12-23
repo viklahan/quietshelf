@@ -53,6 +53,12 @@ DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 DEFAULT_PROVIDER_RPM = {"gemini": 8, "cerebras": 25}
 DEFAULT_RATE_LIMIT = 20  # requests per hour per IP
 FOOTAGE_RATE_LIMIT = 120  # clip searches per hour per IP; costs no AI, so counted apart
+SCOUT_RATE_LIMIT = 60  # research, drafts and revisions per hour per IP
+# Who writes Scout's scripts, best first; the ordinary provider order is the
+# last resort. Compared on one brief 2026-12-23: gemini-3.5-flash wrote 852
+# connected words that passed every check, gpt-oss-120b wrote fragments and
+# stopped at 686.
+DEFAULT_SCOUT_WRITERS = ["gemini-3.5-flash", "gemini-flash-lite-latest"]
 DEFAULT_MAX_UPLOAD_MB = 25
 LLM_TIMEOUT_SECONDS = 120.0
 
@@ -113,6 +119,13 @@ def groq_fallback_models() -> list[str]:
     if raw:
         return [m.strip() for m in raw.split(",") if m.strip()]
     return list(DEFAULT_GROQ_FALLBACKS)
+
+
+def scout_writer_models() -> list[str]:
+    """Gemini models that write Scout scripts, in order. Override with a
+    comma-separated SCOUT_WRITER_MODELS."""
+    raw = os.getenv("SCOUT_WRITER_MODELS", "").strip()
+    return [m.strip() for m in raw.split(",") if m.strip()] or list(DEFAULT_SCOUT_WRITERS)
 
 
 def gemini_api_key() -> str:

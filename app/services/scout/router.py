@@ -1,101 +1,148 @@
-"""Scout API: harvest question-shaped material for editorial research.
+"""Scout API: a feeling in, a week of evidence and a script out.
 
-Synthesis (turning MATERIAL into topic cards via the AI waterfall) is
-deliberately NOT built yet: the editorial prompt is mid-validation with a real
-writer. Until that two-week gate passes, Scout harvests and hands the writer a
-paste-ready block for whatever model they trust."""
+Each endpoint streams server-sent events, because writing and repairing a
+script takes longer than nginx's 60s of tolerated silence:
+  {"type": "progress", "message": ...}   any number
+  {"type": "done", "result": {...}}      or
+  {"type": "error", "message": ...}"""
 from __future__ import annotations
 
+import json
 import logging
+import queue
+import threading
+import time
+from typing import Callable
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, field_validator
 
-from app.deps import guard
-from app.providers import registry
+from app.deps import scout_guard
 from app.providers.base import ProviderError
-from app.services.scout import reddit, suggest
+from app.providers.json_engine import JSONParseError
+from app.services.scout import feelings, research, writer
 
 logger = logging.getLogger("quietshelf.scout")
 
 # Router-level guard: every Scout endpoint, present and future, gets the access
-# code and the rate limit. Synthesize spends the paid provider quota.
-router = APIRouter(prefix="/api/scout", tags=["scout"], dependencies=[Depends(guard)])
+# code and the rate limit. Drafting spends the provider quota.
+router = APIRouter(prefix="/api/scout", tags=["scout"], dependencies=[Depends(scout_guard)])
 
-# Synthesis is bring-your-own-prompt: the writer's editorial prompt lives in a
-# textbox (and their browser), never in this codebase. One waterfall call,
-# plain text out. Caps keep a single request from eating the day's quota.
-SYNTH_MATERIAL_CAP = 6000   # words of material sent to the model
-SYNTH_PROMPT_CAP = 2500     # words of prompt
+HEARTBEAT_SECONDS = 10
+GIVE_UP_SECONDS = 420
+MAX_EVIDENCE = research.MAX_POSTS + research.MAX_SUGGESTIONS
 
 
-class HarvestRequest(BaseModel):
-    sources: list[str] = Field(default_factory=list, max_length=reddit.MAX_SOURCES)
-    seeds: list[str] = Field(default_factory=list, max_length=suggest.MAX_SEEDS)
+class Evidence(BaseModel):
+    id: int
+    source: str = Field(..., max_length=40)
+    text: str = Field(..., max_length=500)
 
 
-class SynthesizeRequest(BaseModel):
-    material: str = Field(..., min_length=40)
-    prompt: str = Field(..., min_length=20)
+class AngleIn(BaseModel):
+    contradiction: str = Field("", max_length=600)
+    moment: str = Field("", max_length=1000)
+    question: str = Field("", max_length=400)
 
 
-def _cap_words(text: str, cap: int) -> tuple[str, bool]:
-    words = text.split()
-    if len(words) <= cap:
-        return text, False
-    return " ".join(words[:cap]) + "\n\n[material truncated for length]", True
+class ResearchRequest(BaseModel):
+    feeling: str = Field(..., max_length=60)
+
+    @field_validator("feeling")
+    @classmethod
+    def _has_letters(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not any(c.isalpha() for c in v):
+            raise ValueError("Give Scout a feeling to look for.")
+        return v
 
 
-@router.post("/harvest")
-def harvest(req: HarvestRequest):
-    if not req.sources and not req.seeds:
-        raise HTTPException(status_code=422, detail="Give me at least one source or seed phrase.")
-    result = {"material": "", "word_count": 0, "post_count": 0,
-              "sources": [], "errors": [], "snapshot": None}
-    if req.sources:
+class ScriptRequest(ResearchRequest):
+    evidence: list[Evidence] = Field(..., min_length=1, max_length=MAX_EVIDENCE)
+    avoid: list[str] = Field(default_factory=list, max_length=20)
+    house_style: str = Field("", max_length=6000)
+
+
+class ReviseRequest(ResearchRequest):
+    before: str = Field("", max_length=12000)
+    passage: str = Field(..., min_length=1, max_length=12000)
+    after: str = Field("", max_length=12000)
+    instruction: str = Field(..., min_length=2, max_length=1000)
+    angle: AngleIn = Field(default_factory=AngleIn)
+    evidence: list[Evidence] = Field(default_factory=list, max_length=MAX_EVIDENCE)
+    house_style: str = Field("", max_length=6000)
+
+
+def _stream(job: Callable[[writer.Progress], dict]) -> StreamingResponse:
+    """Run `job` on a thread; relay its progress, its result, or a plain error."""
+    events: queue.Queue = queue.Queue()
+
+    def work() -> None:
         try:
-            result = reddit.harvest(req.sources)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc))
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("scout harvest error")
-            raise HTTPException(status_code=502, detail=f"Harvest failed: {exc.__class__.__name__}")
-    sugg = {"section": "", "count": 0, "errors": []}
-    if req.seeds:
-        try:
-            sugg = suggest.gather(req.seeds)
+            result = job(lambda m: events.put({"type": "progress", "message": m}))
+            events.put({"type": "done", "result": result})
+        except research.ResearchError as exc:
+            events.put({"type": "error", "message": f"{exc} Try again in a minute, or try another word."})
+        except (ProviderError, JSONParseError) as exc:
+            logger.warning("scout AI failure: %.300s", exc)
+            events.put({"type": "error", "message": "The AI writers are busy right now. Your work is safe; try again in a minute."})
         except Exception:  # noqa: BLE001
-            logger.exception("scout suggest error")
-    if sugg["section"]:
-        result["material"] = sugg["section"] + "\n\n---\n\n" + result["material"]
-        result["word_count"] = len(result["material"].split())
-    result["suggestion_count"] = sugg["count"]
-    result["errors"] = result["errors"] + sugg["errors"]
-    if result["post_count"] == 0 and sugg["count"] == 0:
-        detail = "Nothing came back from those sources."
-        if result["errors"]:
-            detail += " Errors: " + "; ".join(result["errors"][:4])
-        raise HTTPException(status_code=502, detail=detail)
-    return result
+            logger.exception("scout job failed")
+            events.put({"type": "error", "message": "Something went wrong on our side. Your work is safe; try again."})
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def send():
+        deadline = time.monotonic() + GIVE_UP_SECONDS
+        while True:
+            try:
+                event = events.get(timeout=HEARTBEAT_SECONDS)
+            except queue.Empty:
+                if time.monotonic() > deadline:
+                    yield 'data: {"type": "error", "message": "This took too long. Your work is safe; try again."}\n\n'
+                    return
+                yield ": hb\n\n"
+                continue
+            yield f"data: {json.dumps(event)}\n\n"
+            if event["type"] != "progress":
+                return
+
+    return StreamingResponse(send(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-@router.post("/synthesize")
-def synthesize(req: SynthesizeRequest):
-    prompt, prompt_cut = _cap_words(req.prompt.strip(), SYNTH_PROMPT_CAP)
-    material, material_cut = _cap_words(req.material.strip(), SYNTH_MATERIAL_CAP)
-    try:
-        provider = registry.get_provider()
-        text = provider.generate(prompt, "MATERIAL:\n\n" + material, json_mode=False)
-    except ProviderError as exc:
-        logger.warning("scout synthesize provider failure: %s", exc)
-        raise HTTPException(status_code=502, detail=f"The AI providers are unavailable right now: {exc}")
-    except Exception:  # noqa: BLE001
-        logger.exception("scout synthesize error")
-        raise HTTPException(status_code=502, detail="Synthesis failed unexpectedly.")
-    if not (text or "").strip():
-        raise HTTPException(status_code=502, detail="The model returned nothing - try again.")
-    return {
-        "result": text.strip(),
-        "material_truncated": material_cut,
-        "prompt_truncated": prompt_cut,
-    }
+@router.post("/research")
+def do_research(req: ResearchRequest):
+    def job(progress):
+        phrases = feelings.lived_phrases(req.feeling)
+        if phrases is None:
+            progress("Working out how people say it\u2026")
+            phrases = writer.expand(req.feeling)
+        progress("Listening to this week\u2026")
+        found = research.gather(req.feeling, phrases)
+        progress(f"Reading {len(found['evidence'])} things people wrote\u2026")
+        kept = writer.sift(req.feeling, found["evidence"])
+        return {**found, "evidence": kept, "gathered": len(found["evidence"]), "phrases": phrases,
+                "terms": research.key_terms(kept, req.feeling, phrases)}
+    return _stream(job)
+
+
+@router.post("/script")
+def do_script(req: ScriptRequest):
+    def job(progress):
+        evidence = [e.model_dump() for e in req.evidence]
+        progress("Looking for what doesn\u2019t add up\u2026")
+        angle = writer.pick_angle(req.feeling, evidence, [a[:600] for a in req.avoid]).model_dump()
+        progress("Writing\u2026")
+        return {"angle": angle, **writer.draft(req.feeling, angle, evidence, progress, req.house_style)}
+    return _stream(job)
+
+
+@router.post("/revise")
+def do_revise(req: ReviseRequest):
+    def job(progress):
+        progress("Rewriting\u2026")
+        return writer.revise(req.before, req.passage, req.after, req.instruction, req.angle.model_dump(),
+                             req.feeling, [e.model_dump() for e in req.evidence], progress, req.house_style)
+    return _stream(job)

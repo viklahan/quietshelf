@@ -1,0 +1,85 @@
+"""What code can prove about a script. Taste is the writer's; this is the floor.
+
+Limits are set around V's own hand-written script (828 words, 5.7 words a line,
+longest line 15, 10% of lines opening on "Not/No/Nothing", one question)."""
+from __future__ import annotations
+
+import re
+from collections import Counter
+
+MIN_WORDS = 800
+MAX_WORDS = 1000
+MAX_AVG_LINE = 9
+MAX_LINE = 24
+MAX_NOT_SHARE = 0.13
+MAX_QUESTIONS = 4
+MAX_SAME_OPENING = 0.07  # V's most repeated opening is 3%; a dull AI draft reached 28%
+POST_RUN = 6    # words in a row shared with someone's post
+VOICE_RUN = 7   # words in a row shared with a voice sample
+
+_NOT = re.compile(r"(not|no|nothing|never)\b", re.I)
+_NUMBER = re.compile(r"\d|\bper ?cent\b|%", re.I)
+_SOURCES = re.compile(
+    r"\b(bluesky|wikipedia|google|youtube|reddit|twitter|facebook|instagram|tiktok|"
+    r"according to|studies|researchers?|scientists?|psychologists?|statistics?|survey|"
+    r"headlines?|hashtag|new york times|guardian|bbc)\b|\ba (?:recent )?study\b", re.I)
+
+
+def count_words(text: str) -> int:
+    return len(text.split())
+
+
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+(?:'[^\W_]+)?", text.lower().replace("\u2019", "'"))
+
+
+def _shared_run(script: list[str], others: list[str], n: int) -> str | None:
+    """The first run of n words the script shares with any of the other texts."""
+    runs = {tuple(t[i:i + n]) for t in map(_tokens, others) for i in range(len(t) - n + 1)}
+    for i in range(len(script) - n + 1):
+        if tuple(script[i:i + n]) in runs:
+            return " ".join(script[i:i + n])
+    return None
+
+
+def check(script: str, evidence_texts: list[str], voice_texts: list[str]) -> list[str]:
+    """Problems in plain English, empty when the script is clean."""
+    problems: list[str] = []
+    lines = [ln.strip() for ln in script.splitlines() if ln.strip()]
+    n = count_words(script)
+    if n < MIN_WORDS:
+        problems.append(f"It is {n} words. It needs at least {MIN_WORDS}.")
+    elif n > MAX_WORDS:
+        problems.append(f"It is {n} words. The limit is {MAX_WORDS}.")
+    if m := _NUMBER.search(script):
+        line = next((ln for ln in lines if _NUMBER.search(ln)), m.group())
+        problems.append(f'It uses a number or statistic: "{line[:80]}"')
+    if m := _SOURCES.search(script):
+        problems.append(f'It mentions a source or a study: "{m.group()}"')
+    tokens = _tokens(script)
+    if run := _shared_run(tokens, evidence_texts, POST_RUN):
+        problems.append(f'It repeats someone\'s post or search word for word: "{run}"')
+    if run := _shared_run(tokens, voice_texts, VOICE_RUN):
+        problems.append(f'It copies a line from a voice sample: "{run}"')
+    if lines:
+        if n / len(lines) > MAX_AVG_LINE:
+            problems.append(f"Its lines are too long: {n / len(lines):.0f} words on average, "
+                            "and the voice runs at about 6.")
+        long = max(lines, key=count_words)
+        if count_words(long) > MAX_LINE:
+            problems.append(f'One line runs to {count_words(long)} words: "{long[:60]}\u2026"')
+        nots = sum(bool(_NOT.match(ln)) for ln in lines)
+        if nots / len(lines) > MAX_NOT_SHARE:
+            problems.append(f'{nots} of its {len(lines)} lines open with "Not", "No", "Never" or "Nothing". '
+                            "Most should say what is there instead.")
+        openings = Counter(" ".join(t[:2]) for ln in lines if len(t := _tokens(ln)) > 2)
+        same, times = openings.most_common(1)[0] if openings else ("", 0)
+        if times > max(3, MAX_SAME_OPENING * len(lines)):
+            problems.append(f'{times} lines open with "{same.capitalize()}". It reads like a list.')
+        whole = Counter(" ".join(t) for ln in lines if len(t := _tokens(ln)) > 5)
+        line, times = whole.most_common(1)[0] if whole else ("", 0)
+        if times > 1:
+            problems.append(f'It says the same line {times} times: "{line[:80]}"')
+    if (q := script.count("?")) > MAX_QUESTIONS:
+        problems.append(f"It asks {q} questions. The voice turns on one.")
+    return problems
