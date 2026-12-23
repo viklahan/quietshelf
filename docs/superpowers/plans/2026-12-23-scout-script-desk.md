@@ -23,7 +23,7 @@ draft and drives at most two repairs. The page keeps all state in localStorage.
 - Posts are never quoted or attributed in a script. V's sample is never committed.
 - Repo is public. `web/dist` is rebuilt with `python tools/web_build.py` after web changes.
 - Work only in this worktree. Do not touch `PromotePage.tsx` (redesign in progress elsewhere).
-- Version 1.7.0, in `pyproject.toml` only. Do not tag, merge or push without V's OK.
+- Version 1.8.0 (1.7.0 went to `#make`), in `pyproject.toml` only. Do not tag, merge or push without V's OK.
 
 ## Review Focus
 
@@ -118,4 +118,4 @@ storage)`, `promoteHasShotList(storage)`.
 - [ ] Narrate V's script and measure the pauses at short lines and "…".
 - [ ] All seven feelings live; save the drafts for V to read.
 - [ ] Whole-branch review by a fresh reviewer; fix what is real.
-- [ ] STATUS.md, README, version 1.7.0, full suite, secret scan, commit.
+- [ ] STATUS.md, README, version 1.8.0, full suite, secret scan, commit.

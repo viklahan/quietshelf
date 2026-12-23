@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-23 (1.7.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-23 (1.8.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.7.0: Scout is a script desk (built 2026-12-23, branch `scout-script-desk`, not merged or deployed)
+## 1.8.0: Scout is a script desk (built 2026-12-23, branch `scout-script-desk`, not merged or deployed)
 
 Pick a feeling; Scout researches the past week, picks an angle, drafts 800 to
 1,000 words, and the writer revises until they finalize it and send it to Promote.
