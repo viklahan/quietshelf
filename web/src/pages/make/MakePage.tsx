@@ -19,6 +19,7 @@ import { cleanCastings, safeHttpUrl, type Castings } from '../../safeUrl';
 import type { ShotListCard } from '../../types';
 import { ScriptStep } from './ScriptStep';
 import { ScenesStep } from './ScenesStep';
+import { VoiceStep } from './VoiceStep';
 
 const CASTINGS_KEY = 'qs.promote.castings'; // shared with Story Map and the old Promote page
 const STEPS: Array<{ id: Step; label: string }> = [
@@ -82,7 +83,7 @@ interface Run {
   pending: number;
 }
 
-/** #make: the four-step video maker (Script, Scenes, then Voice and Video in later builds). */
+/** #make: the four-step video maker (Script, Scenes, Voice, then Video in a later build). */
 export function MakePage() {
   const [s, dispatch] = React.useReducer(flowReducer, null, () => loadFlow(readStore(FLOW_KEY)));
   const [castings, setCastings] = React.useState<Castings>(loadCastings);
@@ -384,15 +385,13 @@ export function MakePage() {
             castings={castings}
             onCastings={saveCastings}
           />
+        ) : s.step === 'voice' ? (
+          <VoiceStep scenes={s.scenes} selected={s.selected} voice={s.voice} voiceKey={s.voiceKey} dispatch={dispatch} />
         ) : (
-          <section className="qs-make__work qs-make__soon" aria-label={s.step === 'voice' ? 'Voice' : 'Video'}>
-            <Icon name={s.step === 'voice' ? 'mic' : 'film'} size={28} />
+          <section className="qs-make__work qs-make__soon" aria-label="Video">
+            <Icon name="film" size={28} />
             <p className="qs-make__soontitle">Coming next</p>
-            <p className="qs-quiethint">
-              {s.step === 'voice'
-                ? 'Recording the voice scene by scene lands in the next build.'
-                : 'The video preview and download land in a later build.'}
-            </p>
+            <p className="qs-quiethint">The video preview and download land in a later build.</p>
           </section>
         )}
       </div>

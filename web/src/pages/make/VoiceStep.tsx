@@ -1,0 +1,361 @@
+import React from 'react';
+import { Icon } from '../../components/DesignSystem';
+import { ReadAlongSegment, useReadAlong } from '../../components/ReadAlong';
+import { loadVoice, narrationDurations, replaceSegment, saveVoice } from '../../make/audioStore';
+import { sceneVoiceKey, type FlowAction } from '../../make/flowState';
+import { floatToWavBlob, narrate, narrateOne, QS_NARRATE_VOICES, stitch, type Narration } from '../../narration';
+import type { TimedWord } from '../../readAlong';
+import type { ShotListCard } from '../../types';
+
+// A recording outlives the step: leaving for Scenes mid-take doesn't throw
+// minutes of synthesis away. The step re-attaches when it comes back.
+interface Job {
+  key: string;
+  scene: number | null; // null = every scene
+  progress: string;
+  listen: ((m: string) => void) | null;
+  cancelled: boolean;
+  done: Promise<Narration | null>;
+}
+let job: Job | null = null;
+
+interface Media {
+  full: string;
+  clips: Record<number, { url: string; offset: number }>;
+  words: TimedWord[];
+}
+
+function makeMedia(n: Narration): Media {
+  const { audio, words } = stitch(n);
+  const clips: Media['clips'] = {};
+  for (const seg of n.segments) {
+    clips[seg.index] = {
+      url: URL.createObjectURL(floatToWavBlob(seg.audio, n.sampleRate)),
+      offset: words.find((w) => w.segment === seg.index)?.start ?? 0,
+    };
+  }
+  return { full: URL.createObjectURL(floatToWavBlob(audio, n.sampleRate)), clips, words };
+}
+
+/** Step 3: one voice for every scene, kept across reloads; any scene can be re-recorded alone. */
+export function VoiceStep({
+  scenes,
+  selected,
+  voice,
+  voiceKey,
+  dispatch,
+}: {
+  scenes: ShotListCard[];
+  selected: number;
+  voice: string;
+  voiceKey: string;
+  dispatch: React.Dispatch<FlowAction>;
+}) {
+  const scene = scenes[selected];
+  const key = sceneVoiceKey(scenes, voice);
+  const [narration, setNarration] = React.useState<Narration | null>(null);
+  const [media, setMedia] = React.useState<Media | null>(null);
+  const [busy, setBusy] = React.useState<{ scene: number | null } | null>(null);
+  const [progress, setProgress] = React.useState('');
+  const [error, setError] = React.useState('');
+  const [notKept, setNotKept] = React.useState(false);
+  const [askVoice, setAskVoice] = React.useState<string | null>(null);
+  const [checked, setChecked] = React.useState(false); // the stored recording has been looked for
+  const { active, setActive, follow } = useReadAlong(media?.words || []);
+  const mounted = React.useRef(true);
+  const keyRef = React.useRef(key);
+  keyRef.current = key;
+  const narrationRef = React.useRef(narration);
+  narrationRef.current = narration;
+  const recordNext = React.useRef<string | null>(null); // a confirmed voice change waiting to record
+  const wholeRef = React.useRef(false); // the whole track (not one scene) is playing
+  const audios = React.useRef<Array<HTMLAudioElement | null>>([]);
+
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (job) job.listen = null;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!QS_NARRATE_VOICES.some((v) => v.id === voice)) dispatch({ type: 'voice', id: QS_NARRATE_VOICES[0].id });
+  }, [voice, dispatch]);
+
+  React.useEffect(() => {
+    const m = narration ? makeMedia(narration) : null;
+    setMedia(m);
+    setActive(-1);
+    return () => {
+      if (!m) return;
+      URL.revokeObjectURL(m.full);
+      Object.values(m.clips).forEach((c) => URL.revokeObjectURL(c.url));
+    };
+  }, [narration, setActive]);
+
+  /** A finished recording: show it, put its real lengths on the scenes, keep it. */
+  function keep(k: string, n: Narration) {
+    saveVoice(k, n).then(
+      () => mounted.current && setNotKept(false),
+      () => mounted.current && setNotKept(true)
+    );
+    if (!mounted.current || keyRef.current !== k) return;
+    setNarration(n);
+    dispatch({ type: 'durations', durs: narrationDurations(n) });
+    dispatch({ type: 'voiced', key: k });
+  }
+
+  function attach(j: Job) {
+    setBusy({ scene: j.scene });
+    setProgress(j.progress);
+    j.listen = (m) => setProgress(m);
+    j.done
+      .then(
+        (n) => {
+          if (n) keep(j.key, n);
+        },
+        (e) => mounted.current && setError(e instanceof Error ? e.message : 'Recording failed — try again.')
+      )
+      .finally(() => {
+        if (job === j) job = null;
+        if (mounted.current) {
+          setBusy(null);
+          setProgress('');
+        }
+      });
+  }
+
+  function start(k: string, scene: number | null, run: (say: (m: string) => void, stop: () => boolean) => Promise<Narration | null>) {
+    setError('');
+    const j: Job = { key: k, scene, progress: '', listen: null, cancelled: false, done: Promise.resolve(null) };
+    const say = (m: string) => {
+      j.progress = m;
+      j.listen?.(m);
+    };
+    j.done = run(say, () => j.cancelled);
+    job = j;
+    attach(j);
+  }
+
+  function recordAll(v: string) {
+    if (job) return;
+    const k = sceneVoiceKey(scenes, v);
+    start(k, null, (say, stop) =>
+      narrate(scenes, v, say, stop, (i, of) => `Recording scene ${i} of ${of}…`)
+    );
+  }
+
+  function redo(card: ShotListCard) {
+    const base = narrationRef.current;
+    if (job || !base) return;
+    start(key, card.index, async (say, stop) => {
+      say(`Recording scene ${card.index}…`);
+      const seg = await narrateOne(card, voice, say);
+      return stop() ? null : replaceSegment(base, seg);
+    });
+  }
+
+  // Look for this text + voice's recording: on mount, after a voice change, after a reload.
+  React.useEffect(() => {
+    let live = true;
+    setChecked(false);
+    if (job && job.key === key) {
+      attach(job);
+      setChecked(true);
+      return () => {
+        live = false;
+      };
+    }
+    loadVoice(key).then((n) => {
+      if (!live) return;
+      setChecked(true);
+      if (n) {
+        recordNext.current = null;
+        setNarration(n);
+        dispatch({ type: 'durations', durs: narrationDurations(n) });
+        if (voiceKey !== key) dispatch({ type: 'voiced', key });
+        return;
+      }
+      setNarration(null);
+      if (voiceKey === key) dispatch({ type: 'voiced', key: '' }); // nothing to play: say so
+      if (recordNext.current === voice) {
+        recordNext.current = null;
+        recordAll(voice);
+      }
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  // The whole track playing moves the open scene along with it.
+  React.useEffect(() => {
+    if (!wholeRef.current || active < 0 || !media) return;
+    const seg = media.words[active]?.segment;
+    const at = scenes.findIndex((c) => c.index === seg);
+    if (at >= 0 && at !== selected) dispatch({ type: 'select', index: at });
+  }, [active, media, scenes, selected, dispatch]);
+
+  function chooseVoice(id: string) {
+    if (id === voice) return;
+    if (narration) setAskVoice(id);
+    else dispatch({ type: 'voice', id });
+  }
+
+  function confirmVoice() {
+    if (!askVoice) return;
+    recordNext.current = askVoice;
+    dispatch({ type: 'voice', id: askVoice });
+    setAskVoice(null);
+  }
+
+  function solo(e: React.SyntheticEvent<HTMLAudioElement>, whole: boolean, offset: number) {
+    audios.current.forEach((el) => {
+      if (el && el !== e.currentTarget) el.pause();
+    });
+    wholeRef.current = whole;
+    follow(e.currentTarget, offset);
+  }
+
+  if (!scene) {
+    return (
+      <section className="qs-make__work" aria-label="Voice">
+        <p className="qs-quiethint">No scenes yet.</p>
+      </section>
+    );
+  }
+
+  const clip = media?.clips[scene.index];
+  const recorded = narration ? narration.segments.length : 0;
+  const voiceLabel = (id: string) => QS_NARRATE_VOICES.find((v) => v.id === id)?.label || id;
+
+  return (
+    <section className="qs-make__work" aria-label={`Voice for scene ${scene.index}`}>
+      <div className="qs-make__workhead">
+        <div className="qs-groundrow" role="radiogroup" aria-label="Voice">
+          {QS_NARRATE_VOICES.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="radio"
+              aria-checked={voice === v.id}
+              className={`qs-pill${voice === v.id ? ' qs-pill--on' : ''}`}
+              disabled={!!busy}
+              onClick={() => chooseVoice(v.id)}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        {narration ? (
+          <span className="qs-make__count">
+            {recorded} of {scenes.length} scenes recorded
+          </span>
+        ) : null}
+      </div>
+
+      {askVoice ? (
+        <p className="qs-make__ask" role="alert">
+          <span>This re-records every scene in {voiceLabel(askVoice)}.</span>
+          <button type="button" className="qs-payoff__again" onClick={confirmVoice}>
+            Yes
+          </button>
+          <button type="button" className="qs-payoff__again" onClick={() => setAskVoice(null)}>
+            Keep
+          </button>
+        </p>
+      ) : null}
+
+      {busy ? (
+        <p className="qs-make__progress" role="status">
+          <span className="qs-deal--pending__lamp" aria-hidden="true" />
+          {progress || 'Working…'}
+          <button
+            type="button"
+            className="qs-payoff__again"
+            onClick={() => {
+              if (job) job.cancelled = true;
+              setProgress(busy.scene === null ? 'Stopping after this scene…' : 'Stopping…');
+            }}
+          >
+            <Icon name="x" size={13} />
+            Stop
+          </button>
+        </p>
+      ) : null}
+      {error ? (
+        <p className="qs-note">
+          <Icon name="circle-alert" size={16} />
+          <span>{error}</span>
+        </p>
+      ) : null}
+      {notKept ? <p className="qs-quiethint">{"Couldn't keep this recording for next time."}</p> : null}
+
+      <div className="qs-make__scenehead">
+        <span className="qs-make__num">{String(scene.index).padStart(2, '0')}</span>
+        <span className="qs-make__time">
+          {scene.startTime}–{scene.endTime}
+        </span>
+      </div>
+      <div className="qs-readalong" aria-label="This scene's words">
+        {clip ? (
+          <ReadAlongSegment index={scene.index} timeline={media?.words || []} active={active} />
+        ) : (
+          <p className="qs-readalong__seg">{scene.excerpt}</p>
+        )}
+      </div>
+
+      {!narration ? (
+        checked ? (
+          <div className="qs-actionrow" style={{ justifyContent: 'flex-start' }}>
+            <button type="button" className="qs-payoff__again" disabled={!!busy} onClick={() => recordAll(voice)}>
+              <Icon name="mic" size={13} />
+              Record the voice for all {scenes.length} scenes
+            </button>
+            <span className="qs-quiethint">It runs in your browser — nothing is uploaded, nothing is paid.</span>
+          </div>
+        ) : null
+      ) : (
+        <>
+          <div className="qs-narrate__clip">
+            <span className="qs-thumbcard__name">Scene {scene.index}</span>
+            {clip ? (
+              <audio
+                key={clip.url}
+                controls
+                src={clip.url}
+                ref={(el) => {
+                  audios.current[0] = el;
+                }}
+                onPlay={(e) => solo(e, false, clip.offset)}
+                onSeeked={(e) => solo(e, false, clip.offset)}
+              />
+            ) : (
+              <span className="qs-quiethint">Not recorded yet</span>
+            )}
+            <button type="button" className="qs-payoff__again" disabled={!!busy || !scene.excerpt.trim()} onClick={() => redo(scene)}>
+              <Icon name="rotate-ccw" size={13} />
+              {busy && busy.scene === scene.index ? 'Recording…' : 'Redo this scene'}
+            </button>
+          </div>
+          {media ? (
+            <div className="qs-narrate__clip">
+              <span className="qs-thumbcard__name">Whole voice</span>
+              <audio
+                controls
+                src={media.full}
+                ref={(el) => {
+                  audios.current[1] = el;
+                }}
+                onPlay={(e) => solo(e, true, 0)}
+                onSeeked={(e) => solo(e, true, 0)}
+              />
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}

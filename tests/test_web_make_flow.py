@@ -366,3 +366,80 @@ def test_map_fail_does_not_pull_the_writer_back():
               "const b = m.flowReducer({...m.initialFlow(), mapping:true, scenes:[], step:'scenes'}, {type:'mapFail'});"
               "return [a.step, b.step]")
     assert r == ["voice", "script"]
+
+
+# --- Step 3: Voice ---------------------------------------------------------
+
+AUDIO = (WEB_SRC / "make" / "audioStore.ts").as_uri()
+SEG = "(i, secs, fill=0.1) => ({index:i, seconds:secs, audio:new Float32Array(Math.round(secs*10)).fill(fill), sentences:[{text:'s'+i, seconds:secs}]})"
+
+
+def test_narrate_one_is_used_by_narrate():
+    src = (WEB_SRC / "narration.ts").read_text(encoding="utf-8")
+    assert "export async function narrateOne(" in src
+    body = src[src.index("export async function narrate("):]
+    body = body[:body.index("\n}\n")]
+    assert "narrateOne(" in body
+    assert "workerCall(" not in body  # the per-segment work lives in narrateOne only
+
+
+def test_replace_segment_swaps_one_scene_and_leaves_the_rest():
+    r = _mod(AUDIO, f"""const S = {SEG};
+      const n = {{key:'k', voice:'v', sampleRate:10, segments:[S(1,2), S(2,3), S(3,4)]}};
+      const out = s.replaceSegment(n, S(2, 5, 0.9));
+      return [out.segments.map(x => [x.index, x.seconds, x.audio[0] > 0.5]), n.segments[1].seconds, out === n,
+              out.segments[0] === n.segments[0], out.key, out.voice]""")
+    assert r == [[[1, 2, False], [2, 5, True], [3, 4, False]], 3, False, True, "k", "v"]
+
+
+def test_replace_segment_for_a_scene_not_recorded_inserts_it_in_order():
+    r = _mod(AUDIO, f"""const S = {SEG};
+      const n = {{key:'k', voice:'v', sampleRate:10, segments:[S(1,2), S(3,4)]}};
+      return s.replaceSegment(n, S(2, 1)).segments.map(x => x.index)""")
+    assert r == [1, 2, 3]
+
+
+def test_narration_durations_are_the_real_segment_seconds():
+    r = _mod(AUDIO, f"""const S = {SEG};
+      return s.narrationDurations({{key:'k', voice:'v', sampleRate:10, segments:[S(1,2.5), S(4,3)]}})""")
+    assert r == [{"index": 1, "seconds": 2.5}, {"index": 4, "seconds": 3}]
+
+
+def test_keys_to_evict_keeps_the_three_newest():
+    r = _mod(AUDIO, """return [
+        s.keysToEvict([{key:'a', savedAt:1}, {key:'b', savedAt:4}, {key:'c', savedAt:2}, {key:'d', savedAt:3}, {key:'e', savedAt:0}]),
+        s.keysToEvict([{key:'a', savedAt:1}, {key:'b', savedAt:2}]),
+        s.keysToEvict([{key:'a', savedAt:1}, {key:'b', savedAt:2}], 1)]""")
+    assert r == [["a", "e"], [], ["a"]]
+
+
+def test_audio_store_never_throws_to_the_page():
+    # loadVoice: null on any IndexedDB failure; the step then asks to record.
+    src = (WEB_SRC / "make" / "audioStore.ts").read_text(encoding="utf-8")
+    assert "'qs-make'" in src and "'voice'" in src
+    load = src[src.index("export async function loadVoice("):]
+    load = load[:load.index("\n}\n")]
+    assert "catch" in load and "return null" in load
+
+
+def test_voice_step_records_redoes_and_asks_before_changing_voice():
+    src = (WEB_SRC / "pages" / "make" / "VoiceStep.tsx").read_text(encoding="utf-8")
+    assert "Loading the voice model (first time only)" in (WEB_SRC / "narration.ts").read_text(encoding="utf-8")
+    for needle in ("Redo this scene", "This re-records every scene",
+                   "Recording scene", "loadVoice(", "saveVoice(", "narrateOne(", "type: 'durations'",
+                   "type: 'voiced'", "Couldn't keep this recording for next time", "Stop"):
+        assert needle in src, needle
+    make = (WEB_SRC / "pages" / "make" / "MakePage.tsx").read_text(encoding="utf-8")
+    assert "<VoiceStep" in make and "Recording the voice scene by scene lands" not in make
+
+
+def test_clip_swaps_and_real_durations_keep_the_voice():
+    # Going back to Scenes and swapping a clip keeps the voice; real durations don't re-key it either.
+    r = _node(f"""const C = {CARD}; const sc = [C(1), C(2)];
+      let s = {{...m.initialFlow(), scenes:sc, voice:'v', step:'voice'}};
+      const k = m.sceneVoiceKey(s.scenes, 'v');
+      s = m.flowReducer(s, {{type:'voiced', key:k}});
+      s = m.flowReducer(s, {{type:'durations', durs:[{{index:1, seconds:7.2}}, {{index:2, seconds:3}}]}});
+      s = m.flowReducer(s, {{type:'pick', index:2, clip:{CLIP}}});
+      return [m.sceneVoiceKey(s.scenes, s.voice) === k, s.voiceKey === k, s.scenes[1].startTime, m.mainButton(s).disabled]""")
+    assert r == [True, True, "0:07", False]

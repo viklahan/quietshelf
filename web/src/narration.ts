@@ -190,6 +190,7 @@ export interface NarratedSegment {
   seconds: number;
   audio: Float32Array;
   sentences: SpokenSentence[];
+  sampleRate?: number; // what the engine reported for this segment
 }
 
 export interface Narration {
@@ -199,7 +200,7 @@ export interface Narration {
   segments: NarratedSegment[];
 }
 
-type Speakable = Pick<ShotListCard, 'index' | 'excerpt'>;
+export type Speakable = Pick<ShotListCard, 'index' | 'excerpt'>;
 
 function narrationKey(segments: Speakable[]): string {
   return JSON.stringify(segments.map((s) => [s.index, (s.excerpt || '').trim()]));
@@ -212,12 +213,37 @@ export function narrationFor(segments: Speakable[]): Narration | null {
   return lastNarration && lastNarration.key === narrationKey(segments) ? lastNarration : null;
 }
 
+let qsGenerateId = 0;
+
+/** Speaks one segment (loading the model first if needed). The text must not be empty. */
+export async function narrateOne(
+  segment: Speakable,
+  voice: string,
+  onProgress: (message: string) => void = () => {},
+): Promise<NarratedSegment> {
+  const w = getWorker();
+  if (!w.__loaded) onProgress('Loading the voice model (first time only)…');
+  await ensureLoaded(w, onProgress);
+  const text = (segment.excerpt || '').trim();
+  const res = await workerCall(w, { type: 'generate', id: ++qsGenerateId, text, voice });
+  const audio = res.audio as Float32Array; // transferred from the worker
+  const sampleRate = res.sampleRate || 24000;
+  return {
+    index: segment.index,
+    seconds: audio.length / sampleRate,
+    audio,
+    sentences: res.sentences || [{ text, seconds: audio.length / sampleRate }],
+    sampleRate,
+  };
+}
+
 /** Speaks every segment. Resolves null if cancelled. */
 export async function narrate(
   segments: Speakable[],
   voice: string,
   onProgress: (message: string) => void,
   cancelled: () => boolean,
+  stepLabel: (n: number, of: number) => string = (n, of) => `Narrating segment ${n} of ${of}…`,
 ): Promise<Narration | null> {
   const w = getWorker();
   if (!w.__loaded) onProgress('Loading the voice model (first time only)…');
@@ -225,14 +251,11 @@ export async function narrate(
   const out: Narration = { key: narrationKey(segments), voice, sampleRate: 24000, segments: [] };
   for (let i = 0; i < segments.length; i++) {
     if (cancelled()) return null;
-    onProgress(`Narrating segment ${i + 1} of ${segments.length}…`);
-    const text = (segments[i].excerpt || '').trim();
-    if (!text) continue;
-    const res = await workerCall(w, { type: 'generate', id: i, text, voice });
-    const audio = res.audio as Float32Array; // transferred from the worker
-    out.sampleRate = res.sampleRate || out.sampleRate;
-    const seconds = audio.length / out.sampleRate;
-    out.segments.push({ index: segments[i].index, seconds, audio, sentences: res.sentences || [{ text, seconds }] });
+    if (!(segments[i].excerpt || '').trim()) continue;
+    onProgress(stepLabel(i + 1, segments.length));
+    const seg = await narrateOne(segments[i], voice);
+    out.sampleRate = seg.sampleRate || out.sampleRate;
+    out.segments.push(seg);
   }
   if (cancelled()) return null;
   lastNarration = out;
