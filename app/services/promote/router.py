@@ -6,6 +6,7 @@ import logging
 import queue
 import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from app.providers import (
     ProviderError,
     ProviderRateLimited,
 )
+from app.services.promote import footage
 from app.services.promote.footage import FootageUnavailable, search_clips
 from app.services.promote.mapper import (
     NARRATION_WPM,
@@ -62,7 +64,19 @@ def _is_rate_limited(exc: Exception) -> bool:
     text = str(exc).lower()
     return "rate limit" in text or "rate-limited" in text or "429" in text
 
+CLIPS_POLL_SECONDS = 0.2       # poll slice while clip searches are in flight
+CLIPS_DRAIN_SECONDS = 15.0     # total wait for outstanding clips before "done"
+CLIPS_RESERVE = 20             # Pexels calls kept back for writers browsing
+_clips_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="promote-clips")
+
 router = APIRouter(prefix="/api", tags=["promote"])
+
+
+def _too_long(word_count: int) -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail=f"Scripts are limited to {config.PROMOTE_MAX_WORDS:,} words for now - this one has {word_count}.",
+    )
 
 
 def _extract_text_from_file(filename: str, content: bytes) -> str:
@@ -136,8 +150,8 @@ def promote(body: PromoteRequest, request: Request, _: None = Depends(guard)):
             status_code=422,
             detail=f"Script too short - needs at least {config.MIN_WORDS} words (got {word_count}).",
         )
-    if word_count > config.MAX_WORDS:
-        raise HTTPException(status_code=422, detail="Script too long - split it into parts.")
+    if word_count > config.PROMOTE_MAX_WORDS:
+        raise _too_long(word_count)
 
     # Optional Story Map grounding. A bad attachment is a clear 422, never a
     # silent un-grounded run the writer believes was grounded.
@@ -170,6 +184,8 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
     Events:
       data: {"type": "meta", "total_chunks": N, "title": "..."}  — sent first
       data: {"type": "chunk", "chunk_index": N, "segments": [...]}  — one per chunk
+      data: {"type": "clips", "segment_id": N, "term": "...", "clips": [...], "has_more": bool}
+                                                    — after the chunk carrying that segment
       data: {"type": "done", "estimated_runtime_seconds": N}  — sent last
       data: {"type": "error", "message": "..."}  — on failure
     """
@@ -178,8 +194,8 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
         raise HTTPException(status_code=422, detail="Script is empty.")
     if word_count < config.MIN_WORDS:
         raise HTTPException(status_code=422, detail=f"Script too short — needs at least {config.MIN_WORDS} words.")
-    if word_count > config.MAX_WORDS:
-        raise HTTPException(status_code=422, detail="Script too long — split it into parts.")
+    if word_count > config.PROMOTE_MAX_WORDS:
+        raise _too_long(word_count)
 
     story_map = None
     if body.story_map is not None:
@@ -282,6 +298,41 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
         yield f"data: {json.dumps({'type': 'meta', 'total_chunks': total, 'mappable_words': mappable_words, 'title': detected_title})}\n\n"
 
 
+        # segment_id/term for each in-flight first-page clip search.
+        pending: dict[Future, tuple[int, str]] = {}
+
+        def prefetch(segments_out: list[dict]) -> None:
+            """Queue each scene's first clips, unless that would eat the budget
+            writers need for browsing. Never blocks the stream."""
+            if footage.budget_left() <= len(segments_out) + CLIPS_RESERVE:
+                return
+            for seg in segments_out:
+                term = seg["search_terms"][0]
+                fut = _clips_pool.submit(footage.search_clips, term, body.orientation, 1)
+                pending[fut] = (seg["id"], term)
+
+        def ready_clips(done: set[Future]) -> list[str]:
+            """SSE lines for finished searches; a failed one is simply dropped."""
+            lines = []
+            for fut in done:
+                seg_id, term = pending.pop(fut)
+                try:
+                    found = fut.result()
+                except FootageUnavailable:
+                    logger.info("footage_prefetch_failed segment=%d reason=unavailable", seg_id)
+                    continue
+                except Exception:  # noqa: BLE001
+                    logger.warning("footage_prefetch_failed segment=%d", seg_id, exc_info=True)
+                    continue
+                lines.append("data: " + json.dumps({
+                    'type': 'clips', 'segment_id': seg_id, 'term': term,
+                    'clips': found["clips"], 'has_more': found["has_more"],
+                }) + "\n\n")
+            return lines
+
+        def collect_done() -> list[str]:
+            return ready_clips({f for f in pending if f.done()})
+
         def render(idx: int, result) -> str:
             """Turn one mapped chunk into its SSE line. Shared by the normal
             arrival path and the stall-recovery path below, so a recovered
@@ -316,6 +367,7 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
                     needs_remap=getattr(draft, 'needs_remap', False),
                 )
                 segments_out.append(seg.model_dump())
+            prefetch(segments_out)
             return "data: " + json.dumps({
                 'type': 'chunk', 'chunk_index': idx, 'segments': segments_out,
                 'chunks_done': received, 'total_chunks': total,
@@ -330,17 +382,30 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
             # the browser. Comment lines (": ...") are ignored by EventSource
             # and by our own parser, but they keep the pipe audibly alive.
             waited = 0.0
+            since_hb = 0.0
             stalled = False
             while True:
+                # Clip results ride this same loop: poll in short slices while
+                # searches are in flight so they go out promptly, but only send
+                # a heartbeat once a full heartbeat interval has gone by.
+                slice_s = min(SSE_HEARTBEAT_SECONDS, CLIPS_POLL_SECONDS) if pending else SSE_HEARTBEAT_SECONDS
                 try:
-                    idx, result, exc = result_queue.get(timeout=SSE_HEARTBEAT_SECONDS)
+                    idx, result, exc = result_queue.get(timeout=slice_s)
                     break
                 except queue.Empty:
-                    waited += SSE_HEARTBEAT_SECONDS
+                    waited += slice_s
+                    since_hb += slice_s
                     if waited >= SSE_WAIT_TIMEOUT:
                         stalled = True
                         break
-                    yield ": hb\n\n"
+                    sent = collect_done()
+                    for line in sent:
+                        yield line
+                    if sent:
+                        since_hb = 0.0
+                    elif since_hb >= SSE_HEARTBEAT_SECONDS:
+                        since_hb = 0.0
+                        yield ": hb\n\n"
 
             if stalled:
                 # A chunk stopped answering. Until 2026-08-20 this did a bare
@@ -371,6 +436,20 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
 
             # Emit immediately in arrival order — fast and progressive
             yield render(idx, result)
+            for line in collect_done():
+                yield line
+
+        # Give outstanding clip searches a bounded chance to land; drop the rest.
+        deadline = time.monotonic() + CLIPS_DRAIN_SECONDS
+        while pending:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            done, _ = wait(list(pending), timeout=min(remaining, CLIPS_POLL_SECONDS), return_when=FIRST_COMPLETED)
+            for line in ready_clips(done):
+                yield line
+        for fut in pending:
+            fut.cancel()
 
         yield f"data: {json.dumps({'type': 'done', 'title': detected_title or title or 'Your video', 'estimated_runtime_seconds': chunk_offsets[-1]})}\n\n"
 

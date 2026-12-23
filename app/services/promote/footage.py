@@ -89,6 +89,11 @@ def _clip(raw: dict) -> dict | None:
     }
 
 
+def budget_left() -> int:
+    """Real Pexels calls the site may still make this hour."""
+    return _site_limiter.remaining("pexels")
+
+
 def _client() -> httpx.Client:
     return httpx.Client(timeout=_TIMEOUT)
 
