@@ -140,7 +140,7 @@ def test_layout_is_deterministic():
     assert _layout(_cast(6)) == _layout(_cast(6))
 
 
-@pytest.mark.parametrize("n", [1, 2, 6, 12])
+@pytest.mark.parametrize("n", [1, 2, 6, 12, 20, 30])
 def test_no_cards_overlap_and_all_inside_board(n):
     pos = _layout(_cast(n))
     assert sorted(pos) == sorted(f"c{i}" for i in range(n))
@@ -228,3 +228,38 @@ def test_unconnected_character_stays_near_the_cast():
     p = _layout(cast)["c6"]
     cx, cy = p["x"] + CARD["w"] / 2, p["y"] + CARD["h"] / 2
     assert ((cx - BOARD["w"] / 2) ** 2 + (cy - BOARD["h"] / 2) ** 2) ** 0.5 <= 420, p
+
+
+# --- thread note placement ------------------------------------------------------
+
+NOTE = {"w": 260, "h": 120}
+
+
+def _note(x, y):
+    return _node(f"return m.notePosition({{x:{x},y:{y}}}, {json.dumps(NOTE)}, {json.dumps(BOARD)})")
+
+
+def test_note_opens_below_its_label_inside_the_board():
+    assert _note(600, 200) == {"x": 470, "y": 214}
+
+
+def test_note_flips_above_near_the_bottom_and_stays_inside_the_sides():
+    low = _note(600, 640)
+    assert low["y"] + NOTE["h"] <= BOARD["h"] and low["y"] < 640
+    left = _note(20, 200)
+    assert left["x"] == 0
+    right = _note(1190, 200)
+    assert right["x"] + NOTE["w"] == BOARD["w"]
+
+
+def test_label_slides_along_its_string_off_a_card():
+    # String from (0,300) to (1000,300), straight (control point on the line);
+    # a card sits right on its middle.
+    card_at = [{"x": 405, "y": 250}]
+    p = _node("return m.labelOnString({x:0,y:300},{x:500,y:300},{x:1000,y:300}, "
+              f"{json.dumps(card_at)}, {json.dumps(CARD)}, {{w:80,h:22}})")
+    assert p["y"] == 300
+    assert p["x"] + 40 <= 405 or p["x"] - 40 >= 405 + CARD["w"], p
+    clear = _node("return m.labelOnString({x:0,y:300},{x:500,y:300},{x:1000,y:300}, [], "
+                  f"{json.dumps(CARD)}, {{w:80,h:22}})")
+    assert clear == {"x": 500, "y": 300}

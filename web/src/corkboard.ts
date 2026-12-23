@@ -112,7 +112,7 @@ function clampTo(p: Pt, board: Box, card: Box): Pt {
  * the side facing away from `from` (the board centre) and alternates either
  * way round, so crowded cards spread outward instead of all one direction.
  */
-function freeSpot(want: Pt, from: Pt, placed: Pt[], board: Box, card: Box): Pt {
+function freeSpot(want: Pt, from: Pt, placed: Pt[], board: Box, card: Box): Pt | null {
   const fits = (p: Pt, gap: number) => placed.every((q) => !overlaps(p, q, card, gap));
   const start = clampTo(want, board, card);
   const out = Math.atan2(want.y - from.y, want.x - from.x);
@@ -130,7 +130,22 @@ function freeSpot(want: Pt, from: Pt, placed: Pt[], board: Box, card: Box): Pt {
       }
     }
   }
-  return start; // board genuinely full: overlap rather than vanish
+  // The spiral can miss gaps on a crowded board: scan every free slot on a
+  // fine grid and take the one nearest to where the card wanted to be.
+  let best: Pt | null = null;
+  let bestD = Infinity;
+  for (let y = 0; y <= board.h - card.h; y += 5) {
+    for (let x = 0; x <= board.w - card.w; x += 5) {
+      const p = { x, y };
+      if (!fits(p, 0)) continue;
+      const d = Math.hypot(x - want.x, y - want.y);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+  }
+  return best; // null: no free spot left for this card
 }
 
 /**
@@ -226,16 +241,57 @@ export function layoutCork(
   const out: Record<string, CorkPosition> = {};
   const placed: Pt[] = [];
   const order = [...ids.filter(fixed), ...ids.filter((id) => !fixed(id))];
-  order.forEach((id) => {
-    let p: Pt;
+  let crowded = false;
+  for (const id of order) {
+    let p: Pt | null;
     if (fixed(id)) p = { x: saved![id].x, y: saved![id].y };
     else if (id === pinned) p = centre;
     else {
       p = freeSpot({ x: pos[id].x - card.w / 2, y: pos[id].y - card.h / 2 }, centre, placed, board, card);
+      if (!p) {
+        crowded = true;
+        break;
+      }
       p = { x: Math.round(p.x), y: Math.round(p.y) };
     }
     placed.push(p);
     out[id] = p;
+  }
+  return crowded ? gridLayout(ids, board, card, saved) : out;
+}
+
+/**
+ * Crowded boards: a tidy grid, most central characters in the slots nearest
+ * the middle, slots under saved cards skipped. Overlaps only when there are
+ * more cards than slots.
+ */
+function gridLayout(ids: string[], board: Box, card: Box, saved?: Record<string, CorkPosition>): Record<string, CorkPosition> {
+  const cols = Math.max(1, Math.floor(board.w / card.w));
+  const rows = Math.max(1, Math.floor(board.h / card.h));
+  const gx = (board.w - cols * card.w) / (cols + 1);
+  const gy = (board.h - rows * card.h) / (rows + 1);
+  const out: Record<string, CorkPosition> = {};
+  const savedPts: Pt[] = [];
+  ids.forEach((id) => {
+    if (saved && saved[id]) {
+      out[id] = { x: saved[id].x, y: saved[id].y };
+      savedPts.push(out[id]);
+    }
+  });
+  const slots: Pt[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const p = { x: Math.round(gx + c * (card.w + gx)), y: Math.round(gy + r * (card.h + gy)) };
+      if (savedPts.every((q) => !overlaps(p, q, card, 0))) slots.push(p);
+    }
+  }
+  const mid = { x: (board.w - card.w) / 2, y: (board.h - card.h) / 2 };
+  slots.sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y) || a.y - b.y || a.x - b.x);
+  let k = 0;
+  ids.forEach((id) => {
+    if (out[id]) return;
+    out[id] = slots.length ? slots[Math.min(k, slots.length - 1)] : mid;
+    k++;
   });
   return out;
 }
@@ -277,4 +333,42 @@ export function placeLabels(mids: Pt[], minGap: number, widths?: number[]): Pt[]
     if (!moved) break;
   }
   return out;
+}
+
+/**
+ * Top-left of a thread's note box: centred under its label, flipped above
+ * when it would run off the bottom, and kept inside the board's sides.
+ */
+export function notePosition(label: Pt, note: Box, board: Box): Pt {
+  const below = label.y + 14;
+  const y = below + note.h <= board.h ? below : Math.max(0, label.y - 14 - note.h);
+  const x = Math.max(0, Math.min(board.w - note.w, label.x - note.w / 2));
+  return { x, y };
+}
+
+/**
+ * Where a label sits on a quadratic string (s1, ctrl, s2): the midpoint when
+ * it is clear of every card, else the nearest point along the string (sliding
+ * out from the middle) where a `pill`-sized label touches no card.
+ */
+export function labelOnString(s1: Pt, ctrl: Pt, s2: Pt, cards: Pt[], card: Box, pill: Box): Pt {
+  const at = (t: number): Pt => ({
+    x: (1 - t) * (1 - t) * s1.x + 2 * (1 - t) * t * ctrl.x + t * t * s2.x,
+    y: (1 - t) * (1 - t) * s1.y + 2 * (1 - t) * t * ctrl.y + t * t * s2.y,
+  });
+  const clear = (p: Pt) =>
+    cards.every(
+      (c) =>
+        p.x + pill.w / 2 <= c.x ||
+        p.x - pill.w / 2 >= c.x + card.w ||
+        p.y + pill.h / 2 <= c.y ||
+        p.y - pill.h / 2 >= c.y + card.h
+    );
+  for (let k = 0; k <= 9; k++) {
+    for (const t of k === 0 ? [0.5] : [0.5 - k * 0.05, 0.5 + k * 0.05]) {
+      const p = at(t);
+      if (clear(p)) return p;
+    }
+  }
+  return at(0.5);
 }

@@ -8,7 +8,7 @@ import {
   useKeptDraft,
 } from '../components/SharedUi';
 import * as api from '../api';
-import { anchor, buildThreads, charId, layoutCork, placeLabels } from '../corkboard';
+import { anchor, buildThreads, charId, labelOnString, layoutCork, notePosition, placeLabels } from '../corkboard';
 import type { Box, Thread } from '../corkboard';
 import { cleanCastings } from '../safeUrl';
 import type {
@@ -84,6 +84,12 @@ const QS_CARD_W = 190;
 const QS_CARD_H = 130;
 const QS_BOARD: Box = { w: QS_CORK_W, h: QS_CORK_H };
 const QS_CARD: Box = { w: QS_CARD_W, h: QS_CARD_H };
+// Label pill width estimate: 10px type, ~6px per character, plus padding.
+function pillWidth(label: string): number {
+  return label.length * 6 + 18;
+}
+// Thread note box; the height is a ceiling for two short notes.
+const QS_NOTE: Box = { w: 260, h: 120 };
 
 function qsRelStroke(label: string): string {
   const t = (label || '').toLowerCase();
@@ -118,6 +124,39 @@ function CorkBoard({
   const [openThread, setOpenThread] = React.useState<string | null>(null);
   const names: Record<string, string> = {};
   cast.forEach((c, i) => (names[charId(c, i)] = c.name));
+
+  const drawn = React.useMemo(() => {
+    const cardSpots = Object.values(positions);
+    return (
+      threads
+        .map((t) => {
+          const pa = positions[t.a];
+          const pb = positions[t.b];
+          if (!pa || !pb) return null;
+          const s1 = anchor(pa, pb, QS_CARD);
+          const s2 = anchor(pb, pa, QS_CARD);
+          // A gentle sag, like a string pinned at both ends.
+          const mx = (s1.x + s2.x) / 2;
+          const my = (s1.y + s2.y) / 2 + Math.min(24, Math.hypot(s2.x - s1.x, s2.y - s1.y) / 12);
+          // Off any card the string passes behind, so the label never covers one.
+          const mid = labelOnString(s1, { x: mx, y: my }, s2, cardSpots, QS_CARD, { w: pillWidth(t.label), h: 22 });
+          return { t, d: `M ${s1.x} ${s1.y} Q ${mx} ${my} ${s2.x} ${s2.y}`, mid };
+        })
+        .filter((x): x is { t: Thread; d: string; mid: { x: number; y: number } } => !!x)
+    );
+  }, [threads, positions]);
+  const labelAt = React.useMemo(
+    () =>
+      placeLabels(
+        drawn.map((x) => x.mid),
+        24,
+        drawn.map((x) => (x.t.label ? pillWidth(x.t.label) : 0))
+      ),
+    [drawn]
+  );
+  const openIdx = drawn.findIndex((x) => x.t.key === openThread);
+  const openNote =
+    openIdx >= 0 ? { t: drawn[openIdx].t, at: notePosition(labelAt[openIdx], QS_NOTE, QS_BOARD) } : null;
 
   React.useEffect(() => {
     function fit() {
@@ -181,78 +220,40 @@ function CorkBoard({
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpenThread(null);
         }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setOpenThread(null);
+        }}
       >
         <svg className="qs-cork__svg">
-          {(() => {
-            const drawn = threads
-              .map((t) => {
-                const pa = positions[t.a];
-                const pb = positions[t.b];
-                if (!pa || !pb) return null;
-                const s1 = anchor(pa, pb, QS_CARD);
-                const s2 = anchor(pb, pa, QS_CARD);
-                // A gentle sag, like a string pinned at both ends.
-                const mx = (s1.x + s2.x) / 2;
-                const my = (s1.y + s2.y) / 2 + Math.min(24, Math.hypot(s2.x - s1.x, s2.y - s1.y) / 12);
-                const mid = { x: 0.25 * s1.x + 0.5 * mx + 0.25 * s2.x, y: 0.25 * s1.y + 0.5 * my + 0.25 * s2.y };
-                return { t, d: `M ${s1.x} ${s1.y} Q ${mx} ${my} ${s2.x} ${s2.y}`, mid };
-              })
-              .filter((x): x is { t: Thread; d: string; mid: { x: number; y: number } } => !!x);
-            // Pill width estimate: 10px type, ~6px per character, plus padding.
-            const labelAt = placeLabels(
-              drawn.map((x) => x.mid),
-              24,
-              drawn.map((x) => (x.t.label ? x.t.label.length * 6 + 18 : 0))
+          {drawn.map(({ t, d }) => {
+            const col = qsRelStroke(t.type);
+            const open = openThread === t.key;
+            const toggle = () => setOpenThread(open ? null : t.key);
+            return (
+              <g key={t.key} className={`qs-thread${open ? ' qs-thread--open' : ''}`}>
+                <path d={d} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth="3" strokeLinecap="round" transform="translate(1,2)" />
+                <path d={d} fill="none" stroke={col} strokeWidth={open ? 3 : 2} strokeLinecap="round" />
+                <path
+                  d={d}
+                  className="qs-thread__hit"
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth="14"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={open}
+                  aria-label={`${names[t.a]} and ${names[t.b]}${t.label ? `: ${t.label}` : ''}`}
+                  onClick={toggle}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggle();
+                    }
+                  }}
+                />
+              </g>
             );
-            return drawn.map(({ t, d }, i) => {
-              const col = qsRelStroke(t.type);
-              const open = openThread === t.key;
-              const at = labelAt[i];
-              return (
-                <g key={t.key} className={`qs-thread${open ? ' qs-thread--open' : ''}`}>
-                  <path d={d} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth="3" strokeLinecap="round" transform="translate(1,2)" />
-                  <path d={d} fill="none" stroke={col} strokeWidth={open ? 3 : 2} strokeLinecap="round" />
-                  <path
-                    d={d}
-                    className="qs-thread__hit"
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth="14"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${names[t.a]} and ${names[t.b]}${t.label ? `: ${t.label}` : ''}`}
-                    onClick={() => setOpenThread(open ? null : t.key)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setOpenThread(open ? null : t.key);
-                      }
-                    }}
-                  />
-                  {t.label ? (
-                    <foreignObject x={at.x - 60} y={at.y - 11} width="120" height="22" style={{ overflow: 'visible', pointerEvents: 'none' }}>
-                      <div style={{ display: 'flex', justifyContent: 'center' }}>
-                        <span className="qs-corklabel" style={{ borderColor: col }}>
-                          {t.label}
-                        </span>
-                      </div>
-                    </foreignObject>
-                  ) : null}
-                  {open ? (
-                    <foreignObject x={at.x - 130} y={at.y + 14} width="260" height="140" style={{ overflow: 'visible' }}>
-                      <div className="qs-threadnote" role="dialog" aria-label="How they connect">
-                        {t.sides.map((sd, k) => (
-                          <p key={k}>
-                            <b>{names[sd.from]}:</b> {sd.note || sd.label || sd.type}
-                          </p>
-                        ))}
-                      </div>
-                    </foreignObject>
-                  ) : null}
-                </g>
-              );
-            });
-          })()}
+          })}
         </svg>
         {cast.map((c, i) => {
           const id = charId(c, i);
@@ -288,6 +289,33 @@ function CorkBoard({
             </div>
           );
         })}
+        {/* Labels and the open note sit above the cards so nothing hides them. */}
+        <div className="qs-cork__overlay">
+          {drawn.map(({ t }, i) =>
+            t.label ? (
+              <span
+                key={t.key}
+                className="qs-corklabel qs-corklabel--float"
+                style={{ left: `${labelAt[i].x}px`, top: `${labelAt[i].y}px`, borderColor: qsRelStroke(t.type) }}
+              >
+                {t.label}
+              </span>
+            ) : null
+          )}
+          {openNote ? (
+            <div
+              className="qs-threadnote"
+              role="note"
+              style={{ left: `${openNote.at.x}px`, top: `${openNote.at.y}px`, width: `${QS_NOTE.w}px` }}
+            >
+              {openNote.t.sides.map((sd, k) => (
+                <p key={k}>
+                  <b>{names[sd.from]}:</b> {sd.note || sd.label || sd.type}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -758,6 +786,15 @@ export function StoryMapPage() {
     );
   }
 
+  // Board layout runs a force pass (and a grid scan on crowded boards), so it
+  // is computed once per map or drag, not on every render of the page.
+  const mapCast = map ? map.characters : undefined;
+  const mapPositions = map ? map.positions : undefined;
+  const boardPositions = React.useMemo(() => {
+    const c = mapCast || [];
+    return layoutCork(c, buildThreads(c), QS_BOARD, QS_CARD, mapPositions);
+  }, [mapCast, mapPositions]);
+
   if (phase === 'becoming') {
     const lines = scanNames.length
       ? [
@@ -948,7 +985,7 @@ export function StoryMapPage() {
           <>
             <CorkBoard
               cast={cast}
-              positions={layoutCork(cast, buildThreads(cast), QS_BOARD, QS_CARD, map.positions)}
+              positions={boardPositions}
               onChange={(p) => setMap((prev) => (prev ? { ...prev, positions: p } : prev))}
               onCommit={() =>
                 setMap((prev) => {

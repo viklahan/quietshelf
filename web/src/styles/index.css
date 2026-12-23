@@ -3190,3 +3190,6 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-threadnote p { margin: 2px 0; line-height: 1.35; }
 /* Uniform index cards: strings attach to a known edge (QS_CARD_H in StoryMapPage). */
 .qs-cork .qs-pincard { min-height: 130px; box-sizing: border-box; }
+.qs-cork__overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.qs-corklabel--float { position: absolute; transform: translate(-50%, -50%); }
+.qs-cork__overlay .qs-threadnote { position: absolute; pointer-events: auto; }
