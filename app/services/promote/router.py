@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from app import config
+from app import config, deps
 from app.deps import footage_guard, guard
 from app.http_errors import llm_error_to_response
 from app.providers import (
@@ -283,7 +283,20 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
     for t in threads:
         t.start()
 
+    # segment_id/term for each in-flight first-page clip search.
+    pending: dict[Future, tuple[int, str]] = {}
+    ip = deps.client_ip(request)
+    prefetch_state = {"queued": 0, "stopped": False}
+
     def event_stream():
+        try:
+            yield from _event_stream()
+        finally:
+            # Client gone (or finished): don't leave queued searches running.
+            for fut in pending:
+                fut.cancel()
+
+    def _event_stream():
         title = ""
         received = 0
         segment_id = [0]  # mutable counter via list
@@ -298,15 +311,21 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
         yield f"data: {json.dumps({'type': 'meta', 'total_chunks': total, 'mappable_words': mappable_words, 'title': detected_title})}\n\n"
 
 
-        # segment_id/term for each in-flight first-page clip search.
-        pending: dict[Future, tuple[int, str]] = {}
-
         def prefetch(segments_out: list[dict]) -> None:
             """Queue each scene's first clips, unless that would eat the budget
             writers need for browsing. Never blocks the stream."""
-            if footage.budget_left() <= len(segments_out) + CLIPS_RESERVE:
+            if prefetch_state["stopped"]:
+                return
+            # Searches already queued by this request count against the budget,
+            # which the limiter only sees once they actually run.
+            if footage.budget_left() - prefetch_state["queued"] <= len(segments_out) + CLIPS_RESERVE:
                 return
             for seg in segments_out:
+                # Same per-visitor allowance as /promote/footage browsing.
+                if not deps._footage_limiter.allow(ip):
+                    prefetch_state["stopped"] = True
+                    return
+                prefetch_state["queued"] += 1
                 term = seg["search_terms"][0]
                 fut = _clips_pool.submit(footage.search_clips, term, body.orientation, 1)
                 pending[fut] = (seg["id"], term)

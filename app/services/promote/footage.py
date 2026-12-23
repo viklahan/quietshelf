@@ -21,6 +21,7 @@ logger = logging.getLogger("quietshelf.footage")
 
 SEARCH_URL = "https://api.pexels.com/v1/videos/search"
 PAGE_SIZE = 15
+MAX_TERM_CHARS = 100  # same bound as the /promote/footage request model
 ORIENTATIONS = ("landscape", "portrait", "square")
 THUMB_QUERY = "auto=compress&cs=tinysrgb&fit=crop&w=400&h=225"
 CACHE_TTL_SECONDS = 6 * 3600.0
@@ -101,7 +102,7 @@ def _client() -> httpx.Client:
 def search_clips(term: str, orientation: str = "", page: int = 1) -> dict:
     """{"clips": [...], "has_more": bool}. Raises FootageUnavailable; an empty
     clips list means Pexels answered and genuinely had nothing."""
-    term = " ".join(term.split())
+    term = " ".join(term.split())[:MAX_TERM_CHARS].strip()
     key = (term.lower(), orientation, page)
     with _cache_lock:
         hit = _cache.get(key)

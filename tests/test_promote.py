@@ -700,3 +700,61 @@ def test_ratelimiter_remaining_counts_window():
     assert rl.remaining("k") == 1
     rl.allow("k"); rl.allow("k")
     assert rl.remaining("k") == 0
+
+
+def test_tests_never_hold_a_real_pexels_key():
+    """An unmocked stream test must not reach live Pexels via prefetch."""
+    from app import config
+    assert config.pexels_api_key() == ""
+
+
+def test_stream_prefetch_respects_per_ip_footage_limiter(client, monkeypatch):
+    from app import deps
+    from app.ratelimit import RateLimiter
+    from app.services.promote import footage, mapper
+    calls = []
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    monkeypatch.setattr(footage, "budget_left", lambda: 1000)
+    monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
+    monkeypatch.setattr(deps, "_footage_limiter", RateLimiter(limit=0))
+    events = _stream_events(client, "A quiet morning. " * 40)
+    assert events[-1]["type"] == "done"
+    assert not [e for e in events if e.get("type") == "clips"]
+    assert calls == []
+
+
+def test_stream_prefetch_counts_its_own_queued_searches_against_reserve(client, monkeypatch):
+    from app.services.promote import footage, mapper
+    calls = []
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    # The limiter's count never moves here, so only the request's own queued
+    # tally can stop later chunks: 24 leaves room for ~4 searches, not all.
+    monkeypatch.setattr(footage, "budget_left", lambda: 24)
+    monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
+    events = _stream_events(client, "A quiet morning by the still water. " * 120)
+    segments = sum(len(e["segments"]) for e in events if e.get("type") == "chunk")
+    assert segments > 6
+    assert 1 <= len(calls) <= 4 < segments
+
+
+def test_search_clips_truncates_long_terms(monkeypatch):
+    from app.services.promote import footage
+    monkeypatch.setenv("PEXELS_API_KEY", "k")
+    monkeypatch.setattr(footage, "_cache", footage.OrderedDict())
+    seen = {}
+
+    class _Resp:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self): return {"videos": []}
+
+    class _Client:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def get(self, url, params, headers):
+            seen.update(params)
+            return _Resp()
+
+    monkeypatch.setattr(footage, "_client", lambda: _Client())
+    footage.search_clips("x" * 500)
+    assert len(seen["query"]) == 100
