@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-23 (1.6.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-23 (1.7.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,35 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.7.0: Make a video at #make (beside Promote) (built 2026-12-23, not deployed)
+
+A four-step video maker at `quietshelf.studio/#make`: Script > Scenes > Voice >
+Video, one main button per step. It is not in the nav yet. Type `#make` to reach
+it. Promote is unchanged and still the tab.
+
+- Script: paste or drop .docx/.rtf/.txt, shape, optional Story Map grounding, live word
+  count. Capped at 1,000 words. `/api/promote` enforces the same cap, so the old
+  page has it too.
+- Scenes: list on the left, the open scene on the right with three Pexels clips.
+  Picking is one click. A scene without a clip renders dark.
+- Voice: the three Kokoro voices, read-along, redo one scene. The recording is kept
+  in IndexedDB (`qs-make`, newest 3), so a reload doesn't re-record.
+- Video: preview with captions and the clip/voice/text timeline. Cut / Short fade /
+  Long fade and captions on/off are saved with the flow. "Download MP4" shows real
+  progress and Cancel. With no recording it says "Record the voice first".
+- Drawer ("Other ways to use this", every step): copy the shot list, .md/.csv,
+  the voice on its own (.wav), each picked clip's Pexels page, and the Thumbnail tool.
+- Flow state is saved under its own key (`qs.make.flow`), so the two pages can't
+  corrupt each other. Castings (`qs.promote.castings`) are shared on purpose.
+- The preview, timeline and fade/shape choices live in
+  `web/src/components/VideoPreview.tsx` and `web/src/videoOptions.ts`, shared with
+  the old Promote video panel.
+- Time until every scene showed clips, one run each on the live LLM:
+  lighthouse sample: `#make` 7.6s vs `#promote` 9.7s. 979-word
+  stranger-shaped script: 11.8s vs 17.9s.
+- Not yet: Upload to YouTube (waits on its spike; the step says "Upload to YouTube
+  is coming."), and the swap (Promote tab -> the new flow, old page code deleted).
 
 ## 1.6.0: Story Map strings you can read (built 2026-12-23, not deployed)
 
