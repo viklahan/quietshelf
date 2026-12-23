@@ -30,6 +30,7 @@ from app.services.scout import checks
 logger = logging.getLogger("quietshelf.scout")
 
 MAX_REPAIRS = 2
+TRIM_TO = 960
 MAX_SAMPLES = 3
 SAMPLE_WORDS = 1200
 BUSY_WAIT_SECONDS = 4
@@ -52,6 +53,10 @@ class Kept(BaseModel):
     keep: list[int] = Field(default_factory=list)
 
 
+class Cuts(BaseModel):
+    cut: list[int] = Field(default_factory=list)
+
+
 class Angle(BaseModel):
     title: str = ""
     contradiction: str = Field(..., min_length=8)
@@ -60,6 +65,13 @@ class Angle(BaseModel):
     why: str = ""
     evidence_ids: list[int] = Field(default_factory=list)
 
+
+TRIM_PROMPT = """You are cutting a narration script to length. Its lines are numbered, with the
+word count of each in brackets. Choose lines to remove that together come to about %d words.
+Take whole beats that repeat an idea already made, extra examples, and description that only
+sets a scene. What is left must still read as if nothing was removed. Never cut the opening,
+the central question, or the ending. Change nothing else.
+Reply with JSON only: {"cut": [line numbers]}"""
 
 EXPAND_PROMPT = """People living through a feeling rarely name it. They describe it.
 Given a feeling, return five short phrases (2 to 5 words) that ordinary people really type
@@ -78,8 +90,8 @@ feeling is "%s". Read the EVIDENCE of how people are living with it, and find ON
 contradiction underneath it: something many people do or feel that does not add up, and that
 nobody has quite said to them.
 
-- title: four to nine plain words that name the experience, not the feeling. No punctuation
-  at the end, no colon.
+- title: four to nine plain words in Title Case that name the experience, not the feeling.
+  No punctuation at the end, no colon.
 - contradiction: one plain sentence, "X, and yet Y". An experience, not a topic.
 - moment: the ordinary situation where someone would notice it. Small and recognisable to a
   person of twenty or of sixty. Do not retell any single person's post.
@@ -223,6 +235,13 @@ def _angle_block(feeling: str, angle: dict) -> str:
 _benched: dict[str, float] = {}
 
 
+def _wait_for(error: str) -> float:
+    """Seconds to leave a refused model alone. Gemini says when a quota returns:
+    the free tier's is 20 requests a DAY per model, so guessing wastes calls."""
+    said = re.search(r"retryDelay\W+(\d+)", error)
+    return min(max(int(said.group(1)), 30), 6 * 3600) if said else BENCH_SECONDS
+
+
 def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], object]):
     """(usable(answer), model) from the best writer that delivers, else None.
 
@@ -244,7 +263,7 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
                     time.sleep(BUSY_WAIT_SECONDS)
                     continue
                 if "503" not in str(exc):
-                    _benched[model] = time.time() + BENCH_SECONDS
+                    _benched[model] = time.time() + _wait_for(str(exc))
                 break
             if got:
                 return got, model
@@ -256,8 +275,11 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
 
 
 def _generate(system: str, user: str) -> tuple[str, str]:
-    """(text, who wrote it). The best writers first, then whatever works."""
-    return _best(system, user, False, _clean) or (
+    """(text, who wrote it). "backup" means anyone but the best writer."""
+    if best := _best(system, user, False, _clean):
+        text, model = best
+        return text, model if model == config.scout_writer_models()[0] else "backup"
+    return (
         _clean(registry.get_provider().generate(system, user, json_mode=False) or ""), "backup")
 
 
@@ -277,6 +299,30 @@ def _cost(script: str, problems: list[str]) -> tuple[int, int]:
     return len(problems), max(checks.MIN_WORDS - n, n - checks.MAX_WORDS, 0)
 
 
+def _trim(script: str) -> str:
+    """Cut an overlong script by removing whole lines. The AI only points; asked to
+    return a shorter script, models rewrote it or handed the same length back."""
+    lines = script.splitlines()
+    real = [i for i, ln in enumerate(lines) if ln.strip()]
+    allowed = set(real[4:-4])
+    excess = checks.count_words(script) - TRIM_TO
+    system = TRIM_PROMPT % excess
+    user = "\n".join(f"{i}. ({checks.count_words(lines[i])}) {lines[i]}" for i in real)
+    try:
+        best = _best(system, user, True, lambda raw: Cuts.model_validate(_extract_json(raw)))
+        cuts = (best[0] if best else generate_json(system, user, Cuts)).cut
+    except JSONParseError:
+        return script
+    drop: set[int] = set()
+    for i in cuts:
+        if excess <= 0:
+            break
+        if i in allowed and i not in drop:
+            drop.add(i)
+            excess -= checks.count_words(lines[i])
+    return _clean("\n".join(ln for i, ln in enumerate(lines) if i not in drop))
+
+
 def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict],
             progress: Progress, given: str = "") -> dict:
     """At most two repairs. The best version wins, which may not be the last."""
@@ -288,12 +334,16 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
             break
         progress("Fixing: " + problems[0])
         n = checks.count_words(script)
+        if n > checks.MAX_WORDS:
+            attempt = _trim(script)
+            found = checks.check(attempt, texts, voices)
+            if _cost(attempt, found) < _cost(script, problems):
+                script, problems = attempt, found
+            continue
         length = ""
         if n < checks.MIN_WORDS:
             length = (f"\nIt is {n} words; bring it to about 880 by adding roughly {880 - n}. Deepen turns 4 "
                       "and 5 with a second and third concrete situation. Do not pad or repeat.")
-        elif n > checks.MAX_WORDS:
-            length = f"\nIt is {n} words; bring it to about 900 by cutting roughly {n - 900}."
         attempt, by = _generate(system, (
             f"{brief}\n\nHere is the script so far:\n\n{script}\n\nAn editor found these problems:\n"
             + "\n".join(f"- {p}" for p in problems) + length
@@ -318,6 +368,18 @@ def draft(feeling: str, angle: dict, evidence: list[dict], progress: Progress,
     return _repair(system, first, brief, evidence, progress)
 
 
+def _drop_overlap(before: str, fresh: str, after: str) -> str:
+    """Models like to "join" a passage by repeating its neighbours. Take those off."""
+    def lines(text: str) -> list[str]:
+        return [ln.strip().lower() for ln in text.splitlines() if ln.strip()]
+    out, prev, nxt = fresh.splitlines(), lines(before)[-1:], lines(after)[:1]
+    while out and (not out[0].strip() or [out[0].strip().lower()] == prev):
+        out.pop(0)
+    while out and (not out[-1].strip() or [out[-1].strip().lower()] == nxt):
+        out.pop()
+    return "\n".join(out)
+
+
 def revise(before: str, passage: str, after: str, instruction: str, angle: dict, feeling: str,
            evidence: list[dict], progress: Progress, house_style: str = "") -> dict:
     """Rework `passage`. With text around it, only the passage may change."""
@@ -333,8 +395,9 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
     fresh, writer = _generate(system, (
         f"{brief}\n\nHere is the script, with one passage marked:\n\n{before}[[START]]{passage}[[END]]"
         f"{after}\n\nRewrite only the marked passage, so it does what the writer asked and still joins "
-        "the lines around it. Return only the new passage, without the markers."))
-    fresh = re.sub(r"\[\[(?:START|END)\]\]", "", fresh).strip()
+        "the lines around it. Do not repeat the lines before or after it. Return only the new "
+        "passage, without the markers."))
+    fresh = _drop_overlap(before, re.sub(r"\[\[(?:START|END)\]\]", "", fresh).strip(), after)
     if not fresh:
         return {"script": before + passage + after, "writer": writer,
                 "problems": ["The AI returned nothing, so nothing changed."]}

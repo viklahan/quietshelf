@@ -174,7 +174,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   </span>
                   {hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
                   {version?.writer === 'backup' && !hasEdits(desk) ? (
-                    <span className="qs-scout__count qs-scout__count--off">written by the backup AI, so expect it to be weaker</span>
+                    <span className="qs-scout__count qs-scout__count--off">the best writer was unavailable; a backup wrote this</span>
                   ) : null}
                 </div>
                 {version?.problems.length && !hasEdits(desk) ? (
@@ -186,7 +186,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                     placeholder={passage.trim() ? 'What should these lines do?' : 'What should change? e.g. colder, less about work'}
                     onChange={(e) => setAsk(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && ask.trim().length > 1 && !busy) void change(ask.trim()); }} />
-                  <Button disabled={!!busy || ask.trim().length < 2 || !desk.script.trim()} onClick={() => void change(ask.trim())}>
+                  <Button variant="secondary" disabled={!!busy || ask.trim().length < 2 || !desk.script.trim()} onClick={() => void change(ask.trim())}>
                     {passage.trim() ? 'Rewrite these lines' : 'Revise'}
                   </Button>
                 </div>
@@ -209,8 +209,8 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                       <Button variant="primary" disabled={!!busy} onClick={send}>
                         {confirmSend ? 'Yes, replace it' : 'Send to Promote'}
                       </Button>
-                      <Button disabled={!!busy} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
-                      <Button disabled={!!busy} onClick={download}>Download</Button>
+                      <Button variant="secondary" disabled={!!busy} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
+                      <Button variant="secondary" disabled={!!busy} onClick={download}>Download</Button>
                       <span className="qs-quiethint">
                         {confirmSend ? 'Promote already holds a script or shot list. Sending replaces it.' : 'Final. Editing opens it again.'}
                       </span>
@@ -283,11 +283,11 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   <h3>Posted since {desk.research.since} ({posts.length})</h3>
                   <EvidenceList items={posts} onDrop={busy ? undefined : drop} />
                 </section>
-                <section>
+                {typed.length ? <section>
                   <h3>Typed into search bars ({typed.length})</h3>
                   <p className="qs-quiethint">What people type. Search engines don’t say when, or how often.</p>
                   <EvidenceList items={typed} onDrop={busy ? undefined : drop} />
-                </section>
+                </section> : null}
                 <p className="qs-quiethint">
                   Kept {desk.research.evidence.length} of {desk.research.gathered} found.
                   {desk.research.errors.length ? ` Not available this time: ${desk.research.errors.join(', ')}.` : ''}

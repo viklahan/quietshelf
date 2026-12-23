@@ -181,3 +181,34 @@ def test_one_bad_answer_does_not_bench_the_writer_for_everyone(ai, monkeypatch):
     monkeypatch.setattr(writer, "_generate_with_deadline", lambda *a: "")
     assert writer._generate("s", "u") == ("backup", "backup")
     assert writer._benched == {}
+
+
+def test_passage_revision_does_not_repeat_its_neighbours(ai):
+    ai("He shouts.\nHe says it low.\n\nHe laughs.")
+    out = writer.revise("He shouts.\n", "He yells.", "\nHe laughs.\nEnd", "quieter", ANGLE, "trust", [], quiet)
+    assert out["script"] == "He shouts.\nHe says it low.\nHe laughs.\nEnd"
+
+
+def test_overlong_script_is_cut_by_whole_lines_never_rewritten(ai):
+    long = script(1080)  # 180 lines of six words
+    fake = ai(long, '{"cut": [0, 1, 179, 500, %s]}' % ",".join(map(str, range(50, 90))))
+    out = writer.draft("trust", ANGLE, [], quiet)
+    kept = out["script"].splitlines()
+    assert out["problems"] == [] and checks.count_words(out["script"]) == 960
+    assert kept[:4] == long.splitlines()[:4] and kept[-4:] == long.splitlines()[-4:]
+    assert set(kept) < set(long.splitlines()) and len(fake.calls) == 2
+
+
+def test_second_choice_writer_is_marked_backup(ai, monkeypatch):
+    ai("x")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("SCOUT_WRITER_MODELS", "best,second")
+    writer._benched["best"] = writer.time.time() + 60
+    monkeypatch.setattr(writer, "_generate_with_deadline", lambda *a: "hello")
+    assert writer._generate("s", "u") == ("hello", "backup")
+
+
+@pytest.mark.parametrize("error,seconds", [
+    ("429 {'retryDelay': '38450s'}", 21600), ("429 {'retryDelay': '41s'}", 41), ("HTTP 401", 600)])
+def test_a_refused_model_is_left_alone_as_long_as_it_asks(error, seconds):
+    assert writer._wait_for(error) == seconds
