@@ -52,6 +52,7 @@ DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 # key is doing. 0 = unpaced. Ollama is local - never paced by default.
 DEFAULT_PROVIDER_RPM = {"gemini": 8, "cerebras": 25}
 DEFAULT_RATE_LIMIT = 20  # requests per hour per IP
+FOOTAGE_RATE_LIMIT = 120  # clip searches per hour per IP; costs no AI, so counted apart
 DEFAULT_MAX_UPLOAD_MB = 25
 LLM_TIMEOUT_SECONDS = 120.0
 

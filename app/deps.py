@@ -8,6 +8,7 @@ from app import config
 from app.ratelimit import RateLimiter
 
 _rate_limiter = RateLimiter(limit=config.rate_limit_per_hour())
+_footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
 
 
 def client_ip(request: Request) -> str:
@@ -23,17 +24,27 @@ def require_access(request: Request) -> None:
         raise HTTPException(status_code=401, detail="Invalid or missing access code.")
 
 
-def enforce_rate_limit(request: Request) -> None:
+def _enforce(limiter: RateLimiter, request: Request) -> None:
     ip = client_ip(request)
-    if not _rate_limiter.allow(ip):
+    if not limiter.allow(ip):
         raise HTTPException(
             status_code=429,
             detail="Rate limit exceeded. Try again later.",
-            headers={"Retry-After": str(_rate_limiter.retry_after_seconds(ip))},
+            headers={"Retry-After": str(limiter.retry_after_seconds(ip))},
         )
+
+
+def enforce_rate_limit(request: Request) -> None:
+    _enforce(_rate_limiter, request)
 
 
 def guard(request: Request) -> None:
     """Single dependency applied to every service endpoint."""
     require_access(request)
     enforce_rate_limit(request)
+
+
+def footage_guard(request: Request) -> None:
+    """As guard, but browsing stock clips never uses up the AI allowance."""
+    require_access(request)
+    _enforce(_footage_limiter, request)

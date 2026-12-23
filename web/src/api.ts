@@ -1,6 +1,7 @@
 import type {
   BlurbResult,
   CoverSuggestion,
+  FootageClip,
   RawSegment,
   ScoutHarvestResult,
   ScoutSynthResult,
@@ -145,6 +146,21 @@ export async function promoteExtract(file: File): Promise<{ text: string; word_c
   const resp = await apiFetch('/api/promote/extract', { method: 'POST', body: fd });
   if (!resp.ok) throw await friendlyError(resp, 'Could not read that file.');
   return (await resp.json()) as { text: string; word_count: number };
+}
+
+export async function promoteFootage(params: {
+  term: string;
+  orientation: string;
+  page: number;
+}): Promise<{ clips: FootageClip[]; has_more: boolean }> {
+  const qs = new URLSearchParams({
+    term: params.term.slice(0, 100),
+    orientation: params.orientation,
+    page: String(params.page),
+  });
+  const resp = await apiFetch(`/api/promote/footage?${qs}`);
+  if (!resp.ok) throw await friendlyError(resp, 'Couldn’t load clips just now.');
+  return (await resp.json()) as { clips: FootageClip[]; has_more: boolean };
 }
 
 export async function promote(script: string, storyMap?: StoryMapData | null): Promise<{

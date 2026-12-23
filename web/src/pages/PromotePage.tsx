@@ -7,6 +7,7 @@ import {
   mapFitsText,
   useKeptDraft,
 } from '../components/SharedUi';
+import { FootagePicks } from '../components/FootagePicks';
 import { ThumbnailStudio } from './ThumbnailStudio';
 import { NarrateStudio } from './NarrateStudio';
 import * as api from '../api';
@@ -27,11 +28,16 @@ function runtimeFromWords(w: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function orientationParam(orientation: string): string {
-  if (orientation === 'horizontal') return '?orientation=landscape';
-  if (orientation === 'vertical') return '?orientation=portrait';
-  if (orientation === 'square') return '?orientation=square';
+function pexelsOrientation(orientation: string): string {
+  if (orientation === 'horizontal') return 'landscape';
+  if (orientation === 'vertical') return 'portrait';
+  if (orientation === 'square') return 'square';
   return '';
+}
+
+function orientationParam(orientation: string): string {
+  const o = pexelsOrientation(orientation);
+  return o ? `?orientation=${o}` : '';
 }
 
 function moodToTone(mood: string): 'ember' | 'oxblood' | 'paper' {
@@ -719,7 +725,7 @@ export function PromotePage() {
     return (
       <div className="qs-page">
         <p className="qs-lead">
-          Your visuals, scene by scene. Open a search, find the clip, check it off.
+          Your visuals, scene by scene. Pick a clip, check it off.
         </p>
         {error ? (
           <p className="qs-note">
@@ -910,7 +916,13 @@ export function PromotePage() {
                       “Remap” above to try again.
                     </p>
                   ) : null}
-                  {s.terms.length ? (
+                  {s.terms.length && videoSite === 'pexels' ? (
+                    <FootagePicks
+                      term={s.terms[0]}
+                      orientation={pexelsOrientation(orientation)}
+                      searchUrl={currentSite.url(s.terms[0], orientationParam(orientation))}
+                    />
+                  ) : s.terms.length ? (
                     <a
                       className="qs-casting__link"
                       href={currentSite.url(s.terms[0], orientationParam(orientation))}

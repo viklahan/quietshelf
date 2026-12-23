@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-20 (1.2.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-23 (1.4.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,20 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.4.0: Pexels clips inside Promote (built 2026-12-23, not deployed)
+
+Each scene shows three Pexels clips with a "More clips" button instead of the
+"Open in Pexels" link (`web/src/components/FootagePicks.tsx`,
+`app/services/promote/footage.py`, `GET /api/promote/footage`). Pixabay, Coverr
+and Mixkit still open in a new tab.
+
+- Pexels' documented default is 200 requests/hour for the whole site. So: scenes
+  search only when scrolled near, 15 clips per request, server cache for 6 hours.
+- Clip searches have their own limit (120/hour/IP) and don't use `RATE_LIMIT`.
+- Needs `PEXELS_API_KEY` in the server's `.env`; without it the scene says so and
+  keeps the link to Pexels.
+- Pexels' `next_page` URL is malformed (`/v1/v1/`). Use its presence only.
 
 ## Production environment
 

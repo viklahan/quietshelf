@@ -1,0 +1,162 @@
+import React from 'react';
+import * as api from '../api';
+import { safeHttpUrl } from '../safeUrl';
+import type { FootageClip } from '../types';
+import { Icon } from './DesignSystem';
+
+const SHOWN = 3;
+const TYPING_PAUSE_MS = 600;
+
+function clipLength(s: number): string {
+  return `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+}
+
+/** Pexels clips for one scene, three at a time. Searches only once the scene
+ *  scrolls near view: a long script has dozens of scenes and Pexels' hourly
+ *  allowance is shared by every visitor. */
+export function FootagePicks({
+  term,
+  orientation,
+  searchUrl,
+}: {
+  term: string;
+  orientation: string;
+  searchUrl: string;
+}) {
+  const query = term.trim();
+  const boxRef = React.useRef<HTMLDivElement | null>(null);
+  const requestRef = React.useRef(0);
+  const [near, setNear] = React.useState(false);
+  const [clips, setClips] = React.useState<FootageClip[]>([]);
+  const [start, setStart] = React.useState(0);
+  const [page, setPage] = React.useState(0);
+  const [hasMore, setHasMore] = React.useState(false);
+  const [busy, setBusy] = React.useState(true);
+  const [error, setError] = React.useState('');
+
+  React.useEffect(() => {
+    const el = boxRef.current;
+    if (!el || near) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setNear(true);
+      },
+      { rootMargin: '300px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
+
+  async function load(nextPage: number, have: FootageClip[]) {
+    const id = ++requestRef.current;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api.promoteFootage({ term: query, orientation, page: nextPage });
+      if (id !== requestRef.current) return;
+      const seen = new Set(have.map((c) => c.id));
+      const fresh = res.clips.filter((c) => !seen.has(c.id));
+      setClips([...have, ...fresh]);
+      setPage(nextPage);
+      setHasMore(res.has_more);
+      // Nothing new on that page: go round to the first clips again.
+      setStart(fresh.length ? have.length : 0);
+    } catch (err) {
+      if (id !== requestRef.current) return;
+      setError(err instanceof Error ? err.message : 'Couldn’t load clips just now.');
+    } finally {
+      if (id === requestRef.current) setBusy(false);
+    }
+  }
+
+  const firstRef = React.useRef(true);
+  React.useEffect(() => {
+    if (!near) return undefined;
+    requestRef.current += 1; // drop any answer still coming for the old term
+    setClips([]);
+    setStart(0);
+    setPage(0);
+    setHasMore(false);
+    setError('');
+    if (!query) {
+      setBusy(false);
+      return undefined;
+    }
+    setBusy(true);
+    const wait = firstRef.current ? 0 : TYPING_PAUSE_MS;
+    const timer = setTimeout(() => {
+      firstRef.current = false;
+      void load(1, []);
+    }, wait);
+    return () => {
+      clearTimeout(timer);
+      requestRef.current += 1;
+    };
+  }, [near, query, orientation]);
+
+  function next() {
+    const at = start + SHOWN;
+    if (at < clips.length) setStart(at);
+    else if (hasMore) void load(page + 1, clips);
+    else setStart(0);
+  }
+
+  const shown = clips.slice(start, start + SHOWN);
+
+  return (
+    <div className="qs-footage" ref={boxRef}>
+      {error ? (
+        <p className="qs-quiethint" role="status">
+          {error}
+        </p>
+      ) : null}
+      {!busy && !error && query && !clips.length ? (
+        <p className="qs-quiethint" role="status">
+          Pexels has no clips for “{query}”. Try editing the first search term.
+        </p>
+      ) : null}
+      {busy || shown.length ? (
+        <div className="qs-footage__grid" aria-busy={busy}>
+          {busy
+            ? Array.from({ length: SHOWN }, (_, i) => (
+                <span key={i} className="qs-footage__card qs-footage__card--wait" aria-hidden="true">
+                  <span className="qs-footage__frame" />
+                </span>
+              ))
+            : shown.map((c) => (
+                <a
+                  key={c.id}
+                  className="qs-footage__card"
+                  href={safeHttpUrl(c.url) || undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={c.title}
+                >
+                  <span className="qs-footage__frame">
+                    <img src={safeHttpUrl(c.thumb_url) || undefined} alt={c.title || query} loading="lazy" />
+                    <span className="qs-footage__len">{clipLength(c.duration)}</span>
+                  </span>
+                  <span className="qs-footage__by">{c.photographer}</span>
+                </a>
+              ))}
+        </div>
+      ) : null}
+      <div className="qs-footage__row">
+        {error ? (
+          <button type="button" className="qs-payoff__again" disabled={busy} onClick={() => void load(page + 1, clips)}>
+            <Icon name="rotate-ccw" size={13} />
+            Try again
+          </button>
+        ) : clips.length > SHOWN || hasMore ? (
+          <button type="button" className="qs-payoff__again" disabled={busy} onClick={next}>
+            <Icon name="rotate-ccw" size={13} />
+            More clips
+          </button>
+        ) : null}
+        <a className="qs-casting__link" href={searchUrl} target="_blank" rel="noreferrer">
+          Videos from Pexels ↗
+        </a>
+      </div>
+    </div>
+  );
+}

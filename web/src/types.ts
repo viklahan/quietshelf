@@ -144,3 +144,12 @@ export interface ScoutSynthResult {
   result: string;
   material_truncated: boolean;
 }
+
+export interface FootageClip {
+  id: number;
+  url: string;
+  thumb_url: string;
+  title: string;
+  duration: number;
+  photographer: string;
+}

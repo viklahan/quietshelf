@@ -9,11 +9,13 @@ import time
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from app import config
-from app.deps import guard
+from app.deps import footage_guard, guard
 from app.http_errors import llm_error_to_response
 from app.providers import (
     JSONParseError,
@@ -21,6 +23,7 @@ from app.providers import (
     ProviderError,
     ProviderRateLimited,
 )
+from app.services.promote.footage import FootageUnavailable, search_clips
 from app.services.promote.mapper import (
     NARRATION_WPM,
     _normalise_terms,
@@ -104,6 +107,20 @@ async def promote_extract(
     text = text.strip()
     word_count = len(text.split())
     return {"text": text, "word_count": word_count}
+
+
+@router.get("/promote/footage")
+def promote_footage(
+    term: str = Query(..., max_length=100, pattern=r"\S"),
+    orientation: Literal["", "landscape", "portrait", "square"] = "",
+    page: int = Query(1, ge=1, le=100),
+    _: None = Depends(footage_guard),
+):
+    """One page of Pexels clips for a scene's search term."""
+    try:
+        return search_clips(term, orientation, page)
+    except FootageUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @router.post("/promote", response_model=ShotList)
