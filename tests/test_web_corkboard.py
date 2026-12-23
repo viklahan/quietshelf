@@ -109,3 +109,80 @@ def test_characters_without_ids_use_their_position():
     assert _node(f"return m.charId({json.dumps(cast[0])}, 0)") == "c0"
     t = _threads(cast)
     assert t[0]["key"] == "c0|c1" and t[0]["label"] == "brother"
+
+
+# --- layout, anchors, label placement -----------------------------------------
+
+BOARD = {"w": 1200, "h": 680}
+CARD = {"w": 190, "h": 110}
+
+
+def _cast(n: int) -> list:
+    cast = [_ch(f"c{i}", f"P{i}", 5 if i == 0 else 3, "protagonist" if i == 0 else "supporting",
+                [{"with": "c0", "label": "friend"}] if i else []) for i in range(n)]
+    if n > 3:
+        cast[1]["relationships"].append({"with": "c2", "label": "rival"})
+    return cast
+
+
+def _layout(cast: list, saved=None):
+    saved_js = json.dumps(saved) if saved is not None else "undefined"
+    return _node(f"const c = {json.dumps(cast)}; return m.layoutCork(c, m.buildThreads(c), "
+                 f"{json.dumps(BOARD)}, {json.dumps(CARD)}, {saved_js})")
+
+
+def _overlap(p, q) -> bool:
+    return not (p["x"] + CARD["w"] <= q["x"] or q["x"] + CARD["w"] <= p["x"]
+                or p["y"] + CARD["h"] <= q["y"] or q["y"] + CARD["h"] <= p["y"])
+
+
+def test_layout_is_deterministic():
+    assert _layout(_cast(6)) == _layout(_cast(6))
+
+
+@pytest.mark.parametrize("n", [1, 2, 6, 12])
+def test_no_cards_overlap_and_all_inside_board(n):
+    pos = _layout(_cast(n))
+    assert sorted(pos) == sorted(f"c{i}" for i in range(n))
+    ps = list(pos.values())
+    for p in ps:
+        assert 0 <= p["x"] <= BOARD["w"] - CARD["w"]
+        assert 0 <= p["y"] <= BOARD["h"] - CARD["h"]
+    for i in range(len(ps)):
+        for j in range(i + 1, len(ps)):
+            assert not _overlap(ps[i], ps[j]), (i, j, ps[i], ps[j])
+
+
+def test_most_central_character_is_at_board_centre():
+    cast = _cast(6)
+    cast[0], cast[3] = cast[3], cast[0]  # protagonist not first in the list
+    p = _layout(cast)["c0"]
+    assert p == {"x": (BOARD["w"] - CARD["w"]) / 2, "y": (BOARD["h"] - CARD["h"]) / 2}
+
+
+def test_saved_positions_win_and_missing_are_filled():
+    saved = {"c1": {"x": 10, "y": 10}, "c2": {"x": 900, "y": 500}}
+    pos = _layout(_cast(4), saved)
+    assert pos["c1"] == saved["c1"] and pos["c2"] == saved["c2"]
+    assert set(pos) == {"c0", "c1", "c2", "c3"}
+    for cid in ("c0", "c3"):
+        for s in saved.values():
+            assert not _overlap(pos[cid], s)
+
+
+def test_anchor_sits_on_card_border():
+    a = _node(f"return m.anchor({{x:0,y:0}}, {{x:800,y:0}}, {json.dumps(CARD)})")
+    assert a == {"x": 190, "y": 55}
+    b = _node(f"return m.anchor({{x:0,y:0}}, {{x:0,y:600}}, {json.dumps(CARD)})")
+    assert b == {"x": 95, "y": 110}
+    c = _node(f"return m.anchor({{x:0,y:0}}, {{x:600,y:300}}, {json.dumps(CARD)})")
+    assert c["x"] == 190 and 55 <= c["y"] <= 110
+
+
+def test_labels_are_pushed_apart():
+    out = _node("return m.placeLabels([{x:100,y:100},{x:100,y:100},{x:110,y:105},{x:500,y:500}], 24)")
+    assert out[3] == {"x": 500, "y": 500}
+    for i in range(3):
+        for j in range(i + 1, 3):
+            d = ((out[i]["x"] - out[j]["x"]) ** 2 + (out[i]["y"] - out[j]["y"]) ** 2) ** 0.5
+            assert d >= 24, (i, j, out)
