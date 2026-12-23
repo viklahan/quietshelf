@@ -3148,6 +3148,9 @@ body {
 .qs-footage__len { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.72); color: #fff; font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1.3; }
 .qs-footage__by { font-family: var(--font-mono); font-size: 0.6875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-footage__card--wait { opacity: 0.55; padding-bottom: 20px; }
+@keyframes qs-clipshimmer { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.qs-clipshimmer { background: linear-gradient(90deg, var(--surface-pressed), var(--edge-strong), var(--surface-pressed)); animation: qs-clipshimmer 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .qs-clipshimmer { animation: none; } }
 .qs-footage__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 button.qs-footage__frame { padding: 0; width: 100%; cursor: pointer; }
 button.qs-footage__frame:disabled { cursor: default; }

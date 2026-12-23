@@ -137,3 +137,47 @@ def test_step_without_scenes_is_downgraded_and_never_enabled():
         assert _load("{step:'" + st + "', scenes:[]}")["s"]["step"] == "script"
         b = _node(f"return m.mainButton({{...m.initialFlow(), step:'{st}'}})")
         assert b["disabled"] is True and b["why"]
+
+
+# --- footage cache -----------------------------------------------------------
+
+CACHE = (Path(__file__).resolve().parents[1] / "web" / "src" / "make" / "footageCache.ts").as_uri()
+
+
+def _cache(body: str):
+    script = f"import * as c from {json.dumps(CACHE)};\nconst r = await (async () => {{{body}}})();\nconsole.log(JSON.stringify(r));"
+    out = subprocess.run(["node", "--input-type=module", "-e", script],
+                         capture_output=True, text=True, timeout=30, encoding="utf-8")
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_prefetch_dedupes_in_flight():
+    r = _cache("let n = 0; let go; const gate = new Promise((res) => { go = res; });"
+               "const f = async () => { n += 1; await gate; return {clips:[], has_more:false}; };"
+               "const a = c.prefetch('Sea  Waves', 'landscape', f); const b = c.prefetch('sea waves', 'landscape', f);"
+               "go(); await a; await b;"
+               "await c.prefetch('sea waves', 'landscape', f);"  # cached now: still no new call
+               "return {n, hit: !!c.getClips(c.cacheKey('sea waves','landscape',1))};")
+    assert r == {"n": 1, "hit": True}
+
+
+def test_prefetch_failure_is_swallowed_and_retryable():
+    r = _cache("let n = 0; const f = async () => { n += 1; throw new Error('x'); };"
+               "await c.prefetch('t', '', f); await c.prefetch('t', '', f);"
+               "return {n, hit: !!c.getClips(c.cacheKey('t','',1))};")
+    assert r == {"n": 2, "hit": False}
+
+
+def test_cache_evicts_oldest_past_200():
+    r = _cache("for (let i = 0; i < 201; i++) c.putClips('k'+i, {clips:[], has_more:false});"
+               "return [c.getClips('k0') === undefined, c.getClips('k1') !== undefined, c.getClips('k200') !== undefined];")
+    assert r == [True, True, True]
+
+
+def test_cache_key_normalises_term_spacing_and_case():
+    r = _cache("return [c.cacheKey('  Sea \\t WAVES ', 'landscape', 1) === c.cacheKey('sea waves', 'landscape', 1),"
+               "c.cacheKey('a', 'landscape', 1) !== c.cacheKey('a', 'portrait', 1),"
+               "c.cacheKey('a', '', 1) !== c.cacheKey('a', '', 2),"
+               "c.cacheKey('x'.repeat(150), '', 1) === c.cacheKey('x'.repeat(100), '', 1)];")
+    assert r == [True, True, True, True]
