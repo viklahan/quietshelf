@@ -75,6 +75,37 @@ function fmt(s: number): string {
   return `${m}:${String(ss).padStart(2, '0')}`;
 }
 
+function clampSel(i: number, n: number): number {
+  return Math.min(Math.max(0, Math.trunc(i) || 0), Math.max(0, n - 1));
+}
+
+const TONES = ['ember', 'oxblood', 'paper', 'neutral'];
+
+/** A stored scene, or null when it can't be one. Optional fields get safe defaults. */
+function cleanScene(c: unknown): ShotListCard | null {
+  if (!c || typeof c !== 'object') return null;
+  const o = c as Record<string, unknown>;
+  if (typeof o.index !== 'number' || !Number.isFinite(o.index) || typeof o.excerpt !== 'string') return null;
+  const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  const clip = o.clip as Record<string, unknown> | undefined;
+  const okClip = !!clip && typeof clip === 'object' && typeof clip.id === 'number' && typeof clip.video_url === 'string';
+  const card: ShotListCard = {
+    index: o.index,
+    startTime: typeof o.startTime === 'string' ? o.startTime : '0:00',
+    endTime: typeof o.endTime === 'string' ? o.endTime : '0:00',
+    excerpt: o.excerpt,
+    mood: typeof o.mood === 'string' ? o.mood : '',
+    moodTone: TONES.includes(o.moodTone as string) ? (o.moodTone as ShotListCard['moodTone']) : 'neutral',
+    clipDurationSeconds:
+      typeof o.clipDurationSeconds === 'number' && Number.isFinite(o.clipDurationSeconds) ? o.clipDurationSeconds : 5,
+    terms: strs(o.terms),
+    cast: strs(o.cast),
+    needsRemap: o.needsRemap === true,
+  };
+  if (okClip) card.clip = clip as unknown as FootageClip;
+  return card;
+}
+
 export function flowReducer(s: FlowState, a: FlowAction): FlowState {
   switch (a.type) {
     case 'script':
@@ -89,7 +120,7 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
     case 'mapStart':
       return { ...s, mapping: true, scenes: [], voiceKey: '', selected: 0 };
     case 'scenes':
-      return { ...s, scenes: a.cards };
+      return { ...s, scenes: a.cards, selected: clampSel(s.selected, a.cards.length) };
     case 'mapDone':
       return { ...s, mapping: false, title: a.title, step: 'scenes', selected: 0 };
     case 'pick':
@@ -121,7 +152,7 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
     case 'step':
       return { ...s, step: a.step };
     case 'select':
-      return { ...s, selected: a.index };
+      return { ...s, selected: clampSel(a.index, s.scenes.length) };
     case 'reset':
       return initialFlow();
   }
@@ -138,17 +169,23 @@ export function loadFlow(raw: string | null): FlowState {
     const o = JSON.parse(raw);
     if (!o || o.version !== 1 || !o.state || typeof o.state !== 'object') return base;
     const st = o.state;
+    let scenes: ShotListCard[] = [];
+    if (Array.isArray(st.scenes)) {
+      const cleaned = st.scenes.map(cleanScene);
+      if (cleaned.every((c: ShotListCard | null) => c)) scenes = cleaned as ShotListCard[];
+    }
+    const have = scenes.length > 0;
     return {
       script: typeof st.script === 'string' ? st.script : base.script,
       shape: SHAPES.includes(st.shape) ? st.shape : base.shape,
       grounded: st.grounded === true,
       title: typeof st.title === 'string' ? st.title : base.title,
-      scenes: Array.isArray(st.scenes) ? st.scenes : base.scenes,
+      scenes,
       mapping: false,
       voice: typeof st.voice === 'string' ? st.voice : base.voice,
-      voiceKey: typeof st.voiceKey === 'string' ? st.voiceKey : base.voiceKey,
-      step: STEPS.includes(st.step) ? st.step : base.step,
-      selected: Number.isInteger(st.selected) && st.selected >= 0 ? st.selected : base.selected,
+      voiceKey: have && typeof st.voiceKey === 'string' ? st.voiceKey : base.voiceKey,
+      step: have && STEPS.includes(st.step) ? st.step : base.step,
+      selected: have && Number.isInteger(st.selected) ? clampSel(st.selected, scenes.length) : base.selected,
     };
   } catch {
     return base;
@@ -156,6 +193,10 @@ export function loadFlow(raw: string | null): FlowState {
 }
 
 export function mainButton(s: FlowState): { label: string; to: Step | 'map' | null; disabled: boolean; why: string } {
+  if (s.step !== 'script' && s.scenes.length === 0) {
+    const label = s.step === 'scenes' ? 'Next: Voice →' : s.step === 'voice' ? 'Next: Video →' : 'Download MP4';
+    return { label, to: null, disabled: true, why: 'Find your scenes first' };
+  }
   switch (s.step) {
     case 'script': {
       const n = countWords(s.script);

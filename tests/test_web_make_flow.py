@@ -80,7 +80,7 @@ def test_load_flow_survives_garbage():
               "return [null, '{', '{\"version\":0}', '', '[]'].map(x => JSON.stringify(m.loadFlow(x)) === i)")
     assert r == [True] * 5
     r = _node(f"const C = {CARD}; const s = {{...m.initialFlow(), script:'hi', shape:'vertical', scenes:[C(1,{{clip:{CLIP}}})],"
-              "voice:'v', voiceKey:'k', step:'voice', selected:1, title:'T', grounded:true};"
+              "voice:'v', voiceKey:'k', step:'voice', selected:0, title:'T', grounded:true};"
               "const back = m.loadFlow(m.saveFlow({...s, mapping:true}));"
               "return [JSON.stringify(back) === JSON.stringify({...s, mapping:false}), JSON.parse(m.saveFlow(s)).version]")
     assert r == [True, 1]
@@ -93,3 +93,47 @@ def test_durations_rewrite_scene_times():
               "s = m.flowReducer(s, {type:'durations', durs:[{index:1,seconds:4.2},{index:3,seconds:61.4}]});"
               "return s.scenes.map(c => [c.startTime, c.endTime, c.clipDurationSeconds])")
     assert r == [["0:00", "0:04", 4], ["0:00", "0:05", 5], ["0:04", "1:06", 61]]
+
+
+def _load(state_json: str):
+    return _node("const s = m.loadFlow(JSON.stringify({version:1, state:" + state_json + "}));"
+                 "const b = m.mainButton(s); return {s, b};")
+
+
+@pytest.mark.parametrize("bad", ["[null]", "[1]", "[{}]", "[{index:1,excerpt:2}]", "[{index:'1',excerpt:'a'}]"])
+def test_load_flow_drops_whole_scene_list_when_any_scene_is_invalid(bad):
+    good = "{index:1,excerpt:'ok'}"
+    r = _load("{script:'hi', scenes:[" + good + "," + bad[1:-1] + "], step:'voice', selected:1, voiceKey:'k', voice:'v'}")
+    s = r["s"]
+    assert (s["scenes"], s["step"], s["selected"], s["voiceKey"]) == ([], "script", 0, "")
+    assert s["script"] == "hi" and s["voice"] == "v"
+
+
+def test_load_flow_fills_safe_defaults_for_a_minimal_scene():
+    r = _load("{scenes:[{index:3,excerpt:'x'}], step:'scenes'}")
+    c = r["s"]["scenes"][0]
+    assert c["index"] == 3 and c["excerpt"] == "x" and c["terms"] == [] and c["cast"] == []
+    assert c["needsRemap"] is False and isinstance(c["startTime"], str) and c["moodTone"] == "neutral"
+    assert r["s"]["step"] == "scenes"
+    # a malformed clip is dropped, the scene survives
+    r = _load("{scenes:[{index:3,excerpt:'x',clip:5}], step:'scenes'}")
+    assert "clip" not in r["s"]["scenes"][0]
+
+
+def test_selected_is_clamped_everywhere():
+    r = _load("{scenes:[{index:1,excerpt:'a'},{index:2,excerpt:'b'}], step:'scenes', selected:99}")
+    assert r["s"]["selected"] == 1
+    r = _node("let s = {...m.initialFlow(), selected:5};"
+              "s = m.flowReducer(s, {type:'scenes', cards:[{index:1,excerpt:'a'}]}); const a = s.selected;"
+              "s = m.flowReducer(s, {type:'select', index:9}); const b = s.selected;"
+              "s = m.flowReducer(s, {type:'select', index:-3}); const c = s.selected;"
+              "s = m.flowReducer({...m.initialFlow()}, {type:'select', index:4});"
+              "return [a, b, c, s.selected]")
+    assert r == [0, 0, 0, 0]
+
+
+def test_step_without_scenes_is_downgraded_and_never_enabled():
+    for st in ("scenes", "voice", "video"):
+        assert _load("{step:'" + st + "', scenes:[]}")["s"]["step"] == "script"
+        b = _node(f"return m.mainButton({{...m.initialFlow(), step:'{st}'}})")
+        assert b["disabled"] is True and b["why"]
