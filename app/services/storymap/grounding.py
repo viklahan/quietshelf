@@ -83,5 +83,5 @@ def cast_sheet(story_map: StoryMap) -> str:
         for rel in c.relationships:
             who = names.get(rel.with_, rel.with_)
             note = f": {rel.note}" if rel.note else ""
-            lines.append(f"  - with {who} ({rel.type or 'other'}){note}")
+            lines.append(f"  - with {who} ({rel.label or rel.type or 'other'}){note}")
     return "\n".join(lines)

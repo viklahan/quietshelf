@@ -92,6 +92,7 @@ export interface CharacterTexture {
 export interface CharacterRelationship {
   with: string;
   type: string;
+  label?: string;
   note?: string;
 }
 

@@ -40,6 +40,9 @@ class Relationship(BaseModel):
     # the wire (in from the model, out to the frontend).
     with_: str = Field(alias="with", description="id of the related character")
     type: str = "other"
+    # What the other character is to this one, 1-3 words in the story's own
+    # terms ("father", "once engaged"). Blank rather than guessed.
+    label: str = ""
     note: str = ""
 
 

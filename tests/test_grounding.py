@@ -234,3 +234,12 @@ def test_anchor_term_is_empty_without_texture():
     from app.services.promote.mapper import _anchor_term
     from app.services.storymap.models import Character
     assert _anchor_term(Character(id="enn", name="Enn")) == ""
+
+
+def test_cast_sheet_prefers_label_over_type():
+    from app.services.storymap.grounding import cast_sheet, parse_map
+    m = json.loads(json.dumps(SAMPLE_MAP))
+    m["characters"][0]["relationships"] = [
+        {"with": "enn", "type": "family", "label": "father", "note": "her father Elias"}
+    ]
+    assert "  - with Enn (father): her father Elias" in cast_sheet(parse_map(m))

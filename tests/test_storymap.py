@@ -429,3 +429,42 @@ def test_imagine_endpoint_parse_failure_is_clean_500(client, monkeypatch):
     assert response.status_code == 500
     assert response.status_code != 502
     assert response.json()["error"] == "imagine_failed"
+
+
+# --------------------------------------------------------------------------
+# Relationship labels (Story Map revival, 2026-12-23).
+# --------------------------------------------------------------------------
+def test_relationship_label_defaults_blank():
+    assert Relationship.model_validate({"with": "c2"}).label == ""
+
+
+def test_map_story_trims_label_to_three_words(monkeypatch):
+    from app.services.storymap.engine import map_story
+
+    raw = StoryMap(
+        story_detected=True,
+        confidence="high",
+        characters=[
+            Character(
+                id="c1",
+                name="Wren",
+                relationships=[
+                    Relationship.model_validate(
+                        {"with": "c2", "type": "lover", "label": "the man she once loved"}
+                    )
+                ],
+            ),
+            Character(id="c2", name="Elias"),
+        ],
+    )
+    _patch_map(monkeypatch, raw)
+    result = map_story("Wren had once been engaged to Elias, years before the wreck.")
+    assert result.characters[0].relationships[0].label == "the man she"
+
+
+def test_map_prompt_asks_for_label_and_forbids_third_party_links():
+    from app.services.storymap.engine import _FAB_MAP_SHAPE, MAP_SYSTEM_PROMPT
+
+    assert "directly between" in MAP_SYSTEM_PROMPT
+    assert '"label"' in MAP_SYSTEM_PROMPT
+    assert '"label"' in _FAB_MAP_SHAPE

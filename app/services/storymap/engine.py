@@ -74,7 +74,7 @@ return ONLY a JSON object with EXACTLY this shape:
         "routines": "", "notable_objects": "", "associated_places": ""
       },
       "relationships": [
-        { "with": "c2", "type": "sibling | rival | lover | friend | mentor | ally | enemy | family | colleague | other", "note": "short basis from the text" }
+        { "with": "c2", "type": "sibling | rival | lover | friend | mentor | ally | enemy | family | colleague | other", "label": "what c2 is to this character, 1-3 words in the story's own terms (father, once engaged, shipmate)", "note": "short basis from the text" }
       ]
     }
   ]
@@ -90,6 +90,10 @@ INFERENCE RULES:
   to fill space. importance is 1-5 (5 = central, 1 = minor).
 - relationships: include only those grounded in the text. "with" is the id of
   the other character in this same list.
+- relationships: only those directly between the two characters, stated or
+  clearly shown in the text. A link that exists only through a third character
+  (A is affected by what B did to C) is NOT a relationship between A and B -
+  omit it. "label" uses the text's own words; leave it "" rather than guess.
 - Give every character a unique id: c1, c2, c3, ...
 
 INTEGRITY (the most important rule): extract ONLY characters, relationships, and
@@ -158,6 +162,7 @@ def _normalize(story: StoryMap, extra_names: list[str] | None = None) -> StoryMa
     for ch in kept:
         resolved = []
         for rel in ch.relationships:
+            rel.label = " ".join(rel.label.split()[:3])
             target = (rel.with_ or "").strip()
             if not target:
                 continue
@@ -225,7 +230,7 @@ Return ONLY a JSON object with EXACTLY this shape:
         "routines": "", "notable_objects": "", "associated_places": ""
       },
       "relationships": [
-        { "with": "c2", "type": "sibling | rival | lover | friend | mentor | ally | enemy | family | colleague | other", "note": "the basis you imagine" }
+        { "with": "c2", "type": "sibling | rival | lover | friend | mentor | ally | enemy | family | colleague | other", "label": "what c2 is to this character, 1-3 words", "note": "the basis you imagine" }
       ]
     }
   ]
