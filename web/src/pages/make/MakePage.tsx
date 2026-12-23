@@ -17,8 +17,11 @@ import {
 import { orderChunks } from '../../make/scenes';
 import { cleanCastings, safeHttpUrl, type Castings } from '../../safeUrl';
 import type { ShotListCard } from '../../types';
+import { ThumbnailStudio } from '../ThumbnailStudio';
+import { ExtrasDrawer } from './ExtrasDrawer';
 import { ScriptStep } from './ScriptStep';
 import { ScenesStep } from './ScenesStep';
+import { VideoStep } from './VideoStep';
 import { VoiceStep } from './VoiceStep';
 
 const CASTINGS_KEY = 'qs.promote.castings'; // shared with Story Map and the old Promote page
@@ -61,21 +64,6 @@ function firstWords(text: string, n = 8): string {
   return w.slice(0, n).join(' ') + (w.length > n ? '…' : '');
 }
 
-function download(name: string, mime: string, content: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-function csvCell(v: unknown): string {
-  const s = String(v ?? '');
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
 interface Run {
   started: number;
   done: number;
@@ -83,7 +71,7 @@ interface Run {
   pending: number;
 }
 
-/** #make: the four-step video maker (Script, Scenes, Voice, then Video in a later build). */
+/** #make: the four-step video maker: Script, Scenes, Voice, Video. */
 export function MakePage() {
   const [s, dispatch] = React.useReducer(flowReducer, null, () => loadFlow(readStore(FLOW_KEY)));
   const [castings, setCastings] = React.useState<Castings>(loadCastings);
@@ -97,6 +85,9 @@ export function MakePage() {
   const beforeRef = React.useRef<ShotListCard[]>([]); // the set a re-run replaces, kept until its first chunk lands
   const keepRef = React.useRef<ShotListCard[]>([]); // its picks, waiting for their scene text to come back
   const [askNew, setAskNew] = React.useState(false);
+  const [exportAsk, setExportAsk] = React.useState(0); // the main button on Video asks VideoStep for the MP4
+  const [videoReady, setVideoReady] = React.useState(false);
+  const [thumbnail, setThumbnail] = React.useState(false);
   const scenesRef = React.useRef(s.scenes);
   scenesRef.current = s.scenes;
   const orientation = pexelsOrientation(s.shape) as '' | 'landscape' | 'portrait' | 'square';
@@ -203,32 +194,19 @@ export function MakePage() {
   }
 
   const main = mainButton(s);
+  const canGo = !main.disabled && (s.step === 'video' ? videoReady : !!main.to);
   function onMain() {
-    if (main.disabled || !main.to) return;
-    if (main.to === 'map') findScenes();
-    else dispatch({ type: 'step', step: main.to });
+    if (!canGo) return;
+    if (s.step === 'video') setExportAsk((n) => n + 1);
+    else if (main.to === 'map') findScenes();
+    else if (main.to) dispatch({ type: 'step', step: main.to });
   }
 
   const stepAt = STEPS.findIndex((x) => x.id === s.step);
   const have = s.scenes.length > 0;
   const showList = have;
-  const chosen = s.scenes[s.selected];
 
-  function exportBase(): string {
-    return (s.title || 'shot-list').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'shot-list';
-  }
-  function exportMd() {
-    const body = s.scenes
-      .map((c) => `## ${String(c.index).padStart(2, '0')} · ${c.startTime}–${c.endTime} · ${c.mood}\n${c.excerpt}\nSearch: ${c.terms.join(' / ')}\n${c.clip ? `Clip: ${c.clip.url}\n` : ''}`)
-      .join('\n');
-    download(`${exportBase()}.md`, 'text/markdown', (s.title ? `# ${s.title}\n\n` : '') + body);
-  }
-  function exportCsv() {
-    const rows = [['#', 'Start', 'End', 'Excerpt', 'Mood', 'Search terms', 'Clip']].concat(
-      s.scenes.map((c) => [String(c.index), c.startTime, c.endTime, c.excerpt, c.mood, c.terms.join(' / '), c.clip?.url || ''])
-    );
-    download(`${exportBase()}.csv`, 'text/csv', rows.map((r) => r.map(csvCell).join(',')).join('\n'));
-  }
+  if (thumbnail) return <ThumbnailStudio segments={s.scenes} title={s.title} onClose={() => setThumbnail(false)} />;
 
   return (
     <div className="qs-page qs-make">
@@ -257,7 +235,7 @@ export function MakePage() {
           </ol>
         </nav>
         <div className="qs-make__go">
-          <Button size="lg" disabled={main.disabled || !main.to} onClick={onMain}>
+          <Button size="lg" disabled={!canGo} onClick={onMain}>
             {main.label}
           </Button>
           {main.why ? <p className="qs-make__why">{main.why}</p> : null}
@@ -388,32 +366,22 @@ export function MakePage() {
         ) : s.step === 'voice' ? (
           <VoiceStep scenes={s.scenes} selected={s.selected} voice={s.voice} voiceKey={s.voiceKey} dispatch={dispatch} />
         ) : (
-          <section className="qs-make__work qs-make__soon" aria-label="Video">
-            <Icon name="film" size={28} />
-            <p className="qs-make__soontitle">Coming next</p>
-            <p className="qs-quiethint">The video preview and download land in a later build.</p>
-          </section>
+          <VideoStep
+            scenes={s.scenes}
+            selected={s.selected}
+            shape={s.shape}
+            title={s.title}
+            voice={s.voice}
+            fade={s.fade}
+            captions={s.captions}
+            dispatch={dispatch}
+            exportAsk={exportAsk}
+            onReady={setVideoReady}
+          />
         )}
       </div>
 
-      <details className="qs-make__drawer">
-        <summary>Other ways to use this</summary>
-        <div className="qs-make__drawerbody">
-          <button type="button" className="qs-payoff__again" disabled={!have} onClick={exportMd}>
-            <Icon name="file-text" size={13} />
-            Shot list for Notion (.md)
-          </button>
-          <button type="button" className="qs-payoff__again" disabled={!have} onClick={exportCsv}>
-            <Icon name="table" size={13} />
-            Shot list spreadsheet (.csv)
-          </button>
-          {chosen?.clip && safeHttpUrl(chosen.clip.url) ? (
-            <a className="qs-casting__link" href={safeHttpUrl(chosen.clip.url) || undefined} target="_blank" rel="noreferrer">
-              Scene {chosen.index}&apos;s clip on Pexels ↗
-            </a>
-          ) : null}
-        </div>
-      </details>
+      <ExtrasDrawer scenes={s.scenes} title={s.title} voice={s.voice} onThumbnail={() => setThumbnail(true)} />
     </div>
   );
 }

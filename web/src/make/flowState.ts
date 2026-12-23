@@ -15,6 +15,8 @@ export interface FlowState {
   voiceKey: string;
   step: Step;
   selected: number;
+  fade: number; // seconds between scenes: one of FADE_CHOICES
+  captions: boolean; // words on the video
 }
 
 export type FlowAction =
@@ -31,6 +33,8 @@ export type FlowAction =
   | { type: 'voiced'; key: string }
   | { type: 'step'; step: Step }
   | { type: 'select'; index: number }
+  | { type: 'fade'; seconds: number }
+  | { type: 'captions'; on: boolean }
   | { type: 'reset' };
 
 export const MAKE_MIN_WORDS = 100; // server config.MIN_WORDS
@@ -38,6 +42,8 @@ export const MAKE_MAX_WORDS = 1000;
 export const FLOW_KEY = 'qs.make.flow';
 const STEPS: Step[] = ['script', 'scenes', 'voice', 'video'];
 const SHAPES: Shape[] = ['horizontal', 'vertical', 'square'];
+export const FADE_CHOICES = [0, 0.5, 1]; // Cut, Short fade, Long fade (videoOptions FADES)
+const DEFAULT_FADE = 0.5;
 
 export function initialFlow(): FlowState {
   return {
@@ -52,6 +58,8 @@ export function initialFlow(): FlowState {
     voiceKey: '',
     step: 'script',
     selected: 0,
+    fade: DEFAULT_FADE,
+    captions: true,
   };
 }
 
@@ -183,6 +191,10 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
       return { ...s, step: a.step };
     case 'select':
       return { ...s, selected: clampSel(a.index, s.scenes.length) };
+    case 'fade':
+      return FADE_CHOICES.includes(a.seconds) ? { ...s, fade: a.seconds } : s;
+    case 'captions':
+      return { ...s, captions: a.on };
     case 'reset':
       return initialFlow();
   }
@@ -217,6 +229,8 @@ export function loadFlow(raw: string | null): FlowState {
       voiceKey: have && typeof st.voiceKey === 'string' ? st.voiceKey : base.voiceKey,
       step: have && STEPS.includes(st.step) ? st.step : base.step,
       selected: have && Number.isInteger(st.selected) ? clampSel(st.selected, scenes.length) : base.selected,
+      fade: FADE_CHOICES.includes(st.fade) ? st.fade : base.fade,
+      captions: typeof st.captions === 'boolean' ? st.captions : base.captions,
     };
   } catch {
     return base;
