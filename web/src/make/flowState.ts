@@ -1,0 +1,203 @@
+import type { FootageClip, ShotListCard } from '../types';
+
+export type Step = 'script' | 'scenes' | 'voice' | 'video';
+export type Shape = 'horizontal' | 'vertical' | 'square';
+
+export interface FlowState {
+  script: string;
+  shape: Shape;
+  grounded: boolean;
+  title: string;
+  scenes: ShotListCard[];
+  mapping: boolean;
+  voice: string;
+  voiceKey: string;
+  step: Step;
+  selected: number;
+}
+
+export type FlowAction =
+  | { type: 'script'; text: string }
+  | { type: 'shape'; shape: Shape }
+  | { type: 'grounded'; on: boolean }
+  | { type: 'mapStart' }
+  | { type: 'scenes'; cards: ShotListCard[] }
+  | { type: 'mapDone'; title: string }
+  | { type: 'pick'; index: number; clip: FootageClip | null }
+  | { type: 'durations'; durs: Array<{ index: number; seconds: number }> }
+  | { type: 'voice'; id: string }
+  | { type: 'voiced'; key: string }
+  | { type: 'step'; step: Step }
+  | { type: 'select'; index: number }
+  | { type: 'reset' };
+
+export const MAKE_MIN_WORDS = 100; // server config.MIN_WORDS
+export const MAKE_MAX_WORDS = 1000;
+export const FLOW_KEY = 'qs.make.flow';
+const STEPS: Step[] = ['script', 'scenes', 'voice', 'video'];
+const SHAPES: Shape[] = ['horizontal', 'vertical', 'square'];
+
+export function initialFlow(): FlowState {
+  return {
+    script: '',
+    shape: 'horizontal',
+    grounded: false,
+    title: '',
+    scenes: [],
+    mapping: false,
+    voice: '',
+    voiceKey: '',
+    step: 'script',
+    selected: 0,
+  };
+}
+
+/** Same rule as the server's Python `len(script.split())`. */
+export function countWords(text: string): number {
+  const t = text.trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+
+/** Identifies what a recording was made from: the voice and the narrated text. */
+export function sceneVoiceKey(scenes: ShotListCard[], voice: string): string {
+  const src = voice + '\u0001' + scenes.map((s) => s.excerpt).join('\u0002');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < src.length; i++) {
+    h ^= src.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${scenes.length}:${h.toString(16)}`;
+}
+
+function fmt(s: number): string {
+  const m = Math.floor(s / 60);
+  const ss = Math.round(s % 60);
+  return `${m}:${String(ss).padStart(2, '0')}`;
+}
+
+export function flowReducer(s: FlowState, a: FlowAction): FlowState {
+  switch (a.type) {
+    case 'script':
+      if (s.scenes.length > 0) {
+        return { ...s, script: a.text, title: '', scenes: [], mapping: false, voiceKey: '', step: 'script', selected: 0 };
+      }
+      return { ...s, script: a.text };
+    case 'shape':
+      return { ...s, shape: a.shape };
+    case 'grounded':
+      return { ...s, grounded: a.on };
+    case 'mapStart':
+      return { ...s, mapping: true, scenes: [], voiceKey: '', selected: 0 };
+    case 'scenes':
+      return { ...s, scenes: a.cards };
+    case 'mapDone':
+      return { ...s, mapping: false, title: a.title, step: 'scenes', selected: 0 };
+    case 'pick':
+      return {
+        ...s,
+        scenes: s.scenes.map((c) => (c.index === a.index ? { ...c, clip: a.clip || undefined } : c)),
+      };
+    case 'durations': {
+      let t = 0;
+      const scenes = s.scenes.map((c) => {
+        const d = a.durs.find((x) => x.index === c.index);
+        if (!d) return c;
+        const start = t;
+        const end = t + d.seconds;
+        t = end;
+        return {
+          ...c,
+          startTime: fmt(start),
+          endTime: fmt(end),
+          clipDurationSeconds: Math.max(1, Math.round(d.seconds)),
+        };
+      });
+      return { ...s, scenes };
+    }
+    case 'voice':
+      return { ...s, voice: a.id, voiceKey: '' };
+    case 'voiced':
+      return { ...s, voiceKey: a.key };
+    case 'step':
+      return { ...s, step: a.step };
+    case 'select':
+      return { ...s, selected: a.index };
+    case 'reset':
+      return initialFlow();
+  }
+}
+
+export function saveFlow(s: FlowState): string {
+  return JSON.stringify({ version: 1, state: { ...s, mapping: false } });
+}
+
+export function loadFlow(raw: string | null): FlowState {
+  const base = initialFlow();
+  if (!raw) return base;
+  try {
+    const o = JSON.parse(raw);
+    if (!o || o.version !== 1 || !o.state || typeof o.state !== 'object') return base;
+    const st = o.state;
+    return {
+      script: typeof st.script === 'string' ? st.script : base.script,
+      shape: SHAPES.includes(st.shape) ? st.shape : base.shape,
+      grounded: st.grounded === true,
+      title: typeof st.title === 'string' ? st.title : base.title,
+      scenes: Array.isArray(st.scenes) ? st.scenes : base.scenes,
+      mapping: false,
+      voice: typeof st.voice === 'string' ? st.voice : base.voice,
+      voiceKey: typeof st.voiceKey === 'string' ? st.voiceKey : base.voiceKey,
+      step: STEPS.includes(st.step) ? st.step : base.step,
+      selected: Number.isInteger(st.selected) && st.selected >= 0 ? st.selected : base.selected,
+    };
+  } catch {
+    return base;
+  }
+}
+
+export function mainButton(s: FlowState): { label: string; to: Step | 'map' | null; disabled: boolean; why: string } {
+  switch (s.step) {
+    case 'script': {
+      const n = countWords(s.script);
+      if (n > MAKE_MAX_WORDS) {
+        return {
+          label: 'Find my scenes',
+          to: 'map',
+          disabled: true,
+          why: `Scripts are limited to ${MAKE_MAX_WORDS.toLocaleString('en-US')} words for now - this one has ${n}.`,
+        };
+      }
+      if (n < MAKE_MIN_WORDS) {
+        return {
+          label: 'Find my scenes',
+          to: 'map',
+          disabled: true,
+          why: `Paste at least ${MAKE_MIN_WORDS} words to find scenes (you have ${n}).`,
+        };
+      }
+      if (s.mapping) return { label: 'Finding your scenes…', to: 'map', disabled: true, why: 'Working on it.' };
+      if (s.scenes.length > 0) return { label: 'Next: Scenes →', to: 'scenes', disabled: false, why: '' };
+      return { label: 'Find my scenes', to: 'map', disabled: false, why: '' };
+    }
+    case 'scenes': {
+      const missing = s.scenes.filter((c) => !c.clip).length;
+      if (missing > 0) {
+        return {
+          label: `Next: Voice — ${missing} ${missing === 1 ? 'scene' : 'scenes'} without a clip`,
+          to: 'voice',
+          disabled: false,
+          why: '',
+        };
+      }
+      return { label: 'Next: Voice →', to: 'voice', disabled: false, why: '' };
+    }
+    case 'voice': {
+      if (s.voiceKey !== sceneVoiceKey(s.scenes, s.voice)) {
+        return { label: 'Next: Video →', to: 'video', disabled: true, why: 'Record the voice first' };
+      }
+      return { label: 'Next: Video →', to: 'video', disabled: false, why: '' };
+    }
+    case 'video':
+      return { label: 'Download MP4', to: null, disabled: false, why: '' };
+  }
+}

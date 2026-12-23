@@ -13,7 +13,8 @@ import { NarrateStudio } from './NarrateStudio';
 import { VideoStudio } from './VideoStudio';
 import * as api from '../api';
 import { cleanCastings, safeHttpUrl } from '../safeUrl';
-import type { DisplayCard, FootageClip, RawSegment, ShotListCard } from '../types';
+import { toCard } from '../make/cards';
+import type { DisplayCard, FootageClip, ShotListCard } from '../types';
 
 const QS_MIN_WORDS = 100;
 
@@ -39,47 +40,6 @@ function pexelsOrientation(orientation: string): string {
 function orientationParam(orientation: string): string {
   const o = pexelsOrientation(orientation);
   return o ? `?orientation=${o}` : '';
-}
-
-function moodToTone(mood: string): 'ember' | 'oxblood' | 'paper' {
-  const m = (mood || '').toLowerCase();
-  if (
-    /(hope|warm|joy|resolv|tender|love|calm|peace|gentle|bright|uplift|triumph|celebrat|relief|comfort|nostalgic|bittersweet)/.test(
-      m
-    )
-  ) {
-    return 'ember';
-  }
-  if (
-    /(tense|dark|grief|fear|turning|danger|storm|anger|loss|despair|dread|haunt|ominous|tragic|urgent|anxious|conflict|bitter|brutal)/.test(
-      m
-    )
-  ) {
-    return 'oxblood';
-  }
-  if (
-    /(solemn|quiet|still|somber|reflect|grey|melanchol|contemplat|wistful|pensive|mournful|serene|subdued|restrained|introspect)/.test(
-      m
-    )
-  ) {
-    return 'paper';
-  }
-  return 'ember';
-}
-
-function toCard(seg: RawSegment): ShotListCard {
-  return {
-    index: seg.id,
-    startTime: seg.start_time,
-    endTime: seg.end_time,
-    excerpt: seg.script_text,
-    mood: seg.mood,
-    moodTone: moodToTone(seg.mood),
-    clipDurationSeconds: seg.clip_duration_seconds,
-    terms: seg.search_terms || [],
-    cast: seg.cast || [],
-    needsRemap: !!seg.needs_remap,
-  };
 }
 
 const QS_CASTINGS_KEY = 'qs.promote.castings';
