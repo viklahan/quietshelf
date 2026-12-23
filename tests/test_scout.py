@@ -348,3 +348,13 @@ def test_finished_research_is_reused_but_partial_is_not(scout, monkeypatch):
     errors.clear()
     assert [ask(), ask(), len(calls)] == ["done", "done", 3]
     r._found.clear()
+
+
+def test_revisions_have_a_daily_limit_of_their_own(scout, monkeypatch):
+    from app import deps
+    from app.ratelimit import RateLimiter
+    client, r = scout
+    monkeypatch.setattr(r.writer, "revise", lambda *a: {"script": "s", "problems": [], "writer": "w"})
+    monkeypatch.setattr(deps, "_scout_revise_limiter", RateLimiter(limit=1, window_seconds=86400))
+    body = {"feeling": "loss", "passage": "old", "instruction": "colder"}
+    assert [client.post("/api/scout/revise", json=body).status_code for _ in range(2)] == [200, 429]

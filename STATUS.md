@@ -45,7 +45,8 @@ Pick a feeling; Scout researches the past week, picks an angle, drafts 800 to
   outside React, so a draft survives changing tabs, and nothing is overwritten:
   hand edits become a version before any AI pass. The last 200 versions are kept,
   and two open tabs merge their versions.
-- Limits: 60 Scout requests an hour and 15 new drafts a day per visitor; 2 jobs at
+- Limits: 60 Scout requests an hour and 15 new drafts
+  and 60 revisions a day per visitor; 2 jobs at
   once per visitor, 8 overall. One visitor can still use up the free writer quota.
 
 ## 1.6.0: Story Map strings you can read (built 2026-12-23, not deployed)

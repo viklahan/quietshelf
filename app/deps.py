@@ -10,6 +10,7 @@ from app.ratelimit import RateLimiter
 _rate_limiter = RateLimiter(limit=config.rate_limit_per_hour())
 _footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
 _scout_limiter = RateLimiter(limit=config.SCOUT_RATE_LIMIT)
+_scout_revise_limiter = RateLimiter(limit=config.SCOUT_REVISIONS_PER_DAY, window_seconds=86400)
 _scout_script_limiter = RateLimiter(limit=config.SCOUT_SCRIPTS_PER_DAY, window_seconds=86400)
 
 
@@ -64,3 +65,8 @@ def scout_guard(request: Request) -> None:
 def scout_script_guard(request: Request) -> None:
     """New drafts only, on top of scout_guard, so one visitor can't take the day's quota."""
     _enforce(_scout_script_limiter, request)
+
+
+def scout_revise_guard(request: Request) -> None:
+    """Revisions spend the same writer quota as drafts, so they have a day's limit too."""
+    _enforce(_scout_revise_limiter, request)

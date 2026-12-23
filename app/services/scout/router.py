@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.deps import client_ip, scout_guard, scout_script_guard
+from app.deps import client_ip, scout_guard, scout_revise_guard, scout_script_guard
 from app.providers.base import ProviderError
 from app.providers.json_engine import JSONParseError
 from app.services.scout import feelings, research, writer
@@ -197,7 +197,7 @@ def do_script(req: ScriptRequest, request: Request):
     return _stream(request, job)
 
 
-@router.post("/revise")
+@router.post("/revise", dependencies=[Depends(scout_revise_guard)])
 def do_revise(req: ReviseRequest, request: Request):
     def job(progress):
         progress("Rewriting\u2026")
