@@ -3,6 +3,7 @@ export type TabId =
   | 'format'
   | 'blurb'
   | 'promote'
+  | 'make'
   | 'storymap'
   | 'scout'
   | 'help'

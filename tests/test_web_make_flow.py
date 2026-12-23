@@ -181,3 +181,145 @@ def test_cache_key_normalises_term_spacing_and_case():
                "c.cacheKey('a', '', 1) !== c.cacheKey('a', '', 2),"
                "c.cacheKey('x'.repeat(150), '', 1) === c.cacheKey('x'.repeat(100), '', 1)];")
     assert r == [True, True, True, True]
+
+
+def test_cache_key_trims_after_the_100_char_cap():
+    # The server does [:100].strip(): a space at char 100 must not make a different key.
+    r = _cache("const t = 'x'.repeat(99) + ' tail';"
+               "return c.cacheKey(t, '', 1) === c.cacheKey('x'.repeat(99), '', 1);")
+    assert r is True
+
+
+def test_when_ready_returns_the_in_flight_prefetch():
+    r = _cache("let go; const gate = new Promise((res) => { go = res; });"
+               "const f = async () => { await gate; return {clips:[], has_more:false}; };"
+               "const k = c.cacheKey('fog', 'portrait', 1);"
+               "const before = c.whenReady(k) === undefined;"
+               "const p = c.prefetch('fog', 'portrait', f);"
+               "const during = c.whenReady(k) instanceof Promise;"
+               "go(); await c.whenReady(k);"
+               "return [before, during, !!c.getClips(k), c.whenReady(k) === undefined];")
+    assert r == [True, True, True, True]
+
+
+def test_map_done_keeps_the_scene_the_writer_moved_to():
+    # Scenes show while the stream is still running; finishing must not yank the selection back.
+    r = _node(f"const C = {CARD}; let s = {{...m.initialFlow(), mapping:true, scenes:[C(1),C(2),C(3)], step:'scenes', selected:2}};"
+              "s = m.flowReducer(s, {type:'mapDone', title:'T'}); const a = [s.step, s.selected, s.mapping];"
+              "let t = {...m.initialFlow(), mapping:true, scenes:[C(1),C(2)], step:'script', selected:1};"
+              "t = m.flowReducer(t, {type:'mapDone', title:'T'}); return [a, [t.step, t.selected]];")
+    assert r == [["scenes", 2, False], ["scenes", 0]]
+
+
+# --- #make page --------------------------------------------------------------
+
+WEB_SRC = Path(__file__).resolve().parents[1] / "web" / "src"
+
+
+def test_app_routes_make_but_nav_does_not_list_it():
+    app = (WEB_SRC / "App.tsx").read_text(encoding="utf-8")
+    valid = app.split("const QS_VALID_TABS", 1)[1].split("];", 1)[0]
+    nav = app.split("const QS_TABS", 1)[1].split("];", 1)[0]
+    assert "'make'" in valid
+    assert "make" not in nav
+    assert "<MakePage" in app
+
+
+def test_make_pages_use_no_browser_dialogs():
+    files = list((WEB_SRC / "pages" / "make").glob("*.tsx"))
+    assert files, "web/src/pages/make missing"
+    for f in files:
+        t = f.read_text(encoding="utf-8")
+        for needle in ("window.confirm", "window.alert", "confirm(", "alert(", "prompt("):
+            assert needle not in t, f"{f.name}: {needle}"
+
+
+SCENES = (WEB_SRC / "make" / "scenes.ts").as_uri()
+CARDS = (WEB_SRC / "make" / "cards.ts").as_uri()
+
+
+def _mod(uri: str, body: str):
+    script = f"import * as s from {json.dumps(uri)};\nconst C = {CARD};\nconst r = (() => {{{body}}})();\nconsole.log(JSON.stringify(r));"
+    out = subprocess.run(["node", "--input-type=module", "-e", script],
+                         capture_output=True, text=True, timeout=30, encoding="utf-8")
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_pexels_orientation_moved_to_cards():
+    assert _mod(CARDS, "return ['horizontal','vertical','square','both',''].map(s.pexelsOrientation)") == \
+        ["landscape", "portrait", "square", "", ""]
+    promote = (WEB_SRC / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
+    assert "function pexelsOrientation" not in promote and "pexelsOrientation" in promote
+
+
+def test_order_chunks_renumbers_counts_pending_and_keeps_picks():
+    r = _mod(SCENES, f"""
+      const clip = {CLIP};
+      const buf = {{0:[C(1,{{excerpt:'a'}}),C(2,{{excerpt:'b'}})], 2:[C(1,{{excerpt:'e'}})]}};
+      const prev = [C(1,{{excerpt:'b', clip}})];
+      const o = s.orderChunks(buf, 3, prev);
+      return [o.pending, o.cards.map(c => [c.index, c.excerpt, !!c.clip])];
+    """)
+    assert r == [1, [[1, "a", False], [2, "b", True], [3, "e", False]]]
+
+
+def test_remap_spans_grow_short_runs_to_the_minimum():
+    r = _mod(SCENES, """
+      const W = (n) => Array.from({length:n},(_, i)=>'w'+i).join(' ');
+      const sc = [C(1,{excerpt:W(60)}), C(2,{excerpt:W(10), needsRemap:true}), C(3,{excerpt:W(60)}), C(4,{excerpt:W(60)})];
+      return [s.remapSpans(sc, 100), s.remapSpans(sc.map(c => ({...c, needsRemap:false})), 100),
+              s.remapSpans([C(1,{excerpt:W(5), needsRemap:true})], 100)];
+    """)
+    assert r[0] == {"needed": True, "spans": [{"a": 0, "b": 3}]}  # same growth as the old page
+    assert r[1] == {"needed": False, "spans": []}
+    assert r[2] == {"needed": True, "spans": []}
+
+
+def test_splice_remapped_replaces_the_span_and_renumbers():
+    r = _mod(SCENES, f"""
+      const clip = {CLIP};
+      const sc = [C(1,{{excerpt:'a', clip}}), C(2,{{excerpt:'b', needsRemap:true}}), C(3,{{excerpt:'c'}})];
+      const out = s.spliceRemapped(sc, 'b', 1, [C(1,{{excerpt:'b1'}}), C(2,{{excerpt:'b2'}})]);
+      const miss = s.spliceRemapped(sc, 'zzz', 1, [C(1)]);
+      return [out.map(c => [c.index, c.excerpt, !!c.clip, c.needsRemap]), miss === sc];
+    """)
+    assert r == [[[1, "a", True, False], [2, "b1", False, False], [3, "b2", False, False], [4, "c", False, False]], True]
+
+
+def test_record_casting_only_adds_names_not_already_cast():
+    r = _mod(SCENES, """
+      const clip = {id:9, url:'https://www.pexels.com/video/9/', video_url:'v'};
+      const a = s.recordCasting({Mara:{url:'https://old/'}}, ['Mara','Jon'], clip);
+      const same = {Mara:{url:'https://old/'}};
+      const b = s.recordCasting(same, ['Mara'], clip) === same;
+      const c = s.recordCasting(same, ['Jon'], {id:1, url:'javascript:alert(1)', video_url:'v'}) === same;
+      const d = s.recordCasting(same, [], clip) === same;
+      return [a, b, c, d];
+    """)
+    assert r == [{"Mara": {"url": "https://old/"}, "Jon": {"url": "https://www.pexels.com/video/9/"}}, True, True, True]
+
+
+def test_casting_offers_find_the_remembered_clip():
+    r = _mod(SCENES, """
+      const u = 'https://www.pexels.com/video/9/';
+      const clip = {id:9, url:u, video_url:'v'};
+      const sc = [C(1,{cast:['Mara'], clip}), C(2,{cast:['Mara','Jon','Eve']}), C(3,{cast:['Mara']})];
+      const cast = {Mara:{url:u}, Jon:{url:'https://elsewhere/'}, Eve:{url:'javascript:x'}};
+      const later = s.castingOffers(sc[1], sc, cast);
+      const self = s.castingOffers(sc[0], sc, cast);
+      return [later.map(o => [o.name, o.url, o.clip ? o.clip.id : null]), self];
+    """)
+    assert r == [[["Mara", "https://www.pexels.com/video/9/", 9], ["Jon", "https://elsewhere/", None]], []]
+
+
+def test_read_time_matches_the_old_meter():
+    assert _mod(SCENES, "return [s.readTime(0), s.readTime(150), s.readTime(1000)]") == ["0:00", "1:00", "6:40"]
+
+
+def test_map_fail_stops_mapping_and_keeps_what_arrived():
+    r = _node(f"const C = {CARD};"
+              "let a = m.flowReducer({...m.initialFlow(), mapping:true, scenes:[C(1)], step:'scenes'}, {type:'mapFail'});"
+              "let b = m.flowReducer({...m.initialFlow(), mapping:true, script:'x'}, {type:'mapFail'});"
+              "return [[a.mapping, a.scenes.length, a.step], [b.mapping, b.step, b.script, m.mainButton(b).label]]")
+    assert r == [[False, 1, "scenes"], [False, "script", "x", "Find my scenes"]]

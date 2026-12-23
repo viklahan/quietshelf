@@ -1,7 +1,7 @@
 import React from 'react';
 import * as api from '../api';
 import { safeHttpUrl } from '../safeUrl';
-import { cacheKey, getClips, putClips } from '../make/footageCache';
+import { cacheKey, getClips, putClips, whenReady } from '../make/footageCache';
 import type { FootageClip } from '../types';
 import { Icon } from './DesignSystem';
 
@@ -57,6 +57,13 @@ export function FootagePicks({
     const key = cacheKey(query, orientation, nextPage);
     setError('');
     try {
+      // A prefetch for this page may already be on its way: ride it, don't search twice.
+      const pending = whenReady(key);
+      if (pending) {
+        setBusy(true);
+        await pending;
+        if (id !== requestRef.current) return;
+      }
       let res = getClips(key);
       if (!res) {
         setBusy(true);
@@ -93,7 +100,8 @@ export function FootagePicks({
       return undefined;
     }
     setBusy(true);
-    const cached = !!getClips(cacheKey(query, orientation, 1));
+    const k1 = cacheKey(query, orientation, 1);
+    const cached = !!getClips(k1) || !!whenReady(k1);
     const wait = firstRef.current || cached ? 0 : TYPING_PAUSE_MS;
     const timer = setTimeout(() => {
       firstRef.current = false;

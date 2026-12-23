@@ -23,6 +23,7 @@ export type FlowAction =
   | { type: 'mapStart' }
   | { type: 'scenes'; cards: ShotListCard[] }
   | { type: 'mapDone'; title: string }
+  | { type: 'mapFail' }
   | { type: 'pick'; index: number; clip: FootageClip | null }
   | { type: 'durations'; durs: Array<{ index: number; seconds: number }> }
   | { type: 'voice'; id: string }
@@ -122,7 +123,17 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
     case 'scenes':
       return { ...s, scenes: a.cards, selected: clampSel(s.selected, a.cards.length) };
     case 'mapDone':
-      return { ...s, mapping: false, title: a.title, step: 'scenes', selected: 0 };
+      // Scenes may already be on screen while the stream runs: keep the writer's place.
+      return {
+        ...s,
+        mapping: false,
+        title: a.title,
+        step: s.step === 'script' ? 'scenes' : s.step,
+        selected: s.step === 'script' ? 0 : clampSel(s.selected, s.scenes.length),
+      };
+    case 'mapFail':
+      // The stream stopped short (or was stopped): keep what arrived, if anything.
+      return { ...s, mapping: false, step: s.scenes.length > 0 ? 'scenes' : 'script' };
     case 'pick':
       return {
         ...s,

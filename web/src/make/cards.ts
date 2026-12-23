@@ -40,3 +40,11 @@ export function toCard(seg: RawSegment): ShotListCard {
     needsRemap: !!seg.needs_remap,
   };
 }
+
+/** Flow shape (or the old page's orientation pill) to Pexels' orientation filter; '' = any. */
+export function pexelsOrientation(orientation: string): string {
+  if (orientation === 'horizontal') return 'landscape';
+  if (orientation === 'vertical') return 'portrait';
+  if (orientation === 'square') return 'square';
+  return '';
+}

@@ -7,9 +7,9 @@ const MAX_ENTRIES = 200;
 const cache = new Map<string, FootageResult>();
 const inFlight = new Map<string, Promise<void>>();
 
-/** Same normalisation as the server's search_clips: collapse whitespace, cap at 100 chars, lowercase. */
+/** Same normalisation as the server's search_clips: collapse whitespace, cap at 100 chars, strip, lowercase. */
 export function cacheKey(term: string, orientation: string, page: number): string {
-  const t = term.split(/\s+/).filter(Boolean).join(' ').slice(0, 100).toLowerCase();
+  const t = term.split(/\s+/).filter(Boolean).join(' ').slice(0, 100).trim().toLowerCase();
   return JSON.stringify([t, orientation, page]);
 }
 
@@ -25,6 +25,11 @@ export function putClips(key: string, res: FootageResult): void {
 
 export function getClips(key: string): FootageResult | undefined {
   return cache.get(key);
+}
+
+/** The prefetch still on its way for this key, if any: wait on it before searching again. */
+export function whenReady(key: string): Promise<void> | undefined {
+  return inFlight.get(key);
 }
 
 /** Warm page 1 for a term. No-op when cached or already on its way; a failure is swallowed (the picker retries itself). */

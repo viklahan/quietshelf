@@ -192,12 +192,15 @@ export interface PromoteStreamHandlers {
   onChunk: (segments: RawSegment[], chunksDone: number, totalChunks: number, chunkIndex: number) => void;
   onDone: (title: string, runtimeSeconds: number) => void;
   onError: (message: string) => void;
+  /** A scene's first Pexels clips, searched by the server right behind its chunk. */
+  onClips?: (evt: { segment_id: number; term: string; clips: FootageClip[]; has_more: boolean }) => void;
 }
 
 export function promoteStream(
   script: string,
   storyMap: StoryMapData | null,
   handlers: PromoteStreamHandlers,
+  orientation: '' | 'landscape' | 'portrait' | 'square' = '',
 ): () => void {
   let aborted = false;
   let completed = false;
@@ -209,7 +212,7 @@ export function promoteStream(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script, story_map: storyMap || null }),
+      body: JSON.stringify({ script, story_map: storyMap || null, orientation }),
       signal: ctrl.signal,
     },
   )
@@ -249,6 +252,13 @@ export function promoteStream(
                 Number(evt.total_chunks || 0),
                 Number(evt.chunk_index || 0),
               );
+            } else if (evt.type === 'clips') {
+              handlers.onClips?.({
+                segment_id: Number(evt.segment_id || 0),
+                term: String(evt.term || ''),
+                clips: Array.isArray(evt.clips) ? (evt.clips as FootageClip[]) : [],
+                has_more: evt.has_more === true,
+              });
             } else if (evt.type === 'done') {
               completed = true;
               handlers.onDone(String(evt.title || ''), Number(evt.estimated_runtime_seconds || 0));

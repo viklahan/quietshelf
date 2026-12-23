@@ -13,7 +13,7 @@ import { NarrateStudio } from './NarrateStudio';
 import { VideoStudio } from './VideoStudio';
 import * as api from '../api';
 import { cleanCastings, safeHttpUrl } from '../safeUrl';
-import { toCard } from '../make/cards';
+import { pexelsOrientation, toCard } from '../make/cards';
 import type { DisplayCard, FootageClip, ShotListCard } from '../types';
 
 const QS_MIN_WORDS = 100;
@@ -28,13 +28,6 @@ function runtimeFromWords(w: number): string {
   const m = Math.floor(secs / 60);
   const s = secs % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function pexelsOrientation(orientation: string): string {
-  if (orientation === 'horizontal') return 'landscape';
-  if (orientation === 'vertical') return 'portrait';
-  if (orientation === 'square') return 'square';
-  return '';
 }
 
 function orientationParam(orientation: string): string {
