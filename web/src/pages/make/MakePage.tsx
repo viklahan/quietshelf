@@ -191,7 +191,8 @@ export function MakePage() {
           );
         },
       },
-      shape
+      shape,
+      { prefetchClips: true }
     );
   }
 
@@ -370,7 +371,7 @@ export function MakePage() {
             onCastings={saveCastings}
           />
         ) : s.step === 'voice' ? (
-          <VoiceStep scenes={s.scenes} selected={s.selected} voice={s.voice} voiceKey={s.voiceKey} dispatch={dispatch} />
+          <VoiceStep scenes={s.scenes} selected={s.selected} voice={s.voice} voiceKey={s.voiceKey} partial={s.partial} dispatch={dispatch} />
         ) : (
           <VideoStep
             scenes={s.scenes}
@@ -380,6 +381,7 @@ export function MakePage() {
             voice={s.voice}
             fade={s.fade}
             captions={s.captions}
+            partial={s.partial}
             dispatch={dispatch}
             exportAsk={exportAsk}
             onReady={setVideoReady}

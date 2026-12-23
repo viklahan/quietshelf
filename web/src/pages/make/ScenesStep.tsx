@@ -3,7 +3,7 @@ import { Icon, Stamp } from '../../components/DesignSystem';
 import { FootagePicks } from '../../components/FootagePicks';
 import * as api from '../../api';
 import { toCard } from '../../make/cards';
-import { cacheKey, prefetch, putClips } from '../../make/footageCache';
+import { prefetch } from '../../make/footageCache';
 import { MAKE_MIN_WORDS, type FlowAction } from '../../make/flowState';
 import { castingOffers, recordCasting, remapSpans, spliceRemapped } from '../../make/scenes';
 import { safeHttpUrl, type Castings } from '../../safeUrl';
@@ -93,9 +93,6 @@ export function ScenesStep({
         {
           onChunk(segs, _d, _t, chunkIndex) {
             buffer[chunkIndex] = segs.map(toCard);
-          },
-          onClips(evt) {
-            putClips(cacheKey(evt.term, orientation, 1), { clips: evt.clips, has_more: evt.has_more });
           },
           onDone() {
             const fresh = Object.keys(buffer)

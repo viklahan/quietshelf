@@ -1,11 +1,12 @@
 import React from 'react';
 import { Icon } from '../../components/DesignSystem';
 import { previewUrlsFor, useVideoPreview, VideoTimeline } from '../../components/VideoPreview';
-import { loadVoice } from '../../make/audioStore';
+import { loadVoice, voiceComplete } from '../../make/audioStore';
 import { clipUrlsFor, fileBase } from '../../make/extras';
 import { sceneVoiceKey, type FlowAction } from '../../make/flowState';
 import { floatToWavBlob, stitch, type Narration } from '../../narration';
 import type { ShotListCard } from '../../types';
+import { PartialNote } from './PartialNote';
 import { FADES, videoSize } from '../../videoOptions';
 import { TAIL_SECONDS, buildCaptions, buildPlan, clock, type PlanScene } from '../../videoPlan';
 
@@ -28,6 +29,7 @@ export function VideoStep({
   voice,
   fade,
   captions,
+  partial,
   dispatch,
   exportAsk,
   onReady,
@@ -40,6 +42,7 @@ export function VideoStep({
   voice: string;
   fade: number;
   captions: boolean;
+  partial: boolean;
   dispatch: React.Dispatch<FlowAction>;
   exportAsk: number; // goes up each time the main button asks for the MP4
   onReady: (ready: boolean) => void; // an MP4 can be started now
@@ -62,7 +65,8 @@ export function VideoStep({
     setNarration(null);
     loadVoice(key).then((n) => {
       if (!live) return;
-      setNarration(n && n.segments.length ? n : null);
+      // Half a recording (a stopped take) can't time a whole video: the Voice step finishes it.
+      setNarration(voiceComplete(scenes, n) ? n : null);
       setChecked(true);
     });
     return () => {
@@ -222,6 +226,7 @@ export function VideoStep({
   if (!narration) {
     return (
       <section className="qs-make__work" aria-label="Video">
+        <PartialNote partial={partial} dispatch={dispatch} />
         <p className="qs-make__ask" role="status">
           <span>Record the voice first — it sets the timing, so the video can&apos;t be made without it.</span>
           <button type="button" className="qs-payoff__again" onClick={() => dispatch({ type: 'step', step: 'voice' })}>
@@ -235,6 +240,7 @@ export function VideoStep({
 
   return (
     <section className="qs-make__work" aria-label="Video">
+      <PartialNote partial={partial} dispatch={dispatch} />
       <div className="qs-make__workhead">
         <div className="qs-groundrow" role="radiogroup" aria-label="Between scenes">
           {FADES.map((f) => (

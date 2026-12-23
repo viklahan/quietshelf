@@ -23,6 +23,41 @@ export function narrationDurations(n: Narration): Array<{ index: number; seconds
   return n.segments.map((s) => ({ index: s.index, seconds: s.seconds }));
 }
 
+/** Scenes with words but no recording yet, in scene order. Empty scenes are never spoken. */
+export function scenesNeedingVoice<T extends { index: number; excerpt: string }>(scenes: T[], n: Narration | null): T[] {
+  const have = new Set((n?.segments || []).map((x) => x.index));
+  return scenes.filter((c) => (c.excerpt || '').trim() && !have.has(c.index));
+}
+
+/** Every scene with words has its recording: only then is the voice done. */
+export function voiceComplete(scenes: Array<{ index: number; excerpt: string }>, n: Narration | null): boolean {
+  return !!n && n.segments.length > 0 && scenesNeedingVoice(scenes, n).length === 0;
+}
+
+/**
+ * Records `todo` one scene at a time onto `base`, so a Stop keeps every scene
+ * already finished (the scenes after it stay unrecorded). Null when nothing
+ * was recorded at all. `base` itself is never changed.
+ */
+export async function recordScenes(
+  base: Narration,
+  todo: Array<{ index: number; excerpt: string }>,
+  speak: (scene: { index: number; excerpt: string }) => Promise<NarratedSegment>,
+  stopped: () => boolean,
+  say: (message: string) => void,
+  of: number
+): Promise<Narration | null> {
+  let n = base;
+  for (const scene of todo) {
+    if (stopped()) break;
+    say(`Recording scene ${scene.index} of ${of}…`);
+    const seg = await speak(scene);
+    n = replaceSegment(n, seg);
+    if (seg.sampleRate) n = { ...n, sampleRate: seg.sampleRate };
+  }
+  return n.segments.length ? n : null;
+}
+
 /** Keys beyond the `keep` most recently saved. */
 export function keysToEvict(entries: Array<{ key: string; savedAt: number }>, keep = KEEP): string[] {
   return [...entries]

@@ -201,6 +201,9 @@ export function promoteStream(
   storyMap: StoryMapData | null,
   handlers: PromoteStreamHandlers,
   orientation: '' | 'landscape' | 'portrait' | 'square' = '',
+  /** prefetchClips: ask the server to search each scene's first clips (the #make
+   * flow only; it spends the visitor's footage allowance). Off by default. */
+  opts: { prefetchClips?: boolean } = {},
 ): () => void {
   let aborted = false;
   let completed = false;
@@ -212,7 +215,7 @@ export function promoteStream(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script, story_map: storyMap || null, orientation }),
+      body: JSON.stringify({ script, story_map: storyMap || null, orientation, prefetch_clips: !!opts.prefetchClips }),
       signal: ctrl.signal,
     },
   )

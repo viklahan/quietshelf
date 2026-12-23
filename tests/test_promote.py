@@ -616,7 +616,7 @@ def test_stream_sends_clips_after_each_scene(client, monkeypatch):
         footage, "search_clips",
         lambda term, orientation="", page=1: {"clips": [{"id": 1}], "has_more": True},
     )
-    events = _stream_events(client, "A quiet morning by the still water. " * 120)
+    events = _stream_events(client, "A quiet morning by the still water. " * 120, prefetch_clips=True)
 
     seen_chunk_ids: set[int] = set()
     terms: dict[int, str] = {}
@@ -645,7 +645,7 @@ def test_stream_survives_footage_failure(client, monkeypatch):
         raise footage.FootageUnavailable("nope")
     monkeypatch.setattr(footage, "search_clips", down)
 
-    events = _stream_events(client, "A quiet morning. " * 40)
+    events = _stream_events(client, "A quiet morning. " * 40, prefetch_clips=True)
     assert events[-1]["type"] == "done"
     assert not [e for e in events if e.get("type") in ("clips", "error")]
 
@@ -668,7 +668,7 @@ def test_stream_skips_clips_when_budget_low(client, monkeypatch):
     monkeypatch.setattr(footage, "budget_left", lambda: 5)
     monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
 
-    events = _stream_events(client, "A quiet morning. " * 40)
+    events = _stream_events(client, "A quiet morning. " * 40, prefetch_clips=True)
     assert sum(len(e["segments"]) for e in events if e.get("type") == "chunk") >= 6
     assert not [e for e in events if e.get("type") == "clips"]
     assert calls == []
@@ -683,7 +683,7 @@ def test_stream_passes_orientation_to_clip_search(client, monkeypatch):
         footage, "search_clips",
         lambda term, orientation="", page=1: seen.append((orientation, page)) or {"clips": [], "has_more": False},
     )
-    _stream_events(client, "A quiet morning. " * 40, orientation="portrait")
+    _stream_events(client, "A quiet morning. " * 40, orientation="portrait", prefetch_clips=True)
     assert seen and all(o == "portrait" and p == 1 for o, p in seen)
 
 
@@ -717,7 +717,7 @@ def test_stream_prefetch_respects_per_ip_footage_limiter(client, monkeypatch):
     monkeypatch.setattr(footage, "budget_left", lambda: 1000)
     monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
     monkeypatch.setattr(deps, "_footage_limiter", RateLimiter(limit=0))
-    events = _stream_events(client, "A quiet morning. " * 40)
+    events = _stream_events(client, "A quiet morning. " * 40, prefetch_clips=True)
     assert events[-1]["type"] == "done"
     assert not [e for e in events if e.get("type") == "clips"]
     assert calls == []
@@ -731,10 +731,23 @@ def test_stream_prefetch_counts_its_own_queued_searches_against_reserve(client, 
     # tally can stop later chunks: 24 leaves room for ~4 searches, not all.
     monkeypatch.setattr(footage, "budget_left", lambda: 24)
     monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
-    events = _stream_events(client, "A quiet morning by the still water. " * 120)
+    events = _stream_events(client, "A quiet morning by the still water. " * 120, prefetch_clips=True)
     segments = sum(len(e["segments"]) for e in events if e.get("type") == "chunk")
     assert segments > 6
     assert 1 <= len(calls) <= 4 < segments
+
+
+def test_stream_without_prefetch_flag_searches_no_clips(client, monkeypatch):
+    """The old Promote page never asks for clips; it must not pay for them."""
+    from app.services.promote import footage, mapper
+    calls = []
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    monkeypatch.setattr(footage, "budget_left", lambda: 1000)
+    monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [{"id": 1}], "has_more": False})
+    events = _stream_events(client, "A quiet morning by the still water. " * 120, orientation="portrait")
+    assert events[-1]["type"] == "done"
+    assert not [e for e in events if e.get("type") == "clips"]
+    assert calls == []
 
 
 def test_search_clips_truncates_long_terms(monkeypatch):

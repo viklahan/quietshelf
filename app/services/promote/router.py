@@ -314,7 +314,7 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
         def prefetch(segments_out: list[dict]) -> None:
             """Queue each scene's first clips, unless that would eat the budget
             writers need for browsing. Never blocks the stream."""
-            if prefetch_state["stopped"]:
+            if not body.prefetch_clips or prefetch_state["stopped"]:
                 return
             # Searches already queued by this request count against the budget,
             # which the limiter only sees once they actually run.

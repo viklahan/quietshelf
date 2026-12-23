@@ -82,7 +82,7 @@ def test_load_flow_survives_garbage():
     r = _node(f"const C = {CARD}; const s = {{...m.initialFlow(), script:'hi', shape:'vertical', scenes:[C(1,{{clip:{CLIP}}})],"
               "voice:'v', voiceKey:'k', step:'voice', selected:0, title:'T', grounded:true};"
               "const back = m.loadFlow(m.saveFlow({...s, mapping:true}));"
-              "return [JSON.stringify(back) === JSON.stringify({...s, mapping:false}), JSON.parse(m.saveFlow(s)).version]")
+              "return [JSON.stringify(back) === JSON.stringify({...s, mapping:false, partial:true}), JSON.parse(m.saveFlow(s)).version]")
     assert r == [True, 1]
 
 
@@ -452,3 +452,77 @@ def test_open_scene_follows_the_whole_track_only_while_it_plays():
               s.sceneToFollow(true, 3, idx, 2), s.sceneToFollow(true, undefined, idx, 0),
               s.sceneToFollow(true, 9, idx, 0)]""")
     assert r == [2, -1, -1, -1, -1]
+
+
+def test_save_mid_stream_loads_as_partial():
+    """Reload / leaving #make mid-stream must not turn a partial list into a complete one."""
+    r = _node(f"""
+      const C = {CARD}; const W = {WORDS};
+      const s = {{...m.initialFlow(), script: W(300), scenes:[C(1),C(2),C(3)], mapping:true, partial:false, step:'scenes'}};
+      const back = m.loadFlow(m.saveFlow(s));
+      const empty = m.loadFlow(m.saveFlow({{...m.initialFlow(), script: W(300), mapping:true}}));
+      return [back.partial, back.mapping, m.mainButton({{...back, step:'script'}}).label, empty.partial]""")
+    assert r == [True, False, "Find my scenes", False]
+
+
+def _amod(uri: str, body: str):
+    script = (f"import * as s from {json.dumps(uri)};\nconst C = {CARD};\n"
+              f"const r = await (async () => {{{body}}})();\nconsole.log(JSON.stringify(r));")
+    out = subprocess.run(["node", "--input-type=module", "-e", script],
+                         capture_output=True, text=True, timeout=30, encoding="utf-8")
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_scenes_needing_voice_and_completeness():
+    # Empty scenes are never spoken (narrate skips them), so they never count as missing.
+    r = _mod(AUDIO, f"""const S = {SEG};
+      const sc = [C(1), C(2), C(3), C(4, {{excerpt:'  '}})];
+      const part = {{key:'k', voice:'v', sampleRate:10, segments:[S(1,2), S(3,1)]}};
+      const all = {{...part, segments:[S(1,2), S(2,1), S(3,1)]}};
+      return [s.scenesNeedingVoice(sc, part).map(c => c.index), s.scenesNeedingVoice(sc, null).map(c => c.index),
+              s.voiceComplete(sc, part), s.voiceComplete(sc, all), s.voiceComplete(sc, null),
+              s.voiceComplete(sc, {{...part, segments:[]}})]""")
+    assert r == [[2], [1, 2, 3], False, True, False, False]
+
+
+def test_record_scenes_keeps_what_finished_when_stopped():
+    # Stop during scene 2: scenes 1 and 2 are kept, scene 3 is never spoken.
+    r = _amod(AUDIO, f"""const S = {SEG};
+      let stop = false; const spoken = []; const said = [];
+      const speak = async (card) => {{ spoken.push(card.index); if (card.index === 2) stop = true; return S(card.index, 1); }};
+      const empty = {{key:'e', voice:'v', sampleRate:10, segments:[]}};
+      const out = await s.recordScenes(empty, [C(1), C(2), C(3)], speak, () => stop, (m) => said.push(m), 3);
+      const none = await s.recordScenes(empty, [C(1)], speak, () => true, () => {{}}, 1);
+      const base = {{key:'k', voice:'v', sampleRate:10, segments:[S(1,5)]}};
+      const rest = await s.recordScenes(base, [C(2)], async (c) => S(c.index, 2), () => false, () => {{}}, 2);
+      return [spoken, out.segments.map(x => x.index), out.voice, said.length, none,
+              rest.segments.map(x => [x.index, x.seconds]), rest.key, base.segments.length]""")
+    assert r == [[1, 2], [1, 2], "v", 2, None, [[1, 5], [2, 2]], "k", 1]
+
+
+def test_voice_and_video_say_when_scenes_cover_part_of_the_script():
+    note = (WEB_SRC / "pages" / "make" / "PartialNote.tsx").read_text(encoding="utf-8")
+    assert "These scenes cover part of your script — your video will stop where they stop." in note
+    assert "step: 'scenes'" in note
+    for name in ("VoiceStep.tsx", "VideoStep.tsx"):
+        src = (WEB_SRC / "pages" / "make" / name).read_text(encoding="utf-8")
+        assert "<PartialNote partial={partial}" in src, name
+    make = (WEB_SRC / "pages" / "make" / "MakePage.tsx").read_text(encoding="utf-8")
+    assert make.count("partial={s.partial}") == 2
+
+
+def test_only_the_make_flow_asks_the_server_for_clips():
+    src = WEB_SRC / "pages"
+    assert "prefetchClips: true" in (src / "make" / "MakePage.tsx").read_text(encoding="utf-8")
+    for p in (src / "PromotePage.tsx", src / "make" / "ScenesStep.tsx"):
+        assert "prefetchClips" not in p.read_text(encoding="utf-8"), p.name
+    assert "prefetch_clips: !!opts.prefetchClips" in (WEB_SRC / "api.ts").read_text(encoding="utf-8")
+
+
+def test_voice_step_record_all_keeps_finished_scenes_on_stop():
+    src = (WEB_SRC / "pages" / "make" / "VoiceStep.tsx").read_text(encoding="utf-8")
+    assert "recordScenes(" in src and "narrate(" not in src
+    assert "Record the rest" in src and "voiceComplete(" in src
+    video = (WEB_SRC / "pages" / "make" / "VideoStep.tsx").read_text(encoding="utf-8")
+    assert "voiceComplete(scenes, n)" in video

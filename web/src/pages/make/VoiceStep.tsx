@@ -1,11 +1,21 @@
 import React from 'react';
 import { Icon } from '../../components/DesignSystem';
 import { ReadAlongSegment, useReadAlong } from '../../components/ReadAlong';
-import { loadVoice, narrationDurations, replaceSegment, saveVoice, sceneToFollow } from '../../make/audioStore';
+import {
+  loadVoice,
+  narrationDurations,
+  recordScenes,
+  replaceSegment,
+  saveVoice,
+  sceneToFollow,
+  scenesNeedingVoice,
+  voiceComplete,
+} from '../../make/audioStore';
 import { sceneVoiceKey, type FlowAction } from '../../make/flowState';
-import { floatToWavBlob, narrate, narrateOne, QS_NARRATE_VOICES, stitch, type Narration } from '../../narration';
+import { floatToWavBlob, narrateOne, QS_NARRATE_VOICES, stitch, type Narration } from '../../narration';
 import type { TimedWord } from '../../readAlong';
 import type { ShotListCard } from '../../types';
+import { PartialNote } from './PartialNote';
 
 // A recording outlives the step: leaving for Scenes mid-take doesn't throw
 // minutes of synthesis away. The step re-attaches when it comes back.
@@ -43,12 +53,14 @@ export function VoiceStep({
   selected,
   voice,
   voiceKey,
+  partial,
   dispatch,
 }: {
   scenes: ShotListCard[];
   selected: number;
   voice: string;
   voiceKey: string;
+  partial: boolean;
   dispatch: React.Dispatch<FlowAction>;
 }) {
   const scene = scenes[selected];
@@ -67,6 +79,8 @@ export function VoiceStep({
   keyRef.current = key;
   const narrationRef = React.useRef(narration);
   narrationRef.current = narration;
+  const scenesRef = React.useRef(scenes);
+  scenesRef.current = scenes;
   const recordNext = React.useRef<string | null>(null); // a confirmed voice change waiting to record
   const wholeRef = React.useRef(false); // the whole track (not one scene) is playing
   const audios = React.useRef<Array<HTMLAudioElement | null>>([]);
@@ -94,7 +108,10 @@ export function VoiceStep({
     };
   }, [narration, setActive]);
 
-  /** A finished recording: show it, put its real lengths on the scenes, keep it. */
+  /**
+   * A recording (whole, or what finished before a Stop): show it and keep it. Only a
+   * complete one puts its real lengths on the scenes and counts as the voice.
+   */
   function keep(k: string, n: Narration) {
     saveVoice(k, n).then(
       () => mounted.current && setNotKept(false),
@@ -102,6 +119,7 @@ export function VoiceStep({
     );
     if (!mounted.current || keyRef.current !== k) return;
     setNarration(n);
+    if (!voiceComplete(scenesRef.current, n)) return;
     dispatch({ type: 'durations', durs: narrationDurations(n) });
     dispatch({ type: 'voiced', key: k });
   }
@@ -138,12 +156,13 @@ export function VoiceStep({
     attach(j);
   }
 
-  function recordAll(v: string) {
+  /** Every scene still without audio, one at a time onto `from` (null = a fresh take). */
+  function recordAll(v: string, from: Narration | null = null) {
     if (job) return;
     const k = sceneVoiceKey(scenes, v);
-    start(k, null, (say, stop) =>
-      narrate(scenes, v, say, stop, (i, of) => `Recording scene ${i} of ${of}…`)
-    );
+    const base: Narration = from || { key: k, voice: v, sampleRate: 24000, segments: [] };
+    const todo = scenesNeedingVoice(scenes, from);
+    start(k, null, (say, stop) => recordScenes(base, todo, (c) => narrateOne(c, v, say), stop, say, scenes.length));
   }
 
   function redo(card: ShotListCard) {
@@ -174,6 +193,10 @@ export function VoiceStep({
       if (n) {
         recordNext.current = null;
         setNarration(n);
+        if (!voiceComplete(scenes, n)) {
+          if (voiceKey === key) dispatch({ type: 'voiced', key: '' }); // a stopped take: not the voice yet
+          return;
+        }
         dispatch({ type: 'durations', durs: narrationDurations(n) });
         if (voiceKey !== key) dispatch({ type: 'voiced', key });
         return;
@@ -233,6 +256,8 @@ export function VoiceStep({
 
   const clip = media?.clips[scene.index];
   const recorded = narration ? narration.segments.length : 0;
+  const speakable = scenes.filter((c) => (c.excerpt || '').trim()).length;
+  const rest = narration ? scenesNeedingVoice(scenes, narration).length : 0;
   const voiceLabel = (id: string) => QS_NARRATE_VOICES.find((v) => v.id === id)?.label || id;
 
   return (
@@ -255,7 +280,7 @@ export function VoiceStep({
         </div>
         {narration ? (
           <span className="qs-make__count">
-            {recorded} of {scenes.length} scenes recorded
+            {recorded} of {speakable} scenes recorded
           </span>
         ) : null}
       </div>
@@ -281,7 +306,7 @@ export function VoiceStep({
             className="qs-payoff__again"
             onClick={() => {
               if (job) job.cancelled = true;
-              setProgress(busy.scene === null ? 'Stopping after this scene…' : 'Stopping…');
+              setProgress(busy.scene === null ? 'Stopping after this scene — the scenes already recorded are kept.' : 'Stopping…');
             }}
           >
             <Icon name="x" size={13} />
@@ -296,6 +321,18 @@ export function VoiceStep({
         </p>
       ) : null}
       {notKept ? <p className="qs-quiethint">{"Couldn't keep this recording for next time."}</p> : null}
+      <PartialNote partial={partial} dispatch={dispatch} />
+      {narration && rest > 0 ? (
+        <div className="qs-actionrow" style={{ justifyContent: 'flex-start' }}>
+          <button type="button" className="qs-payoff__again" disabled={!!busy || !checked} onClick={() => recordAll(voice, narration)}>
+            <Icon name="mic" size={13} />
+            Record the rest
+          </button>
+          <span className="qs-quiethint">
+            {rest} {rest === 1 ? 'scene' : 'scenes'} still without a voice — the video needs every one.
+          </span>
+        </div>
+      ) : null}
 
       <div className="qs-make__scenehead">
         <span className="qs-make__num">{String(scene.index).padStart(2, '0')}</span>
@@ -341,7 +378,7 @@ export function VoiceStep({
             )}
             <button type="button" className="qs-payoff__again" disabled={!!busy || !checked || !scene.excerpt.trim()} onClick={() => redo(scene)}>
               <Icon name="rotate-ccw" size={13} />
-              {busy && busy.scene === scene.index ? 'Recording…' : 'Redo this scene'}
+              {busy && busy.scene === scene.index ? 'Recording…' : clip ? 'Redo this scene' : 'Record this scene'}
             </button>
           </div>
           {media ? (

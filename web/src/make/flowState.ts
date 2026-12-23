@@ -201,7 +201,10 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
 }
 
 export function saveFlow(s: FlowState): string {
-  return JSON.stringify({ version: 1, state: { ...s, mapping: false } });
+  // A save taken mid-stream holds only the scenes that have arrived so far:
+  // it must load as partial, never as a finished list.
+  const partial = s.partial || (s.mapping && s.scenes.length > 0);
+  return JSON.stringify({ version: 1, state: { ...s, mapping: false, partial } });
 }
 
 export function loadFlow(raw: string | null): FlowState {

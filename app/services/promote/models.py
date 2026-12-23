@@ -15,6 +15,11 @@ class PromoteRequest(BaseModel):
     # Shape the writer will cut for. Only used to warm the clip cache under the
     # same key the clip picker later reads.
     orientation: Literal["", "landscape", "portrait", "square"] = ""
+    # Only the #make flow uses the first-page clips streamed beside each scene.
+    # Every other caller (the old Promote page, remaps) leaves this off so it
+    # never spends the visitor's footage allowance or the site's Pexels budget
+    # on clips it would drop.
+    prefetch_clips: bool = False
 
 
 class Segment(BaseModel):
