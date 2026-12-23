@@ -55,8 +55,8 @@ const SHOWCASE_SHOTS: ShowcaseShot[] = [
   },
   {
     id: 'scout',
-    title: 'Scout — Reader Research Harvest',
-    caption: 'Harvest lived reader questions from topic seeds, export Markdown material, and refine your editorial prompt.',
+    title: 'Scout — From a Feeling to a Script',
+    caption: 'Pick a feeling, see how people are living with it this week, and revise a script until it is yours.',
     src: '/assets/showcase/qs_shot_scout.png',
     aspect: 'card',
     studio: 'scout',
@@ -110,13 +110,13 @@ const STUDIO_GUIDES: Array<{
     id: 'scout',
     num: '03',
     title: 'Scout',
-    summary: 'Gathers structured reader-question research briefs before you begin outlining.',
-    inputs: 'Up to 4 topic seeds + your editable editorial synthesis prompt',
-    outputs: 'Structured Markdown research material + synthesized angle findings',
+    summary: 'Turns a feeling into a researched script you revise, finalize and send to Promote.',
+    inputs: 'One feeling, such as trust or loss, plus optional notes on your style',
+    outputs: 'A script of 800 to 1,000 words, with the evidence behind it',
     steps: [
-      'Enter up to four reader-interest seeds (for example, "cozy mystery", "slow burn fantasy").',
-      'Harvest structured question clusters and copy or download the raw Markdown brief.',
-      'Customize your editorial prompt and synthesize actionable book-angle findings.',
+      'Pick a feeling or type your own, then choose Research and write. It takes a minute or two.',
+      'Ask for changes, select lines to rewrite only those, or edit by hand. Every version is kept.',
+      'Finalize when it is right, then send it to Promote to make the video.',
     ],
   },
   {
@@ -186,9 +186,9 @@ const API_EXAMPLES = [
   {
     service: 'Scout',
     method: 'POST',
-    path: '/api/scout/harvest',
-    desc: 'Harvest structured reader-question research briefs from topic seeds.',
-    curl: 'curl -s -X POST http://localhost:8000/api/scout/harvest -H "Content-Type: application/json" -d \'{"seeds":["cozy mystery"],"sources":["autocomplete"]}\'',
+    path: '/api/scout/research',
+    desc: 'Stream a week of evidence about a feeling (server-sent events).',
+    curl: 'curl -s -X POST http://localhost:8000/api/scout/research -H "Content-Type: application/json" -d \'{"feeling":"trust"}\'',
   },
 ];
 

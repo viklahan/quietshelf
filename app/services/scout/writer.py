@@ -34,7 +34,7 @@ MAX_SAMPLES = 3
 SAMPLE_WORDS = 1200
 BUSY_WAIT_SECONDS = 4
 BENCH_SECONDS = 600  # leave a writer that failed alone for ten minutes
-DEFAULT_VOICE_DIR = Path(__file__).resolve().parents[3] / "data" / "scout" / "voice"
+LEAK_RUN = 12  # words in a row from a private sample that must never leave the server
 
 Progress = Callable[[str], None]
 
@@ -53,6 +53,7 @@ class Kept(BaseModel):
 
 
 class Angle(BaseModel):
+    title: str = ""
     contradiction: str = Field(..., min_length=8)
     moment: str = Field(..., min_length=8)
     question: str = Field(..., min_length=5)
@@ -77,6 +78,8 @@ feeling is "%s". Read the EVIDENCE of how people are living with it, and find ON
 contradiction underneath it: something many people do or feel that does not add up, and that
 nobody has quite said to them.
 
+- title: four to nine plain words that name the experience, not the feeling. No punctuation
+  at the end, no colon.
 - contradiction: one plain sentence, "X, and yet Y". An experience, not a topic.
 - moment: the ordinary situation where someone would notice it. Small and recognisable to a
   person of twenty or of sixty. Do not retell any single person's post.
@@ -93,7 +96,7 @@ away from a screen.
 Avoid the obvious first idea, self-help, and anything seasonal unless the evidence is
 overwhelmingly about it.
 """ + DATA_RULE + """
-Reply with JSON only, with exactly those five keys."""
+Reply with JSON only, with exactly those six keys."""
 
 CRAFT = """You write narration for a quiet video essay, read aloud over slow footage.
 
@@ -137,9 +140,17 @@ def _clean(text: str) -> str:
 
 
 def voice_samples() -> list[str]:
-    folder = Path(os.getenv("SCOUT_VOICE_DIR", "").strip() or DEFAULT_VOICE_DIR)
+    """The owner's private scripts, only where SCOUT_VOICE_DIR says so.
+
+    Off by default on purpose. A sample in the prompt can be coaxed out by
+    whoever writes the instruction, and _withhold_leaks stops copies, not
+    paraphrase or translation. Do not set this on a server strangers can use;
+    there, the writer pastes a sample into House style, in their own browser."""
+    where = os.getenv("SCOUT_VOICE_DIR", "").strip()
+    if not where:
+        return []
     try:
-        files = sorted(folder.glob("*.txt"))[:MAX_SAMPLES]
+        files = sorted(Path(where).glob("*.txt"))[:MAX_SAMPLES]
         return [f.read_text(encoding="utf-8").strip() for f in files]
     except OSError:
         logger.warning("scout voice samples unreadable")
@@ -216,7 +227,7 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
     """(usable(answer), model) from the best writer that delivers, else None.
 
     A busy signal (HTTP 503) is common on Gemini's free tier and usually gone in
-    seconds, so it earns one more try. Anything else benches that model."""
+    seconds, so it earns one more try. Other service failures bench that model."""
     if not config.gemini_api_key():
         return None
     for model in config.scout_writer_models():
@@ -225,17 +236,22 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
         for attempt in (1, 2):
             try:
                 got = usable(_generate_with_deadline(GeminiProvider(model), system, user, json_mode) or "")
-                if got:
-                    return got, model
-                reason = "nothing usable"
-            except (ProviderError, ValueError) as exc:
-                reason = str(exc)[:200]
-            logger.warning("scout writer %s attempt %d: %s", model, attempt, reason)
-            if "503" not in reason:
-                _benched[model] = time.time() + BENCH_SECONDS
+            except ValueError:
+                got = None
+            except ProviderError as exc:
+                logger.warning("scout writer %s attempt %d: %.200s", model, attempt, exc)
+                if "503" in str(exc) and attempt == 1:
+                    time.sleep(BUSY_WAIT_SECONDS)
+                    continue
+                if "503" not in str(exc):
+                    _benched[model] = time.time() + BENCH_SECONDS
                 break
-            if attempt == 1:
-                time.sleep(BUSY_WAIT_SECONDS)
+            if got:
+                return got, model
+            # A poor answer is about THIS request. Benching the model for it would
+            # let one visitor's odd instruction downgrade everybody else's script.
+            logger.warning("scout writer %s returned nothing usable", model)
+            break
     return None
 
 
@@ -245,13 +261,24 @@ def _generate(system: str, user: str) -> tuple[str, str]:
         _clean(registry.get_provider().generate(system, user, json_mode=False) or ""), "backup")
 
 
+def _withhold_leaks(script: str, given: str) -> None:
+    """Refuse output that reproduces a private sample the requester didn't send."""
+    out, sent = checks._tokens(script), checks._tokens(given)
+    known = {tuple(sent[i:i + LEAK_RUN]) for i in range(len(sent) - LEAK_RUN + 1)}
+    for sample in map(checks._tokens, voice_samples()):
+        private = {tuple(sample[i:i + LEAK_RUN]) for i in range(len(sample) - LEAK_RUN + 1)} - known
+        if any(tuple(out[i:i + LEAK_RUN]) in private for i in range(len(out) - LEAK_RUN + 1)):
+            logger.warning("scout output withheld: it reproduced a voice sample")
+            raise ProviderError("output reproduced a voice sample")
+
+
 def _cost(script: str, problems: list[str]) -> tuple[int, int]:
     n = checks.count_words(script)
     return len(problems), max(checks.MIN_WORDS - n, n - checks.MAX_WORDS, 0)
 
 
 def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict],
-            progress: Progress) -> dict:
+            progress: Progress, given: str = "") -> dict:
     """At most two repairs. The best version wins, which may not be the last."""
     texts, voices = [e["text"] for e in evidence], voice_samples()
     script, writer = first
@@ -277,6 +304,7 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
             script, writer, problems = attempt, by, found
     if not script:
         raise ProviderError("no writer returned any text")
+    _withhold_leaks(script, given)
     return {"script": script, "problems": problems, "writer": writer}
 
 
@@ -301,7 +329,7 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
             "enough to notice. Keep the lines that already work. Stay between 800 and 1,000 words. "
             "Return only the script."))
         progress("Checking the revision\u2026")
-        return _repair(system, first, brief, evidence, progress)
+        return _repair(system, first, brief, evidence, progress, given=passage)
     fresh, writer = _generate(system, (
         f"{brief}\n\nHere is the script, with one passage marked:\n\n{before}[[START]]{passage}[[END]]"
         f"{after}\n\nRewrite only the marked passage, so it does what the writer asked and still joins "
@@ -313,5 +341,6 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
     lead = passage[:len(passage) - len(passage.lstrip())]
     trail = passage[len(passage.rstrip()):]
     script = before + lead + fresh + trail + after
+    _withhold_leaks(script, before + passage + after)
     return {"script": script, "writer": writer,
             "problems": checks.check(script, [e["text"] for e in evidence], voice_samples())}

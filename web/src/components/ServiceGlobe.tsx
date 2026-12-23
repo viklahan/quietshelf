@@ -57,7 +57,7 @@ const GLOBE_FLAGS: GlobeServiceFlag[] = [
     coordsLabel: '40.7°N, 74.0°W',
     monogram: 'S',
     icon: 'sparkles',
-    line: 'Hear what readers are asking right now, before you write.',
+    line: 'Start from a feeling and leave with a script.',
     flagHex: '#cf9e42',
     trimHex: '#fff3d6',
     lat: 40.7,

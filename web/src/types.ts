@@ -133,20 +133,6 @@ export interface StoryPromptsData {
   prompts: StoryPromptItem[];
 }
 
-export interface ScoutHarvestResult {
-  material: string;
-  word_count: number;
-  post_count: number;
-  suggestion_count: number;
-  sources: string[];
-  errors: string[];
-}
-
-export interface ScoutSynthResult {
-  result: string;
-  material_truncated: boolean;
-}
-
 export interface FootageClip {
   id: number;
   url: string;

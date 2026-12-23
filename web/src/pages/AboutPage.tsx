@@ -307,7 +307,7 @@ export function AboutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         <AboutRow
           icon="sparkles"
           title="Scout"
-          line="Gathers what people are searching for right now, so you can find the question worth writing about."
+          line="Starts from a feeling, listens to how people are living with it this week, and drafts a script you revise until it is yours."
           onOpen={() => onNavigate('scout')}
         />
       </div>

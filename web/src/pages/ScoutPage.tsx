@@ -1,402 +1,300 @@
 import React from 'react';
-import { Icon } from '../components/DesignSystem';
-import * as api from '../api';
-import type { ScoutHarvestResult, ScoutSynthResult } from '../types';
+import { Button, Icon } from '../components/DesignSystem';
+import { useCopied } from '../components/SharedUi';
+import {
+  addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, promoteHasWork,
+  restore, sendToPromote, SCOUT_MAX, SCOUT_MIN, type ScoutEvidence,
+} from '../scoutDesk';
+import * as store from '../scoutStore';
+import type { TabId } from '../types';
 
-const QS_SCOUT_PROMPT_KEY = 'qs-scout-prompt';
-const QS_SCOUT_SEEDS_KEY = 'qs-scout-seeds';
-const QS_SCOUT_PROMPT_PREV_KEY = 'qs-scout-prompt-prev';
+const FEELINGS = ['Trust', 'Loss', 'Faith', 'Hope', 'Sadness', 'Joy', 'Anger'];
+const QUICK = [
+  ['Shorter', 'Make it about 100 words shorter. Cut what repeats.'],
+  ['Longer', 'Make it about 100 words longer with one more concrete situation.'],
+  ['Plainer', 'Use plainer words and simpler lines throughout.'],
+];
+const OLD_PROMPT_KEY = 'qs-scout-prompt';
 
-function scoutLoadSeeds(): string[] {
+function oldPrompt(): string {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(QS_SCOUT_SEEDS_KEY) || 'null');
-    if (Array.isArray(raw)) return raw.slice(0, 4).map(String);
-  } catch {
-    /* ignore */
-  }
-  return [];
-}
-
-function scoutSaveSeeds(list: string[]) {
-  try {
-    window.localStorage.setItem(QS_SCOUT_SEEDS_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-const QS_SCOUT_STARTER_PROMPT = [
-  'You are an editorial researcher for a quiet, introspective video essay channel.',
-  'Your job: find the CONTRADICTIONS people are living inside right now that this channel can investigate.',
-  '',
-  'A finding must have all five: (1) a lived contradiction, phrased X-yet-Y, not a topic;',
-  '(2) a felt first-person sentence a viewer would recognize as their own 1am thought;',
-  '(3) missing language - common experience, under-named; (4) 3-4 branching sub-questions',
-  'that could sustain an essay; (5) convergence across at least two independent source types.',
-  '',
-  'Evidence rules: quote or closely paraphrase the MATERIAL, never invent statistics,',
-  'and say "nothing this week" if the material clears no bars.',
-  '',
-  'Score each finding: evergreen depth /5 and current loudness /5 (quote the evidence of a spike).',
-  '',
-  'Output 4-6 findings, then THE ONE TO MAKE THIS WEEK with: 3 lowercase-calm titles,',
-  '3 thumbnail hooks (2-6 words, ALL CAPS, declarative), and one opening-beat sentence.',
-  'Voice: second person, calm. No self-help vocabulary.',
-].join('\n');
-
-function scoutLoadPrevPrompt(): string {
-  try {
-    return window.localStorage.getItem(QS_SCOUT_PROMPT_PREV_KEY) || '';
+    return window.localStorage.getItem(OLD_PROMPT_KEY) || '';
   } catch {
     return '';
   }
 }
 
-function scoutSavePrevPrompt(v: string) {
-  try {
-    window.localStorage.setItem(QS_SCOUT_PROMPT_PREV_KEY, v);
-  } catch {
-    /* ignore */
-  }
+function EvidenceList({ items, onDrop }: { items: ScoutEvidence[]; onDrop?: (id: number) => void }) {
+  return (
+    <ul className="qs-scout__list" tabIndex={0}>
+      {items.map((e) => (
+        <li key={e.id}>
+          <div>
+            {e.text}
+            <span className="qs-scout__meta">
+              {e.source}
+              {e.date ? ` · ${e.date}` : ''}
+              {e.likes ? ` · ${e.likes} likes` : ''}
+              {e.url ? (
+                <>
+                  {' · '}
+                  <a href={e.url} target="_blank" rel="noopener noreferrer nofollow">open</a>
+                </>
+              ) : null}
+            </span>
+          </div>
+          {onDrop ? (
+            <button type="button" className="qs-scout__drop" onClick={() => onDrop(e.id)} aria-label={`Leave out: ${e.text.slice(0, 60)}`} title="Leave this out from now on">
+              <Icon name="x" size={14} />
+            </button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
-function scoutLoadPrompt(): string {
-  try {
-    return window.localStorage.getItem(QS_SCOUT_PROMPT_KEY) || '';
-  } catch {
-    return '';
-  }
-}
+export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
+  const { desk, busy, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
+  const [feeling, setFeeling] = React.useState(desk.feeling);
+  const [ask, setAsk] = React.useState('');
+  const [picked, setPicked] = React.useState<[number, number]>([0, 0]);
+  const [confirmSend, setConfirmSend] = React.useState(false);
+  const [sendFailed, setSendFailed] = React.useState(false);
+  const [copied, copy] = useCopied();
+  const [earlier] = React.useState(oldPrompt);
 
-function scoutSavePrompt(v: string) {
-  try {
-    window.localStorage.setItem(QS_SCOUT_PROMPT_KEY, v);
-  } catch {
-    /* ignore */
-  }
-}
+  const version = currentVersion(desk);
+  const words = countWords(desk.script);
+  const blocked = finalizeBlock(desk.title, desk.script);
+  const [from, to] = picked;
+  const passage = to > from && to <= desk.script.length ? desk.script.slice(from, to) : '';
+  const posts = desk.research?.evidence.filter((e) => e.date) || [];
+  const typed = desk.research?.evidence.filter((e) => !e.date) || [];
+  const trend = desk.research?.trend;
 
-export function ScoutPage() {
-  const [seeds, setSeeds] = React.useState<string[]>(scoutLoadSeeds);
-  const [seedDraft, setSeedDraft] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState('');
-  const [result, setResult] = React.useState<ScoutHarvestResult | null>(null);
-  const [copied, setCopied] = React.useState(false);
-  const [prompt, setPrompt] = React.useState(scoutLoadPrompt);
-  const [synthBusy, setSynthBusy] = React.useState(false);
-  const [synth, setSynth] = React.useState<ScoutSynthResult | null>(null);
-  const [synthCopied, setSynthCopied] = React.useState(false);
+  // A changed script has new positions: an old selection would hit the wrong lines.
+  React.useEffect(() => {
+    setPicked([0, 0]);
+    setConfirmSend(false);
+  }, [desk.current, desk.script]);
 
-  const [clearArmed, setClearArmed] = React.useState(false);
-  const clearTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [prevPrompt, setPrevPrompt] = React.useState(scoutLoadPrevPrompt);
-
-  function addSeed() {
-    const s = seedDraft.trim();
-    if (!s) return;
-    if (seeds.length >= 4) {
-      setError('Four seed phrases is the cap.');
-      return;
-    }
-    const next = [...seeds, s];
-    setSeeds(next);
-    scoutSaveSeeds(next);
-    setSeedDraft('');
-    setError('');
+  function go() {
+    const f = feeling.trim();
+    if (f) void store.start(f);
   }
 
-  function removeSeed(i: number) {
-    const next = seeds.filter((_, j) => j !== i);
-    setSeeds(next);
-    scoutSaveSeeds(next);
+  async function change(instruction: string) {
+    const before = store.getState().desk.current;
+    await store.revise(instruction, passage.trim() ? from : 0, passage.trim() ? to : 0);
+    if (store.getState().desk.current !== before) setAsk('');
   }
 
-  function updatePrompt(v: string) {
-    setPrompt(v);
-    scoutSavePrompt(v);
+  function drop(id: number) {
+    store.updateDesk((d) => d.research
+      ? { ...d, research: { ...d.research, evidence: d.research.evidence.filter((e) => e.id !== id) } }
+      : d);
   }
 
-  function clearPrompt() {
-    if (!clearArmed) {
-      setClearArmed(true);
-      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-      clearTimerRef.current = setTimeout(() => setClearArmed(false), 3000);
-      return;
-    }
-    if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-    setClearArmed(false);
-    scoutSavePrevPrompt(prompt);
-    setPrevPrompt(prompt);
-    updatePrompt('');
-  }
-
-  function restorePrevPrompt() {
-    if (prevPrompt) updatePrompt(prevPrompt);
-  }
-
-  function synthesize() {
-    if (!result || !prompt.trim() || synthBusy) return;
-    setSynthBusy(true);
-    setError('');
-    setSynth(null);
-    api
-      .scoutSynthesize({ material: result.material, prompt })
-      .then((d) => setSynth(d))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Synthesis failed.'))
-      .finally(() => setSynthBusy(false));
-  }
-
-  function copySynth() {
-    if (!synth) return;
-    navigator.clipboard.writeText(synth.result).then(() => {
-      setSynthCopied(true);
-      setTimeout(() => setSynthCopied(false), 2000);
+  function finalize() {
+    store.updateDesk((d) => {
+      const kept = keepEdits(d);
+      return {
+        ...addVersion(kept, {
+          title: kept.title, script: kept.script, label: 'Final',
+          problems: currentVersion(kept)?.problems || [], writer: currentVersion(kept)?.writer || '',
+        }),
+        final: true,
+      };
     });
   }
 
-  function downloadSynth() {
-    if (!synth) return;
-    const blob = new Blob([synth.result], { type: 'text/markdown' });
+  function send() {
+    if (!confirmSend && promoteHasWork(window.localStorage)) {
+      setConfirmSend(true);
+      return;
+    }
+    if (sendToPromote(desk.title, desk.script, window.localStorage)) onNavigate('promote');
+    else setSendFailed(true);
+  }
+
+  function download() {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'scout-findings.md';
-    document.body.appendChild(a);
+    a.href = URL.createObjectURL(new Blob([forPromote(desk.title, desk.script)], { type: 'text/plain' }));
+    a.download = `${(desk.title || 'scout-script').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}.txt`;
     a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-
-  function harvest() {
-    if (!seeds.length || busy) return;
-    setBusy(true);
-    setError('');
-    setCopied(false);
-    api
-      .scoutHarvest({ sources: [], seeds })
-      .then((d) => setResult(d))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Harvest failed.'))
-      .finally(() => setBusy(false));
-  }
-
-  function copyMaterial() {
-    if (!result) return;
-    navigator.clipboard.writeText(result.material).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  }
-
-  function downloadMaterial() {
-    if (!result) return;
-    const blob = new Blob([result.material], { type: 'text/markdown' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'scout-material.md';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   return (
-    <div className="qs-page">
-      <p className="qs-lead">
-        What are people actually asking right now? Scout gathers recurring search questions from
-        your seed phrases and distills them into research material.
-      </p>
+    <div className="qs-page qs-page--desk">
+      <p className="qs-lead">Start from a feeling. Leave with a script.</p>
 
-      <div className="qs-thumbrow">
-        <label className="qs-thumblabel">Seeds</label>
-        <div className="qs-groundrow" style={{ flexWrap: 'wrap', marginTop: 0 }}>
-          {seeds.map((s, i) => (
-            <span
-              key={i}
-              className="qs-pill qs-pill--on"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              {s}
-              <button
-                type="button"
-                aria-label={`Remove ${s}`}
-                onClick={() => removeSeed(i)}
-                style={{
-                  background: 'none',
-                  border: 0,
-                  color: 'inherit',
-                  cursor: 'pointer',
-                  padding: 0,
-                  display: 'inline-flex',
-                }}
-              >
-                <Icon name="x" size={12} />
-              </button>
-            </span>
-          ))}
-          <input
-            className="qs-input"
-            style={{ maxWidth: '220px' }}
-            value={seedDraft}
-            placeholder={seeds.length ? 'add another' : 'e.g. feeling stuck'}
-            onChange={(e) => setSeedDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') addSeed();
-            }}
-          />
-          <button type="button" className="qs-payoff__again" onClick={addSeed}>
-            Add
+      <div className="qs-pills" role="group" aria-label="Feelings">
+        {FEELINGS.map((f) => (
+          <button key={f} type="button" disabled={!!busy} aria-pressed={feeling === f}
+            className={`qs-pill${feeling === f ? ' qs-pill--on' : ''}`} onClick={() => setFeeling(f)}>
+            {f}
           </button>
-        </div>
+        ))}
       </div>
-      <p className="qs-quiethint" style={{ margin: '0 0 var(--space-4)' }}>
-        Seed phrases expand into lived reader questions across reflective, practical, and essay
-        angles — ready for your editorial prompt.
+      <div className="qs-scout__start">
+        <input className="qs-input" value={feeling} maxLength={60} disabled={!!busy} aria-label="A feeling"
+          placeholder="or type your own" onChange={(e) => setFeeling(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !busy) go(); }} />
+        <Button variant={desk.script ? 'secondary' : 'primary'} disabled={!!busy || !feeling.trim()} onClick={go}>
+          Research and write
+        </Button>
+      </div>
+      <p className="qs-quiethint" role="status" aria-live="polite">
+        {busy || (desk.script ? 'A new run adds a version. Nothing here is lost.' : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
       </p>
-
-      <div
-        className="qs-actionrow"
-        style={{ justifyContent: 'flex-start', gap: 'var(--space-3)' }}
-      >
-        <button
-          type="button"
-          className="qs-payoff__again"
-          onClick={harvest}
-          disabled={busy || !seeds.length}
-        >
-          <Icon name="search" size={13} />
-          {busy ? 'Harvesting…' : 'Harvest this week'}
-        </button>
-      </div>
-
       {error ? (
-        <p className="qs-note">
-          <Icon name="circle-alert" size={16} />
-          <span>{error}</span>
-        </p>
+        <p className="qs-note" role="alert"><Icon name="circle-alert" size={16} /><span>{error}</span></p>
+      ) : null}
+      {unsaved ? (
+        <p className="qs-note" role="alert"><Icon name="circle-alert" size={16} /><span>This browser won’t save your work. Copy the script before you close the page.</span></p>
       ) : null}
 
-      {result ? (
-        <div style={{ marginTop: 'var(--space-6)' }}>
-          <p className="qs-quiethint">
-            {result.post_count ? `${result.post_count} conversations · ` : ''}
-            {result.suggestion_count ? `${result.suggestion_count} search suggestions · ` : ''}
-            {result.word_count} words
-            {result.errors && result.errors.length
-              ? ` · some sources failed: ${result.errors.join(', ')}`
-              : ''}
-          </p>
-          <div
-            className="qs-actionrow"
-            style={{ justifyContent: 'flex-start', gap: 'var(--space-3)', margin: 'var(--space-3) 0' }}
-          >
-            <button type="button" className="qs-payoff__again" onClick={copyMaterial}>
-              <Icon name="copy" size={13} />
-              {copied ? 'Copied' : 'Copy material'}
-            </button>
-            <button type="button" className="qs-payoff__again" onClick={downloadMaterial}>
-              <Icon name="download" size={13} />
-              Download .md
-            </button>
-          </div>
-          <div
-            className="qs-thumbrow"
-            style={{ alignItems: 'flex-start', marginTop: 'var(--space-5)' }}
-          >
-            <label className="qs-thumblabel" style={{ paddingTop: '10px' }}>
-              Prompt
-            </label>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <textarea
-                className="qs-input qs-scout__prompt"
-                rows={7}
-                value={prompt}
-                placeholder="Paste your editorial research prompt here. It stays in your browser."
-                onChange={(e) => updatePrompt(e.target.value)}
-              />
-              {!prompt.trim() ? (
-                <div
-                  className="qs-groundrow"
-                  style={{ gap: 'var(--space-3)', marginTop: 'var(--space-2)', flexWrap: 'wrap' }}
-                >
-                  <button
-                    type="button"
-                    className="qs-payoff__again"
-                    onClick={() => updatePrompt(QS_SCOUT_STARTER_PROMPT)}
-                  >
-                    <Icon name="sparkles" size={13} />
-                    Load a starter prompt
-                  </button>
-                  {prevPrompt ? (
-                    <button
-                      type="button"
-                      className="qs-payoff__again"
-                      onClick={restorePrevPrompt}
-                    >
-                      Restore previous prompt
-                    </button>
+      {desk.script || desk.research ? (
+        <div className="qs-scout__desk">
+          <div>
+            {desk.versions.length ? (
+              <>
+                {version?.angle ? <p className="qs-scout__angle">The angle: {version.angle.contradiction}</p> : null}
+                <input className="qs-input qs-scout__title" value={desk.title} readOnly={!!busy} aria-label="Title" placeholder="Title"
+                  onChange={(e) => store.updateDesk((d) => ({ ...d, title: e.target.value, final: false }))} />
+                <textarea className={`qs-input qs-scout__script${desk.final ? ' qs-scout__script--final' : ''}`} value={desk.script}
+                  readOnly={!!busy} aria-label="Script" spellCheck
+                  onChange={(e) => store.updateDesk((d) => ({ ...d, script: e.target.value, final: false }))}
+                  onSelect={(e) => setPicked([e.currentTarget.selectionStart, e.currentTarget.selectionEnd])} />
+                <div className="qs-scout__bar">
+                  <span className={`qs-scout__count${words < SCOUT_MIN || words > SCOUT_MAX ? ' qs-scout__count--off' : ''}`}>
+                    {words} words{words && words < SCOUT_MIN ? ` · under ${SCOUT_MIN}` : ''}
+                  </span>
+                  {hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
+                  {version?.writer === 'backup' && !hasEdits(desk) ? (
+                    <span className="qs-scout__count qs-scout__count--off">written by the backup AI, so expect it to be weaker</span>
                   ) : null}
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="qs-payoff__again"
-                  style={{ marginTop: 'var(--space-2)' }}
-                  onClick={clearPrompt}
-                  aria-label={clearArmed ? 'Confirm starting a new prompt' : 'Start a new prompt'}
-                >
-                  <Icon name="x" size={13} />
-                  {clearArmed ? 'Start fresh?' : 'New prompt'}
+                {version?.problems.length && !hasEdits(desk) ? (
+                  <ul className="qs-scout__problems">{version.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+                ) : null}
+
+                <div className="qs-scout__bar">
+                  <input className="qs-input" value={ask} maxLength={900} disabled={!!busy} aria-label="What to change"
+                    placeholder={passage.trim() ? 'What should these lines do?' : 'What should change? e.g. colder, less about work'}
+                    onChange={(e) => setAsk(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && ask.trim().length > 1 && !busy) void change(ask.trim()); }} />
+                  <Button disabled={!!busy || ask.trim().length < 2 || !desk.script.trim()} onClick={() => void change(ask.trim())}>
+                    {passage.trim() ? 'Rewrite these lines' : 'Revise'}
+                  </Button>
+                </div>
+                <div className="qs-scout__bar">
+                  {passage.trim() ? (
+                    <span className="qs-scout__count">Only the {countWords(passage)} words you selected will change</span>
+                  ) : (
+                    <>
+                      <button type="button" className="qs-pill" disabled={!!busy || !desk.research?.evidence.length} onClick={() => void store.differentAngle()}>Different angle</button>
+                      {QUICK.map(([label, say]) => (
+                        <button key={label} type="button" className="qs-pill" disabled={!!busy || !desk.script.trim()} onClick={() => void change(say)}>{label}</button>
+                      ))}
+                    </>
+                  )}
+                </div>
+
+                <div className="qs-scout__bar">
+                  {desk.final ? (
+                    <>
+                      <Button variant="primary" disabled={!!busy} onClick={send}>
+                        {confirmSend ? 'Yes, replace it' : 'Send to Promote'}
+                      </Button>
+                      <Button disabled={!!busy} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
+                      <Button disabled={!!busy} onClick={download}>Download</Button>
+                      <span className="qs-quiethint">
+                        {confirmSend ? 'Promote already holds a script or shot list. Sending replaces it.' : 'Final. Editing opens it again.'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="primary" disabled={!!busy || !!blocked} onClick={finalize}>Finalize</Button>
+                      <span className="qs-quiethint">{blocked || 'Read it once out loud first. The checks can’t judge whether it’s true.'}</span>
+                    </>
+                  )}
+                </div>
+                {sendFailed ? <p className="qs-note" role="alert">This browser wouldn’t hand the script over. Copy it and paste it into Promote.</p> : null}
+              </>
+            ) : (
+              <p className="qs-quiethint">{busy ? 'Your draft will appear here.' : 'The research is in, but there is no draft yet.'}</p>
+            )}
+            {!busy && desk.research && !desk.versions.length ? (
+              <Button variant="primary" onClick={() => void store.differentAngle()}>Write the draft</Button>
+            ) : null}
+
+            <details style={{ marginTop: 'var(--space-8)' }}>
+              <summary className="qs-quiethint" style={{ cursor: 'pointer' }}>House style (optional)</summary>
+              <textarea className="qs-input" rows={5} maxLength={6000} value={desk.houseStyle} aria-label="House style"
+                style={{ marginTop: 'var(--space-3)', fontSize: '1rem' }}
+                placeholder="Anything every script should follow. Used from the next draft on."
+                onChange={(e) => store.updateDesk((d) => ({ ...d, houseStyle: e.target.value }))} />
+              {earlier && !desk.houseStyle ? (
+                <button type="button" className="qs-payoff__again" onClick={() => store.updateDesk((d) => ({ ...d, houseStyle: earlier.slice(0, 6000) }))}>
+                  Bring in my old Scout prompt
                 </button>
-              )}
-            </div>
-          </div>
-          <div
-            className="qs-actionrow"
-            style={{ justifyContent: 'flex-start', gap: 'var(--space-3)' }}
-          >
-            <button
-              type="button"
-              className="qs-payoff__again"
-              onClick={synthesize}
-              disabled={synthBusy || !prompt.trim()}
-            >
-              <Icon name="feather" size={13} />
-              {synthBusy ? 'Thinking…' : 'Find this week’s questions'}
-            </button>
-          </div>
-          {synth ? (
-            <div style={{ marginTop: 'var(--space-5)' }}>
-              {synth.material_truncated ? (
-                <p className="qs-quiethint">
-                  Material was trimmed to fit — the loudest questions made the cut.
-                </p>
               ) : null}
-              <div
-                className="qs-actionrow"
-                style={{
-                  justifyContent: 'flex-start',
-                  gap: 'var(--space-3)',
-                  margin: 'var(--space-2) 0',
-                }}
-              >
-                <button type="button" className="qs-payoff__again" onClick={copySynth}>
-                  <Icon name="copy" size={13} />
-                  {synthCopied ? 'Copied' : 'Copy findings'}
-                </button>
-                <button type="button" className="qs-payoff__again" onClick={downloadSynth}>
-                  <Icon name="download" size={13} />
-                  Download .md
-                </button>
-              </div>
-              <pre className="qs-scout__material qs-scout__findings">{synth.result}</pre>
-            </div>
-          ) : null}
-          <details style={{ marginTop: 'var(--space-5)' }}>
-            <summary className="qs-quiethint" style={{ cursor: 'pointer' }}>
-              Raw material ({result.word_count} words)
-            </summary>
-            <pre className="qs-scout__material">{result.material}</pre>
-          </details>
+            </details>
+          </div>
+
+          <aside className="qs-scout__side" aria-label="Research and versions">
+            {desk.versions.length > 1 ? (
+              <section>
+                <h3>Versions</h3>
+                <ul className="qs-scout__list" style={{ maxHeight: '24vh' }}>
+                  {[...desk.versions].reverse().map((v) => (
+                    <li key={v.id}>
+                      <button type="button" className="qs-scout__version" disabled={!!busy} aria-current={v.id === desk.current}
+                        onClick={() => store.updateDesk((d) => restore(d, v.id))}>
+                        {v.label}
+                        <span className="qs-scout__meta">{countWords(v.script)} words · {new Date(v.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {desk.research ? (
+              <>
+                {trend ? (
+                  <section>
+                    <h3>Readers this week</h3>
+                    <p className="qs-quiethint">
+                      {trend.change_pct === 0 ? 'Level with' : `${Math.abs(trend.change_pct)}% ${trend.change_pct > 0 ? 'more' : 'fewer'} than`} last week for{' '}
+                      <a href={trend.url} target="_blank" rel="noopener noreferrer">“{trend.article}” on Wikipedia</a> ({trend.this_week.toLocaleString()} reads).
+                    </p>
+                  </section>
+                ) : null}
+                {desk.research.terms.length ? (
+                  <section>
+                    <h3>Words that keep coming up</h3>
+                    <p className="qs-quiethint">{desk.research.terms.map((t) => `${t.term} (${t.count})`).join(' · ')}</p>
+                  </section>
+                ) : null}
+                <section>
+                  <h3>Posted since {desk.research.since} ({posts.length})</h3>
+                  <EvidenceList items={posts} onDrop={busy ? undefined : drop} />
+                </section>
+                <section>
+                  <h3>Typed into search bars ({typed.length})</h3>
+                  <p className="qs-quiethint">What people type. Search engines don’t say when, or how often.</p>
+                  <EvidenceList items={typed} onDrop={busy ? undefined : drop} />
+                </section>
+                <p className="qs-quiethint">
+                  Kept {desk.research.evidence.length} of {desk.research.gathered} found.
+                  {desk.research.errors.length ? ` Not available this time: ${desk.research.errors.join(', ')}.` : ''}
+                </p>
+              </>
+            ) : null}
+          </aside>
         </div>
       ) : null}
     </div>

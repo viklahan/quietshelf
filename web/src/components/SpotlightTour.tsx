@@ -63,9 +63,9 @@ const TOUR_STEPS: TourStep[] = [
     tab: 'scout',
     selector: '.qs-page',
     chapter: '06. Scout Studio',
-    title: 'Listen to reader questions before you write',
-    body: 'Harvest structured reader-question briefs around up to four topic seeds, refine your custom editorial prompt, and synthesize clear angle findings you can copy or download as Markdown.',
-    tip: 'Your custom editorial prompt is remembered locally between sessions.',
+    title: 'Start from a feeling, leave with a script',
+    body: 'Pick a feeling. Scout reads how people are living with it this week, finds an angle, and drafts 800 to 1,000 words. Revise until it is right, finalize it, and send it to Promote.',
+    tip: 'Select a few lines first and only those lines are rewritten. Every version is kept.',
   },
   {
     id: 'help',

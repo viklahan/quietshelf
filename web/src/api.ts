@@ -3,8 +3,6 @@ import type {
   CoverSuggestion,
   FootageClip,
   RawSegment,
-  ScoutHarvestResult,
-  ScoutSynthResult,
   StoryMapData,
   StoryPromptsData,
   ThemeInfo,
@@ -25,6 +23,7 @@ async function friendlyError(resp: Response, fallback: string): Promise<HttpErro
   let data: { message?: string; detail?: string; error?: string } | null = null;
   try {
     data = (await resp.json()) as { message?: string; detail?: string; error?: string };
+    if (Array.isArray(data.detail)) data.detail = (data.detail as { msg?: string }[])[0]?.msg?.replace(/^Value error, /, '');
     msg = data.message || data.detail || fallback;
   } catch {
     /* non-JSON body */
@@ -340,36 +339,37 @@ export async function storymapImagine(params: {
   return (await resp.json()) as StoryMapData | StoryPromptsData;
 }
 
-export async function scoutHarvest(params: {
-  sources: string[];
-  seeds: string[];
-}): Promise<ScoutHarvestResult> {
-  const resp = await apiFetch(
-    '/api/scout/harvest',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
-    },
-  );
-  if (!resp.ok) throw await friendlyError(resp, 'Harvest failed.');
-  return (await resp.json()) as ScoutHarvestResult;
-}
-
-export async function scoutSynthesize(params: {
-  material: string;
-  prompt: string;
-}): Promise<ScoutSynthResult> {
-  const resp = await apiFetch(
-    '/api/scout/synthesize',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
-    },
-  );
-  if (!resp.ok) throw await friendlyError(resp, 'Synthesis failed.');
-  return (await resp.json()) as ScoutSynthResult;
+/** Run one Scout step. Resolves with its result, reporting progress on the way. */
+export async function scoutStream<T>(
+  step: 'research' | 'script' | 'revise',
+  body: unknown,
+  onProgress: (message: string) => void,
+): Promise<T> {
+  const resp = await apiFetch(`/api/scout/${step}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) throw await friendlyError(resp, 'Scout is unavailable right now.');
+  if (!resp.body) throw new Error('Stream unavailable.');
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      const evt = JSON.parse(line.slice(6)) as { type: string; message?: string; result?: T };
+      if (evt.type === 'progress') onProgress(evt.message || '');
+      else if (evt.type === 'done') return evt.result as T;
+      else throw new Error(evt.message || 'Scout stopped early.');
+    }
+  }
+  throw new Error('The connection ended before Scout finished. Your work is safe; try again.');
 }
 
 export interface HealthInfo {

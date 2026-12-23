@@ -105,7 +105,7 @@ export function App() {
   else if (tab === 'blurb') view = <BlurbPage />;
   else if (tab === 'promote') view = <PromotePage />;
   else if (tab === 'storymap') view = <StoryMapPage />;
-  else if (tab === 'scout') view = <ScoutPage />;
+  else if (tab === 'scout') view = <ScoutPage onNavigate={navigateTo} />;
   else if (tab === 'help') {
     view = <HelpPage onNavigate={navigateTo} onStartTour={() => setTourOpen(true)} />;
   } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} />;
