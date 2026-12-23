@@ -88,6 +88,7 @@ export function MakePage() {
   const [exportAsk, setExportAsk] = React.useState(0); // the main button on Video asks VideoStep for the MP4
   const [videoReady, setVideoReady] = React.useState(false);
   const [thumbnail, setThumbnail] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false); // an MP4 is being made: nothing may leave the Video step
   const scenesRef = React.useRef(s.scenes);
   scenesRef.current = s.scenes;
   const orientation = pexelsOrientation(s.shape) as '' | 'landscape' | 'portrait' | 'square';
@@ -126,6 +127,7 @@ export function MakePage() {
   }
 
   function newPiece() {
+    if (exporting) return;
     stopStream();
     setHeldText(null);
     setAskNew(false);
@@ -221,7 +223,7 @@ export function MakePage() {
                     type="button"
                     className={`qs-make__step qs-make__step--${state}`}
                     aria-current={state === 'now' ? 'step' : undefined}
-                    disabled={st.id !== 'script' && !have}
+                    disabled={exporting || (st.id !== 'script' && !have)}
                     onClick={() => dispatch({ type: 'step', step: st.id })}
                   >
                     <span className="qs-make__stepnum" aria-hidden="true">
@@ -238,7 +240,11 @@ export function MakePage() {
           <Button size="lg" disabled={!canGo} onClick={onMain}>
             {main.label}
           </Button>
-          {main.why ? <p className="qs-make__why">{main.why}</p> : null}
+          {exporting ? (
+            <p className="qs-make__why">Making your video — Cancel to change anything</p>
+          ) : main.why ? (
+            <p className="qs-make__why">{main.why}</p>
+          ) : null}
         </div>
       </div>
 
@@ -377,11 +383,12 @@ export function MakePage() {
             dispatch={dispatch}
             exportAsk={exportAsk}
             onReady={setVideoReady}
+            onExporting={setExporting}
           />
         )}
       </div>
 
-      <ExtrasDrawer scenes={s.scenes} title={s.title} voice={s.voice} onThumbnail={() => setThumbnail(true)} />
+      <ExtrasDrawer scenes={s.scenes} title={s.title} voice={s.voice} locked={exporting} onThumbnail={() => setThumbnail(true)} />
     </div>
   );
 }

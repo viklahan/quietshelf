@@ -31,6 +31,7 @@ export function VideoStep({
   dispatch,
   exportAsk,
   onReady,
+  onExporting,
 }: {
   scenes: ShotListCard[];
   selected: number;
@@ -42,6 +43,7 @@ export function VideoStep({
   dispatch: React.Dispatch<FlowAction>;
   exportAsk: number; // goes up each time the main button asks for the MP4
   onReady: (ready: boolean) => void; // an MP4 can be started now
+  onExporting: (on: boolean) => void; // an MP4 is being made: the page must not unmount this step
 }) {
   const key = sceneVoiceKey(scenes, voice);
   const [narration, setNarration] = React.useState<Narration | null>(null);
@@ -124,6 +126,20 @@ export function VideoStep({
   const exporting = progress >= 0;
   const ready = !!narration && !exporting;
   React.useEffect(() => onReady(ready), [ready, onReady]);
+  React.useEffect(() => {
+    onExporting(exporting);
+    if (!exporting) return undefined;
+    // Closing or reloading the tab would throw the render away: the browser asks first.
+    const hold = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', hold);
+    return () => {
+      window.removeEventListener('beforeunload', hold);
+      onExporting(false);
+    };
+  }, [exporting, onExporting]);
 
   function seek(t: number) {
     const a = audioRef.current;

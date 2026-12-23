@@ -48,7 +48,12 @@ it. Promote is unchanged and still the tab.
   the old Promote video panel.
 - Time until every scene showed clips, one run each on the live LLM:
   lighthouse sample: `#make` 7.6s vs `#promote` 9.7s. 979-word
-  stranger-shaped script: 11.8s vs 17.9s.
+  stranger-shaped script: 11.8s vs 17.9s. Rough: each run split the script
+  differently (13 vs 17 scenes; 37 vs 29).
+- Measured export (the 979-word script, 38 scenes): a 466.5s video, 1280×720,
+  216 MB, about 66s to render. Chrome on the Legion only.
+- While an MP4 is being made, the step bar and the thumbnail tool are locked and
+  closing the tab asks first. Cancel is the way out.
 - Not yet: Upload to YouTube (waits on its spike; the step says "Upload to YouTube
   is coming."), and the swap (Promote tab -> the new flow, old page code deleted).
 

@@ -26,11 +26,13 @@ export function ExtrasDrawer({
   scenes,
   title,
   voice,
+  locked,
   onThumbnail,
 }: {
   scenes: ShotListCard[];
   title: string;
   voice: string;
+  locked: boolean; // an MP4 is being made: the thumbnail tool would replace the page and end it
   onThumbnail: () => void;
 }) {
   const [note, setNote] = React.useState('');
@@ -91,7 +93,7 @@ export function ExtrasDrawer({
           <Icon name="mic" size={13} />
           The voice on its own (.wav)
         </button>
-        <button type="button" className="qs-payoff__again" disabled={!have} onClick={onThumbnail}>
+        <button type="button" className="qs-payoff__again" disabled={!have || locked} title={locked ? 'Making your video — Cancel to change anything' : undefined} onClick={onThumbnail}>
           <Icon name="image" size={13} />
           Make a thumbnail
         </button>
