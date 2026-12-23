@@ -4,7 +4,16 @@ import { loadLastMap, mapFitsText } from '../../components/SharedUi';
 import * as api from '../../api';
 import { pexelsOrientation, toCard } from '../../make/cards';
 import { cacheKey, putClips } from '../../make/footageCache';
-import { FLOW_KEY, flowReducer, loadFlow, mainButton, saveFlow, type Step } from '../../make/flowState';
+import {
+  countWords,
+  FLOW_KEY,
+  flowReducer,
+  loadFlow,
+  MAKE_MAX_WORDS,
+  mainButton,
+  saveFlow,
+  type Step,
+} from '../../make/flowState';
 import { orderChunks } from '../../make/scenes';
 import { cleanCastings, safeHttpUrl, type Castings } from '../../safeUrl';
 import type { ShotListCard } from '../../types';
@@ -84,6 +93,9 @@ export function MakePage() {
   const [, tick] = React.useState(0);
   const streamRef = React.useRef<(() => void) | null>(null);
   const bufferRef = React.useRef<Record<number, ShotListCard[]>>({});
+  const beforeRef = React.useRef<ShotListCard[]>([]); // the set a re-run replaces, kept until its first chunk lands
+  const keepRef = React.useRef<ShotListCard[]>([]); // its picks, waiting for their scene text to come back
+  const [askNew, setAskNew] = React.useState(false);
   const scenesRef = React.useRef(s.scenes);
   scenesRef.current = s.scenes;
   const orientation = pexelsOrientation(s.shape) as '' | 'landscape' | 'portrait' | 'square';
@@ -124,13 +136,25 @@ export function MakePage() {
   function newPiece() {
     stopStream();
     setHeldText(null);
+    setAskNew(false);
     setError('');
     dispatch({ type: 'reset' });
+  }
+
+  /** The stream ended short (error or Stop): keep what arrived, or put back the set it was replacing. */
+  function stoppedShort() {
+    if (Object.keys(bufferRef.current).length === 0 && beforeRef.current.length) {
+      dispatch({ type: 'scenes', cards: beforeRef.current });
+    }
+    dispatch({ type: 'mapFail' });
   }
 
   function findScenes() {
     const grounding = s.grounded && storyMap && mapFitsText(storyMap, s.script) ? storyMap : null;
     stopStream();
+    beforeRef.current = s.scenes;
+    keepRef.current = s.scenes.filter((c) => c.clip);
+    setAskNew(false);
     bufferRef.current = {};
     setError('');
     dispatch({ type: 'mapStart' });
@@ -149,7 +173,8 @@ export function MakePage() {
         onChunk(segs, done, total, chunkIndex) {
           const first = Object.keys(bufferRef.current).length === 0;
           bufferRef.current[chunkIndex] = segs.map(toCard);
-          const o = orderChunks(bufferRef.current, total, scenesRef.current);
+          const o = orderChunks(bufferRef.current, total, scenesRef.current.concat(keepRef.current));
+          keepRef.current = keepRef.current.filter((k) => !o.cards.some((c) => c.excerpt === k.excerpt));
           scenesRef.current = o.cards;
           dispatch({ type: 'scenes', cards: o.cards });
           if (first) dispatch({ type: 'step', step: 'scenes' });
@@ -164,7 +189,7 @@ export function MakePage() {
           streamRef.current = null;
           setRun(null);
           const got = Object.keys(bufferRef.current).length > 0;
-          dispatch({ type: 'mapFail' });
+          stoppedShort();
           setError(
             got
               ? `${msg || 'Finding scenes stopped early.'} The scenes here are what arrived; the rest of the script wasn't read.`
@@ -255,13 +280,45 @@ export function MakePage() {
           <span>{error}</span>
         </p>
       ) : null}
+      {s.partial && !s.mapping && (s.step === 'script' || s.step === 'scenes') ? (
+        <p className="qs-make__ask qs-make__ask--bar" role="status">
+          <span>These scenes cover part of your script.</span>
+          {askNew ? (
+            <>
+              <span>Clear everything?</span>
+              <button type="button" className="qs-payoff__again" onClick={newPiece}>
+                Yes
+              </button>
+              <button type="button" className="qs-payoff__again" onClick={() => setAskNew(false)}>
+                Keep
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="qs-payoff__again" disabled={countWords(s.script) > MAKE_MAX_WORDS} onClick={findScenes}>
+                Find the rest
+              </button>
+              <button type="button" className="qs-payoff__again" onClick={() => setAskNew(true)}>
+                Start over
+              </button>
+            </>
+          )}
+        </p>
+      ) : null}
       {run ? (
         <p className="qs-make__progress" role="status">
           <span className="qs-deal--pending__lamp" aria-hidden="true" />
           {run.total ? `Finding scenes — part ${Math.min(run.done + 1, run.total)} of ${run.total}` : 'Reading your piece…'}
           {' · '}
           {clock(Date.now() - run.started)}
-          <button type="button" className="qs-payoff__again" onClick={() => { stopStream(); dispatch({ type: 'mapFail' }); }}>
+          <button
+            type="button"
+            className="qs-payoff__again"
+            onClick={() => {
+              stopStream();
+              stoppedShort();
+            }}
+          >
             Stop
           </button>
         </p>

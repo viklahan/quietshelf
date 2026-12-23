@@ -323,3 +323,46 @@ def test_map_fail_stops_mapping_and_keeps_what_arrived():
               "let b = m.flowReducer({...m.initialFlow(), mapping:true, script:'x'}, {type:'mapFail'});"
               "return [[a.mapping, a.scenes.length, a.step], [b.mapping, b.step, b.script, m.mainButton(b).label]]")
     assert r == [[False, 1, "scenes"], [False, "script", "x", "Find my scenes"]]
+
+
+# --- fix round 1 -------------------------------------------------------------
+
+def test_partial_flag_set_by_map_fail_persisted_and_cleared():
+    r = _node(f"""const C = {CARD};
+      const R = m.flowReducer; const base = {{...m.initialFlow(), mapping:true, scenes:[C(1)], step:'scenes'}};
+      const p = R(base, {{type:'mapFail'}});
+      const back = m.loadFlow(m.saveFlow(p));
+      const none = R({{...m.initialFlow(), mapping:true}}, {{type:'mapFail'}});
+      const cleared = [R(p, {{type:'mapDone', title:''}}), R(p, {{type:'mapStart'}}),
+                       R(p, {{type:'script', text:'x'}}), R(p, {{type:'reset'}})].map(x => x.partial);
+      const garbage = m.loadFlow(JSON.stringify({{version:1, state:{{partial:true, scenes:[]}}}})).partial;
+      return [p.partial, back.partial, none.partial, cleared, garbage];""")
+    assert r == [True, True, False, [False, False, False, False], False]
+
+
+def test_main_button_offers_find_my_scenes_again_when_partial():
+    r = _node(f"""const C = {CARD}; const W = {WORDS};
+      const s = {{...m.initialFlow(), script: W(300), scenes:[C(1)], step:'script'}};
+      const a = m.mainButton({{...s, partial:true}}); const b = m.mainButton(s);
+      return [[a.label, a.to, a.disabled], [b.label, b.to]];""")
+    assert r == [["Find my scenes", "map", False], ["Next: Scenes →", "scenes"]]
+
+
+def test_scenes_action_keeps_the_open_scene_when_earlier_chunks_land():
+    # Chunks land in completion order and the list is renumbered, so position and
+    # index both shift; the writer's open scene must stay open.
+    r = _node(f"""const C = {CARD};
+      let s = {{...m.initialFlow(), scenes:[C(1,{{excerpt:'c'}}), C(2,{{excerpt:'d'}})], selected:1, step:'scenes'}};
+      s = m.flowReducer(s, {{type:'scenes', cards:[C(1,{{excerpt:'a'}}), C(2,{{excerpt:'b'}}), C(3,{{excerpt:'c'}}), C(4,{{excerpt:'d'}})]}});
+      const a = [s.selected, s.scenes[s.selected].excerpt];
+      s = m.flowReducer(s, {{type:'scenes', cards:[C(1,{{excerpt:'x'}}), C(2,{{excerpt:'y'}})]}});
+      return [a, s.selected];""")
+    assert r == [[3, "d"], 1]
+
+
+def test_map_fail_does_not_pull_the_writer_back():
+    r = _node(f"const C = {CARD};"
+              "const a = m.flowReducer({...m.initialFlow(), mapping:true, scenes:[C(1)], step:'voice'}, {type:'mapFail'});"
+              "const b = m.flowReducer({...m.initialFlow(), mapping:true, scenes:[], step:'scenes'}, {type:'mapFail'});"
+              "return [a.step, b.step]")
+    assert r == ["voice", "script"]

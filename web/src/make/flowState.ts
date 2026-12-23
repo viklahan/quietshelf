@@ -10,6 +10,7 @@ export interface FlowState {
   title: string;
   scenes: ShotListCard[];
   mapping: boolean;
+  partial: boolean; // the scenes cover only part of the script (the stream stopped short)
   voice: string;
   voiceKey: string;
   step: Step;
@@ -46,6 +47,7 @@ export function initialFlow(): FlowState {
     title: '',
     scenes: [],
     mapping: false,
+    partial: false,
     voice: '',
     voiceKey: '',
     step: 'script',
@@ -111,7 +113,17 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
   switch (a.type) {
     case 'script':
       if (s.scenes.length > 0) {
-        return { ...s, script: a.text, title: '', scenes: [], mapping: false, voiceKey: '', step: 'script', selected: 0 };
+        return {
+          ...s,
+          script: a.text,
+          title: '',
+          scenes: [],
+          mapping: false,
+          partial: false,
+          voiceKey: '',
+          step: 'script',
+          selected: 0,
+        };
       }
       return { ...s, script: a.text };
     case 'shape':
@@ -119,21 +131,28 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
     case 'grounded':
       return { ...s, grounded: a.on };
     case 'mapStart':
-      return { ...s, mapping: true, scenes: [], voiceKey: '', selected: 0 };
-    case 'scenes':
-      return { ...s, scenes: a.cards, selected: clampSel(s.selected, a.cards.length) };
+      return { ...s, mapping: true, partial: false, scenes: [], voiceKey: '', selected: 0 };
+    case 'scenes': {
+      // Earlier chunks can land after later ones and the list is renumbered, so
+      // follow the open scene by its text; fall back to the same position.
+      const open = s.scenes[s.selected];
+      const at = open ? a.cards.findIndex((c) => c.excerpt === open.excerpt) : -1;
+      return { ...s, scenes: a.cards, selected: at >= 0 ? at : clampSel(s.selected, a.cards.length) };
+    }
     case 'mapDone':
       // Scenes may already be on screen while the stream runs: keep the writer's place.
       return {
         ...s,
         mapping: false,
+        partial: false,
         title: a.title,
         step: s.step === 'script' ? 'scenes' : s.step,
         selected: s.step === 'script' ? 0 : clampSel(s.selected, s.scenes.length),
       };
     case 'mapFail':
       // The stream stopped short (or was stopped): keep what arrived, if anything.
-      return { ...s, mapping: false, step: s.scenes.length > 0 ? 'scenes' : 'script' };
+      if (s.scenes.length === 0) return { ...s, mapping: false, partial: false, step: 'script', selected: 0 };
+      return { ...s, mapping: false, partial: true, step: s.step === 'script' ? 'scenes' : s.step };
     case 'pick':
       return {
         ...s,
@@ -193,6 +212,7 @@ export function loadFlow(raw: string | null): FlowState {
       title: typeof st.title === 'string' ? st.title : base.title,
       scenes,
       mapping: false,
+      partial: have && st.partial === true,
       voice: typeof st.voice === 'string' ? st.voice : base.voice,
       voiceKey: have && typeof st.voiceKey === 'string' ? st.voiceKey : base.voiceKey,
       step: have && STEPS.includes(st.step) ? st.step : base.step,
@@ -228,6 +248,7 @@ export function mainButton(s: FlowState): { label: string; to: Step | 'map' | nu
         };
       }
       if (s.mapping) return { label: 'Finding your scenes…', to: 'map', disabled: true, why: 'Working on it.' };
+      if (s.partial) return { label: 'Find my scenes', to: 'map', disabled: false, why: '' };
       if (s.scenes.length > 0) return { label: 'Next: Scenes →', to: 'scenes', disabled: false, why: '' };
       return { label: 'Find my scenes', to: 'map', disabled: false, why: '' };
     }
