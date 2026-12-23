@@ -11,8 +11,9 @@ from pathlib import Path
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
 
 from app import config
 from app.deps import footage_guard, guard
@@ -109,16 +110,18 @@ async def promote_extract(
     return {"text": text, "word_count": word_count}
 
 
-@router.get("/promote/footage")
-def promote_footage(
-    term: str = Query(..., max_length=100, pattern=r"\S"),
-    orientation: Literal["", "landscape", "portrait", "square"] = "",
-    page: int = Query(1, ge=1, le=100),
-    _: None = Depends(footage_guard),
-):
-    """One page of Pexels clips for a scene's search term."""
+class FootageRequest(BaseModel):
+    term: str = Field(..., max_length=100, pattern=r"\S")
+    orientation: Literal["", "landscape", "portrait", "square"] = ""
+    page: int = Field(1, ge=1, le=100)
+
+
+@router.post("/promote/footage")
+def promote_footage(body: FootageRequest, _: None = Depends(footage_guard)):
+    """One page of Pexels clips for a scene's search term. POST because terms
+    come from the manuscript, and access logs record query strings."""
     try:
-        return search_clips(term, orientation, page)
+        return search_clips(body.term, body.orientation, body.page)
     except FootageUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 

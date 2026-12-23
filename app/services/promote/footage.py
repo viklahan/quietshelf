@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app import config
+from app.ratelimit import RateLimiter
 
 logger = logging.getLogger("quietshelf.footage")
 
@@ -25,6 +26,8 @@ THUMB_QUERY = "auto=compress&cs=tinysrgb&fit=crop&w=400&h=225"
 CACHE_TTL_SECONDS = 6 * 3600.0
 CACHE_MAX = 512
 _TIMEOUT = 8.0
+# Whole-site ceiling on real Pexels calls, kept under their 200/hour default.
+_site_limiter = RateLimiter(limit=180)
 
 _cache: OrderedDict[tuple[str, str, int], tuple[float, dict]] = OrderedDict()
 _cache_lock = threading.Lock()
@@ -53,16 +56,33 @@ def _title(url: str) -> str:
     return " ".join(w for w in slug.split("-") if w and not w.isdigit())
 
 
+def _rendition(files: object, short_side: int) -> str | None:
+    """Smallest mp4 at least short_side pixels on its short side, else the largest."""
+    usable = []
+    for f in files if isinstance(files, list) else []:
+        link = _pexels_url(f.get("link"))
+        side = min(f.get("width") or 0, f.get("height") or 0)
+        if link and side and f.get("file_type") == "video/mp4":
+            usable.append((side, f.get("size") or 0, link))
+    if not usable:
+        return None
+    big_enough = [u for u in usable if u[0] >= short_side]
+    return min(big_enough)[2] if big_enough else max(usable)[2]
+
+
 def _clip(raw: dict) -> dict | None:
     url = _pexels_url(raw.get("url"))
     image = _pexels_url(raw.get("image"))
-    if not url or not image or raw.get("id") is None:
+    video = _rendition(raw.get("video_files"), 720)
+    if not url or not image or not video or raw.get("id") is None:
         return None
     user = raw.get("user") or {}
     return {
         "id": raw["id"],
         "url": url,
         "thumb_url": f"{image.split('?')[0]}?{THUMB_QUERY}",
+        "video_url": video,
+        "preview_url": _rendition(raw.get("video_files"), 360),
         "title": _title(url),
         "duration": raw.get("duration") or 0,
         "photographer": user.get("name") or "Unknown",
@@ -87,6 +107,9 @@ def search_clips(term: str, orientation: str = "", page: int = 1) -> dict:
     api_key = config.pexels_api_key()
     if not api_key:
         raise FootageUnavailable("Clip previews aren't set up on this server.")
+    if not _site_limiter.allow("pexels"):
+        logger.warning("footage_site_limit")
+        raise FootageUnavailable("Clip search is busy right now. Try again in a little while.")
     params: dict[str, str | int] = {"query": term, "per_page": PAGE_SIZE, "page": page}
     if orientation:
         params["orientation"] = orientation

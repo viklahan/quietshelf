@@ -10,9 +10,10 @@ import {
 import { FootagePicks } from '../components/FootagePicks';
 import { ThumbnailStudio } from './ThumbnailStudio';
 import { NarrateStudio } from './NarrateStudio';
+import { VideoStudio } from './VideoStudio';
 import * as api from '../api';
 import { cleanCastings, safeHttpUrl } from '../safeUrl';
-import type { DisplayCard, RawSegment, ShotListCard } from '../types';
+import type { DisplayCard, FootageClip, RawSegment, ShotListCard } from '../types';
 
 const QS_MIN_WORDS = 100;
 
@@ -211,6 +212,7 @@ export function PromotePage() {
   const [inputWordCount, setInputWordCount] = React.useState(0);
   const [showThumbnail, setShowThumbnail] = React.useState(false);
   const [showNarrate, setShowNarrate] = React.useState(false);
+  const [showVideo, setShowVideo] = React.useState(false);
   const [mapTitle, setMapTitle] = React.useState('');
   const [remapBusy, setRemapBusy] = React.useState(false);
   const [mappableWords, setMappableWords] = React.useState(0);
@@ -434,6 +436,14 @@ export function PromotePage() {
       saveLastResult({ segs: realSegs, groundedBy, found: next });
       return next;
     });
+  }
+
+  function pickClip(index: number, clip: FootageClip | null) {
+    const next = segs.map((s) => (isRealCard(s) && s.index === index ? { ...s, clip: clip || undefined } : s));
+    const nextFound = { ...found, [index]: !!clip };
+    setSegs(next);
+    setFound(nextFound);
+    saveLastResult({ segs: next.filter(isRealCard), groundedBy, found: nextFound });
   }
 
   function editTerm(cardIdx: number, termIdx: number, value: string) {
@@ -709,6 +719,20 @@ export function PromotePage() {
     );
   }
 
+  if (showVideo) {
+    return (
+      <VideoStudio
+        segments={realSegs}
+        title={mapTitle}
+        shape={orientation === 'both' ? 'horizontal' : orientation}
+        onShape={setOrientation}
+        onPick={pickClip}
+        onDurations={applyRealDurations}
+        onClose={() => setShowVideo(false)}
+      />
+    );
+  }
+
   if (showThumbnail) {
     return (
       <ThumbnailStudio
@@ -725,7 +749,7 @@ export function PromotePage() {
     return (
       <div className="qs-page">
         <p className="qs-lead">
-          Your visuals, scene by scene. Pick a clip, check it off.
+          Your visuals, scene by scene. Pick a clip for each, then make the video.
         </p>
         {error ? (
           <p className="qs-note">
@@ -798,6 +822,17 @@ export function PromotePage() {
             >
               <Icon name="mic" size={13} />
               Narrate
+            </button>
+          ) : null}
+          {!isLoading && realSegs.length > 0 ? (
+            <button
+              type="button"
+              className="qs-payoff__again"
+              style={{ marginRight: 'var(--space-3)' }}
+              onClick={() => setShowVideo(true)}
+            >
+              <Icon name="film" size={13} />
+              Make video
             </button>
           ) : null}
           <button
@@ -921,6 +956,8 @@ export function PromotePage() {
                       term={s.terms[0]}
                       orientation={pexelsOrientation(orientation)}
                       searchUrl={currentSite.url(s.terms[0], orientationParam(orientation))}
+                      selected={s.clip}
+                      onPick={isLoading || remapBusy ? undefined : (clip) => pickClip(s.index, clip)}
                     />
                   ) : s.terms.length ? (
                     <a

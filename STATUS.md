@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-23 (1.4.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-23 (1.5.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,11 +23,32 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.4.0: Pexels clips inside Promote (built 2026-12-23, not deployed)
+## 1.5.0: Make video (built 2026-12-23, not deployed)
+
+Promote > pick a clip per scene > Make video: preview, a video/voice/text
+timeline, and an MP4 export (720p, 30fps; wide, tall or square).
+
+- Everything runs in the writer's browser. The server only does the clip search.
+- `web/src/videoPlan.ts` is the timing (pure, tested in
+  `tests/test_web_video_plan.py`); `videoDraw.ts` draws a frame for both the
+  preview and the export; `videoExport.ts` encodes with mediabunny (MPL-2.0),
+  loaded only when someone exports.
+- The narration is the clock and is never cut. Scenes cross-fade around the
+  0.35s pauses. Clips shorter than their scene loop; scenes without a clip get a
+  dark background. Caption timing inside a sentence is estimated, as in Narrate.
+- `web/src/narration.ts` is the voice engine, shared with Narrate. A recording
+  lives in memory only, so a page reload means narrating again.
+- Verified in Chrome on the Legion only. Firefox, Safari and phones untested.
+- Also here: rate limits now key on the last `X-Forwarded-For` entry (the first
+  could be invented by the visitor), clip search is POST and `httpx` URL logging
+  is off (it was writing Pixabay's key to the log), and Pexels calls are capped
+  at 180/hour site-wide.
+
+## 1.4.0: Pexels clips inside Promote (pushed 2026-12-23, not deployed)
 
 Each scene shows three Pexels clips with a "More clips" button instead of the
 "Open in Pexels" link (`web/src/components/FootagePicks.tsx`,
-`app/services/promote/footage.py`, `GET /api/promote/footage`). Pixabay, Coverr
+`app/services/promote/footage.py`, `POST /api/promote/footage`). Pixabay, Coverr
 and Mixkit still open in a new tab.
 
 - Pexels' documented default is 200 requests/hour for the whole site. So: scenes

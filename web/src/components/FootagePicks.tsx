@@ -18,10 +18,14 @@ export function FootagePicks({
   term,
   orientation,
   searchUrl,
+  selected,
+  onPick,
 }: {
   term: string;
   orientation: string;
   searchUrl: string;
+  selected?: FootageClip;
+  onPick?: (clip: FootageClip | null) => void; // absent: browsing only
 }) {
   const query = term.trim();
   const boxRef = React.useRef<HTMLDivElement | null>(null);
@@ -105,6 +109,17 @@ export function FootagePicks({
 
   return (
     <div className="qs-footage" ref={boxRef}>
+      {selected && !shown.some((c) => c.id === selected.id) ? (
+        <p className="qs-footage__chosen">
+          <img src={safeHttpUrl(selected.thumb_url) || undefined} alt="" />
+          <span>Chosen: {selected.title || selected.photographer}</span>
+          {onPick ? (
+            <button type="button" className="qs-payoff__again" onClick={() => onPick(null)}>
+              Remove
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       {error ? (
         <p className="qs-quiethint" role="status">
           {error}
@@ -124,20 +139,36 @@ export function FootagePicks({
                 </span>
               ))
             : shown.map((c) => (
-                <a
+                <span
                   key={c.id}
-                  className="qs-footage__card"
-                  href={safeHttpUrl(c.url) || undefined}
-                  target="_blank"
-                  rel="noreferrer"
+                  className={`qs-footage__card${selected?.id === c.id ? ' qs-footage__card--on' : ''}`}
                   title={c.title}
                 >
-                  <span className="qs-footage__frame">
+                  <button
+                    type="button"
+                    className="qs-footage__frame"
+                    disabled={!onPick}
+                    aria-pressed={selected?.id === c.id}
+                    aria-label={`Use clip: ${c.title || query}`}
+                    onClick={() => onPick?.(selected?.id === c.id ? null : c)}
+                  >
                     <img src={safeHttpUrl(c.thumb_url) || undefined} alt={c.title || query} loading="lazy" />
                     <span className="qs-footage__len">{clipLength(c.duration)}</span>
-                  </span>
-                  <span className="qs-footage__by">{c.photographer}</span>
-                </a>
+                    {selected?.id === c.id ? (
+                      <span className="qs-footage__tick" aria-hidden="true">
+                        <Icon name="check" size={13} strokeWidth={3} />
+                      </span>
+                    ) : null}
+                  </button>
+                  <a
+                    className="qs-footage__by"
+                    href={safeHttpUrl(c.url) || undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {c.photographer} ↗
+                  </a>
+                </span>
               ))}
         </div>
       ) : null}

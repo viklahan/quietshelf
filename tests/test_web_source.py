@@ -85,9 +85,15 @@ def test_blurb_grounding_reads_uploaded_file_text():
     assert "promoteExtract(" in blurb
 
 
+def _narration_source() -> str:
+    # The studio and the voice engine it shares with the video studio.
+    return "\n".join((WEB / "src" / f).read_text(encoding="utf-8")
+                     for f in ("pages/NarrateStudio.tsx", "narration.ts"))
+
+
 def test_narrate_speaks_instead_of_faking_audio():
     # The AI Studio port shipped sine-wave tones labelled as narration.
-    src = (WEB / "src" / "pages" / "NarrateStudio.tsx").read_text(encoding="utf-8")
+    src = _narration_source()
     for fake in ["synthesizeOfflineSegment", "offline cadence", "baseHz"]:
         assert fake not in src, fake
     assert "KokoroTTS.from_pretrained" in src
@@ -138,7 +144,7 @@ def test_promote_new_piece_clears_the_error():
 
 
 def test_narrate_shows_the_story_and_follows_the_voice():
-    src = (WEB / "src" / "pages" / "NarrateStudio.tsx").read_text(encoding="utf-8")
+    src = _narration_source()
     assert "TextSplitterStream" in src      # sentence-by-sentence: measured boundaries
     assert "buildTimeline(" in src and "wordAt(" in src
     assert "qs-readalong" in src

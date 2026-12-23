@@ -148,3 +148,17 @@ def test_cover_fetch_refuses_oversize_image(client, monkeypatch):
     _route(monkeypatch, lambda r: httpx.Response(
         200, content=b"\xff" * 5000, headers={"content-type": "image/jpeg"}))
     assert _fetch(client, "https://images.unsplash.com/photo-1").status_code == 502
+
+
+def test_visitor_cannot_invent_an_address_to_dodge_the_rate_limit():
+    from types import SimpleNamespace
+    from app.deps import client_ip
+    req = SimpleNamespace(headers={"x-forwarded-for": "1.2.3.4, 203.0.113.9"}, client=None)
+    assert client_ip(req) == "203.0.113.9"
+
+
+def test_outgoing_urls_are_not_logged():
+    # Pixabay's key and writers' search terms travel in query strings.
+    import logging
+    import app.main  # noqa: F401
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)

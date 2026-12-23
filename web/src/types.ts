@@ -68,6 +68,7 @@ export interface ShotListCard {
   terms: string[];
   cast: string[];
   needsRemap: boolean;
+  clip?: FootageClip; // the footage chosen for this scene
   pending?: false;
 }
 
@@ -149,6 +150,8 @@ export interface FootageClip {
   id: number;
   url: string;
   thumb_url: string;
+  video_url: string;
+  preview_url: string;
   title: string;
   duration: number;
   photographer: string;

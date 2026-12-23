@@ -29,6 +29,9 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
+# httpx logs every request URL at INFO: search terms drawn from manuscripts,
+# and Pixabay's API key, which travels in the query string.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("quietshelf.api")
 
 # The React UI, built on a dev machine and committed (prod has no Node).

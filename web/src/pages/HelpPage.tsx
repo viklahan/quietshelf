@@ -129,7 +129,7 @@ const STUDIO_GUIDES: Array<{
     steps: [
       'Paste your teaser script or extract text from a document.',
       'Stream scene cards with mood tags, timing estimates, and editable stock search chips.',
-      'Open Thumbnail Studio to drag/resize cover art, or Narrate Studio to export WAV timing tracks.',
+      'Open Thumbnail Studio to drag/resize cover art, Narrate Studio to export WAV timing tracks, or Make video to turn your chosen clips, the narration and the text into one MP4.',
     ],
   },
   {

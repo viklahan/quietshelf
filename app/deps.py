@@ -14,7 +14,9 @@ _footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
 def client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        # The LAST entry is the one our own nginx appended; anything before it
+        # came from the visitor, who could invent a new address per request.
+        return forwarded.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"
 
 
