@@ -3337,3 +3337,6 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-storypin:hover,.qs-storypin:focus-visible{border-color:var(--ember-400);outline:none}
 .qs-storypin__kind{display:block;font-family:var(--font-mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-faint);line-height:1.2}
 .qs-storypin__text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.25;color:var(--text-body)}
+/* Plain links: without this the browser's own dark blue shows, unreadable on dark. */
+:where(a){color:var(--ember-500);text-underline-offset:3px}
+:where(a:hover){color:var(--ember-400)}
