@@ -153,6 +153,17 @@ def test_no_cards_overlap_and_all_inside_board(n):
             assert not _overlap(ps[i], ps[j]), (i, j, ps[i], ps[j])
 
 
+@pytest.mark.parametrize("n", [2, 3, 4, 5])
+def test_a_small_cast_fills_the_board_without_touching_its_edges(n):
+    ps = list(_layout(_cast(n)).values())
+    assert max(p["x"] for p in ps) - min(p["x"] for p in ps) >= BOARD["w"] * 0.4
+    for p in ps:  # the pin sticks out above the card
+        assert p["x"] >= 40 and p["x"] + CARD["w"] <= BOARD["w"] - 40
+        assert p["y"] >= 30 and p["y"] + CARD["h"] <= BOARD["h"] - 30
+    # Level overall, not hanging in one half of the board.
+    assert abs((min(p["x"] for p in ps) + max(p["x"] for p in ps) + CARD["w"]) / 2 - BOARD["w"] / 2) < 5
+
+
 def test_most_central_character_is_at_board_centre():
     cast = _cast(6)
     cast[0], cast[3] = cast[3], cast[0]  # protagonist not first in the list

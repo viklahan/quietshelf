@@ -149,6 +149,17 @@ function freeSpot(want: Pt, from: Pt, placed: Pt[], board: Box, card: Box): Pt |
 }
 
 /**
+ * Two to five people, most central first, as fractions of the free board. The
+ * force pass throws so few cards against the edges and leaves the rest empty.
+ */
+const SMALL_CASTS: Record<number, Array<[number, number]>> = {
+  2: [[0.24, 0.5], [0.76, 0.5]],
+  3: [[0.5, 0.2], [0.2, 0.78], [0.8, 0.78]],
+  4: [[0.5, 0.5], [0.5, 0.08], [0.16, 0.84], [0.84, 0.84]],
+  5: [[0.5, 0.5], [0.14, 0.12], [0.86, 0.12], [0.14, 0.88], [0.86, 0.88]],
+};
+
+/**
  * Top-left card positions. Deterministic: the most central character sits at
  * the board centre, the rest settle by a small force-directed pass (cards
  * repel, connected cards attract), then each is moved to the nearest spot
@@ -165,6 +176,14 @@ export function layoutCork(
   const ids = cast.map((c, i) => charId(c, i)).sort((a, b) => rank[b] - rank[a]);
   if (!ids.length) return {};
   const fixed = (id: string) => !!(saved && saved[id]);
+  const small = SMALL_CASTS[ids.length];
+  if (small && !ids.some(fixed)) {
+    const spots: Record<string, CorkPosition> = {};
+    ids.forEach((id, i) => {
+      spots[id] = { x: Math.round(small[i][0] * (board.w - card.w)), y: Math.round(small[i][1] * (board.h - card.h)) };
+    });
+    return spots;
+  }
   const centre: Pt = { x: (board.w - card.w) / 2, y: (board.h - card.h) / 2 };
   const pinned = fixed(ids[0]) ? null : ids[0];
 

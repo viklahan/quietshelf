@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.12.3). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.12.4). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,14 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.12.3: the sample is always offered (built 2026-12-24, not deployed)
+## 1.12.4: small casts look right (built 2026-12-24, not deployed)
+
+- Two to five people get a set, balanced layout; the force pass jammed them against
+  the board's edges. Layouts the writer has dragged are still kept as they are.
+- "See a sample story" is also under a finished map, with "Back to my map" from the
+  sample, so looking at it costs no second AI call.
+
+## 1.12.3: the sample is always offered (deployed 2026-12-24)
 
 - The Story Map sample link was hidden whenever the box held text, and the box keeps
   the last draft, so returning writers never saw it. Now "See a sample story" sits by

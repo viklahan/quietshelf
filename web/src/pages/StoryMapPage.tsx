@@ -598,6 +598,7 @@ export function StoryMapPage() {
   const [file, setFile] = React.useState<File | null>(null);
   const [error, setError] = React.useState('');
   const [sample, setSample] = React.useState(false); // the sample is on show, not the writer's own story
+  const [ownMap, setOwnMap] = React.useState<StoryMapData | null>(null); // the writer's map, set aside while the sample is up
   const [map, setMap] = React.useState<StoryMapData | null>(null);
   const [foundMap, setFoundMap] = React.useState<StoryMapData | null>(null);
   const [prompts, setPrompts] = React.useState<StoryPromptsData | null>(null);
@@ -625,6 +626,9 @@ export function StoryMapPage() {
 
   async function showSample() {
     setError('');
+    setOwnMap(sample ? ownMap : map && map.fabricated ? foundMap : map); // `map` holds dragged cards
+    setSelectedId(null);
+    setEditingChar(false);
     setSample(true);
     setScanNames(SAMPLE_MAP.characters.map((c) => c.name.split(' ')[0]));
     setPhase('becoming');
@@ -711,7 +715,19 @@ export function StoryMapPage() {
     }
   }
 
+  function backToOwnMap() {
+    setSample(false);
+    setSelectedId(null);
+    setEditingChar(false);
+    setLastImagine(null);
+    setMap(ownMap);
+    setFoundMap(ownMap);
+    setOwnMap(null);
+    setPhase('map');
+  }
+
   function reset() {
+    setOwnMap(null);
     setSample(false);
     setPhase('compose');
     setMap(null);
@@ -1143,10 +1159,20 @@ export function StoryMapPage() {
               onImagine={(mode, nudge) => imagine(mode, nudge, false)}
             />
             <div className="qs-actionrow qs-actionrow--center">
+              {sample && ownMap ? (
+                <button type="button" className="qs-payoff__again" onClick={backToOwnMap}>
+                  Back to my map
+                </button>
+              ) : null}
               <button type="button" className="qs-payoff__again" onClick={reset}>
                 <Icon name="rotate-ccw" size={13} />
                 {sample ? 'Map my own story' : 'Map a different story'}
               </button>
+              {!sample ? (
+                <button type="button" className="qs-payoff__again" onClick={() => void showSample()}>
+                  See a sample story
+                </button>
+              ) : null}
             </div>
           </div>
         )}
