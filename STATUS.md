@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-23 (1.9.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.9.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,16 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.9.1: Format treats manuscripts as untrusted (security, built 2026-12-24, not deployed)
+
+- `app/services/format/untrusted.py`: pandoc reads the upload with `--sandbox`,
+  then the parsed book is cleaned. Only pictures inside the uploaded DOCX are kept;
+  title and author are plain text. Pictures linked by path or URL are dropped.
+- Also fixes titles ending in a backslash, which made Format fail.
+- Six ordinary books came out identical before and after.
+- After deploying: replace every key in the server's `.env`.
+- Open: blocking work in async endpoints (Story Map and others) can hold up the site.
 
 ## `main` was overwritten and restored (2026-12-23)
 

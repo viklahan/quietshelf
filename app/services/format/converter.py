@@ -24,6 +24,7 @@ from striprtf.striprtf import rtf_to_text
 from app.services.format.cover import generate_cover
 from app.services.format.models import Theme
 from app.services.format.themes import get_theme
+from app.services.format.untrusted import read_manuscript
 
 logger = logging.getLogger("quietshelf.format")
 
@@ -224,21 +225,19 @@ def convert_to_epub(
             else generate_cover(title, author, theme, style=cover_style, accent=cover_accent)
         )
 
-        # Metadata YAML for pandoc.
-        meta = workdir / "meta.yaml"
-        safe_title = title.replace('"', "'")
-        safe_author = author.replace('"', "'")
-        meta.write_text(
-            "---\n"
-            f'title: "{safe_title}"\n'
-            f'author: "{safe_author}"\n'
-            "lang: en\n"
-            f'identifier: "urn:uuid:{uuid.uuid4()}"\n'
-            f'date: "{year}"\n'
-            f'rights: "Copyright © {year} {safe_author}. All rights reserved."\n'
-            "---\n",
-            encoding="utf-8",
+        # The upload is untrusted: see untrusted.py for what this keeps out.
+        # A typed apostrophe becomes a typeset one on the title page.
+        typed_title, typed_author = (
+            re.sub(r"(?<=\w)'(?=\w)", "\u2019", v) for v in (title, author)
         )
+        book = read_manuscript(input_path, pandoc_fmt, workdir, {
+            "title": typed_title,
+            "author": typed_author,
+            "lang": "en",
+            "identifier": f"urn:uuid:{uuid.uuid4()}",
+            "date": str(year),
+            "rights": f"Copyright © {year} {typed_author}. All rights reserved.",
+        })
 
         # No injected copyright block: the rights metadata above puts the
         # copyright line on pandoc's title page. --include-before-body would
@@ -249,7 +248,6 @@ def convert_to_epub(
             "--toc",
             "--toc-depth=2",
             "--split-level=1",
-            f"--metadata-file={meta}",
             f"--css={spec.css_path}",
             f"--epub-cover-image={cover_path}",
         ]
@@ -257,9 +255,9 @@ def convert_to_epub(
             extra_args.append(f"--epub-embed-font={font}")
 
         pypandoc.convert_file(
-            str(input_path),
+            str(book),
             to="epub",
-            format=pandoc_fmt,
+            format="json",
             outputfile=str(out_path),
             extra_args=extra_args,
         )
