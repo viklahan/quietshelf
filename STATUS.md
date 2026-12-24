@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.8.0: Scout is a script desk (built 2026-12-23, merged with 1.7.0, not deployed)
+## 1.8.0: Scout is a script desk (built 2026-12-23, merged with 1.7.0, deployed 2026-12-23)
 
 Pick a feeling; Scout researches the past week, picks an angle, drafts 800 to
 1,000 words, and the writer revises until they finalize it and press Make the video, which opens it in `#make`.
@@ -50,7 +50,11 @@ Pick a feeling; Scout researches the past week, picks an angle, drafts 800 to
   and 60 revisions a day per visitor; 2 jobs at
   once per visitor, 8 overall. One visitor can still use up the free writer quota.
 
-## 1.7.0: Make a video at #make (beside Promote) (built 2026-12-23, not deployed)
+- **Live check 2026-12-23** (1.8.0+fdd8f2d, one HOPE script, headless Chrome on the
+  Legion): draft 83s (866 words, `gemini-3.5-flash`), 35 scenes 9s, voice 4m34s,
+  MP4 about 1 min: 5m54s, 720p, 217 MB. Production still needs `SCOUT_CONTACT`.
+
+## 1.7.0: Make a video at #make (beside Promote) (built 2026-12-23, deployed 2026-12-23)
 
 A four-step video maker at `quietshelf.studio/#make`: Script > Scenes > Voice >
 Video, one main button per step. It is not in the nav yet. Type `#make` to reach
@@ -84,7 +88,7 @@ it. Promote is unchanged and still the tab.
 - Not yet: Upload to YouTube (waits on its spike; the step says "Upload to YouTube
   is coming."), and the swap (Promote tab -> the new flow, old page code deleted).
 
-## 1.6.0: Story Map strings you can read (built 2026-12-23, not deployed)
+## 1.6.0: Story Map strings you can read (built 2026-12-23, deployed 2026-12-23)
 
 The corkboard drew two strings per pair, labelled them "other", and tangled them
 through the cards. Now:
@@ -105,7 +109,7 @@ through the cards. Now:
   should say "granddaughter"). It only shows when it is on the more central
   character's side. The note under the string is right.
 
-## 1.5.0: Make video (built 2026-12-23, not deployed)
+## 1.5.0: Make video (built 2026-12-23, deployed 2026-12-23)
 
 Promote > pick a clip per scene > Make video: preview, a video/voice/text
 timeline, and an MP4 export (720p, 30fps; wide, tall or square).
@@ -126,7 +130,7 @@ timeline, and an MP4 export (720p, 30fps; wide, tall or square).
   is off (it was writing Pixabay's key to the log), and Pexels calls are capped
   at 180/hour site-wide.
 
-## 1.4.0: Pexels clips inside Promote (pushed 2026-12-23, not deployed)
+## 1.4.0: Pexels clips inside Promote (pushed 2026-12-23, deployed 2026-12-23)
 
 Each scene shows three Pexels clips with a "More clips" button instead of the
 "Open in Pexels" link (`web/src/components/FootagePicks.tsx`,
