@@ -148,7 +148,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         </Button>
       </div>
       {busy ? (
-        <BusyLantern message={busy} since={since} done={steps} note="Usually one to three minutes. Keep this tab open; the rest of the site still works." />
+        <BusyLantern message={busy} since={since} done={steps} note="This can take five minutes or so. Keep this tab open; the rest of the site still works." />
       ) : (
       <p className="qs-quiethint">
         {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}

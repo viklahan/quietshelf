@@ -161,12 +161,16 @@ export function SpotlightTour({
     }, 90);
     const timerB = window.setTimeout(measure, 360);
 
+    // Content that loads late (the numbers on About) moves the focus area.
+    const grown = new ResizeObserver(measure);
+    grown.observe(document.body);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, { passive: true });
     return () => {
       cancelled = true;
       window.clearTimeout(timerA);
       window.clearTimeout(timerB);
+      grown.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure);
     };
@@ -206,7 +210,7 @@ export function SpotlightTour({
   }
 
   return (
-    <div className="qs-tour-backdrop" role="dialog" aria-modal="true" aria-label="Quiet Shelf guided tour">
+    <div className={`qs-tour-backdrop${rect ? ' qs-tour-backdrop--lit' : ''}`} role="dialog" aria-modal="true" aria-label="Quiet Shelf guided tour">
       {rect && (
         <div
           className="qs-tour-spotlight"

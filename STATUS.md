@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.11.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.11.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,13 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.11.1: the tour lights its focus area (built 2026-12-24, not deployed)
+
+- The tour dimmed the whole page, focus area included. Now only the outside is
+  dimmed, and the frame follows content that loads late. Tests: none, checked by eye.
+- The voice download no longer shows 100% before it starts counting.
+- Scout's wait says "five minutes or so": measured 5:06 on the live site.
 
 ## 1.11.0: keep working while it works, and see what is left (deployed 2026-12-24)
 

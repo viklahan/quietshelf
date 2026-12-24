@@ -29,7 +29,8 @@ const QS_NARRATE_WORKER_SRC = [
   "    if (msg.type === 'load') {",
   "      mod = await import('" + QS_KOKORO_CDN + "');",
   '      const opts = { progress_callback: (p) => {',
-  "        if (p && p.status === 'progress' && p.total) {",
+  // Only the big file: the small ones finish first and would show 100%, then 1%.
+  "        if (p && p.status === 'progress' && p.total > 5e6) {",
   "          self.postMessage({ type: 'progress', pct: Math.round((p.loaded / p.total) * 100) });",
   '        }',
   '      } };',
