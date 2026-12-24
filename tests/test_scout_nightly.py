@@ -13,10 +13,13 @@ from app.services.scout import router as scout_router
 BEST = "gemini-3.5-flash"
 GOOD = {"script": "word " * 900, "problems": [], "writer": BEST}
 
+BASICS = nightly.BASICS
+
 
 @pytest.fixture
 def night(monkeypatch, tmp_path):
     monkeypatch.setattr(nightly, "READY", tmp_path / "ready")
+    monkeypatch.setattr(nightly, "BASICS", tmp_path / "none")
     monkeypatch.setattr(nightly, "BUSY_REST", 0)
     monkeypatch.setattr(allowance, "_out", {})
     monkeypatch.setattr(scout_router, "find_evidence", lambda f, p: {"evidence": [
@@ -130,3 +133,15 @@ def test_each_script_is_told_what_the_others_are_about(night):
     night.setattr(writer, "pick_angle", pick)
     nightly.run(3, only_missing=True)
     assert told == [[], ["On trust: the trust coat"], ["On trust: the trust coat", "On loss: the loss coat"]]
+
+
+def test_starters_wait_under_the_nights_own_scripts(night, client):
+    night.setattr(nightly, "BASICS", BASICS)
+    assert feelings() == list(nightly.FEELINGS)
+    for feeling in nightly.FEELINGS:
+        got = client.get(f"/api/scout/ready/{feeling}").json()
+        assert got["written_at"] == 0 and got["research"] is None and got["writer"] == ""
+        assert got["angle"]["contradiction"] in " ".join(got["script"].split()) and "*" not in got["script"]
+    nightly.run(1, only_missing=True)  # a starter doesn't fill the place
+    titles = [r["title"] for r in nightly.ready()]
+    assert titles[0] == "On trust" and titles[1] == "What Remains on the Chair"

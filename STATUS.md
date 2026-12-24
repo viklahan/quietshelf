@@ -33,6 +33,9 @@ that were correct when written and silently outlived their reason.
   it is explained. `writer.PULLS` gives each of the seven feelings its own inner conflict.
 - Overnight, each script is told what the others on the shelf are about, so the seven don't
   share one idea. Worn props (second mug, empty chair) are ruled out in the angle prompt.
+- `app/services/scout/basics/`: seven starter scripts V supplied and asked to seed, one a
+  feeling, words unchanged. A fresh overnight script takes a starter's place, and the starter
+  returns when that one ages out. They run 341 to 805 words, under Scout's own 800 for six.
 - A second metaphor can't be checked for; only the writer's instructions hold it.
 
 ## 1.19.0: Scout says when it's done (live 2026-12-24)

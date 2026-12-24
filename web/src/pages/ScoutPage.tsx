@@ -155,7 +155,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       {waiting && !busy ? (
         <div className="qs-scout__ready">
           <div>
-            <span className="qs-scout__meta">Written {new Date(waiting.written_at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ready to open</span>
+            <span className="qs-scout__meta">{waiting.written_at ? `Written ${new Date(waiting.written_at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ready to open` : 'A starter script, ready to open'}</span>
             <b>{waiting.title}</b>
             <span>{waiting.contradiction}</span>
           </div>

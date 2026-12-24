@@ -5,6 +5,9 @@ the day's leftovers rewrite the oldest scripts. Just after midnight, with a fres
 calls, any feeling that has no script gets one. A visitor who picks that feeling can
 open it at once. Off unless SCOUT_NIGHTLY says how many to write at a time.
 
+Under those sit seven starter scripts, chosen by the owner (basics/): offered whenever a
+feeling has nothing newer, and never counted as written, so the night still fills the place.
+
 Fill the empty places now:  python -m app.services.scout.nightly
 """
 from __future__ import annotations
@@ -25,6 +28,7 @@ from app.visits import _now as pacific_now
 logger = logging.getLogger("quietshelf.nightly")
 
 READY = Path(__file__).resolve().parents[3] / "data" / "scout" / "ready"
+BASICS = Path(__file__).parent / "basics"  # title, the line it turns on, a gap, the script
 FEELINGS = ("trust", "loss", "faith", "hope", "sadness", "joy", "anger")  # the page's own seven
 KEEP_SECONDS = 10 * 86400  # it leans on "this week", so an old one is not offered
 BUSY_REST = writer.BUSY_REST_SECONDS + 20
@@ -39,13 +43,29 @@ def _load(feeling: str) -> dict | None:
         return None
 
 
+def _basic(feeling: str) -> dict | None:
+    """A starter. No reading behind it and no date, and it doesn't pretend to either."""
+    try:
+        head, script = (BASICS / f"{feeling}.txt").read_text(encoding="utf-8").split("\n\n", 1)
+        title, line = head.split("\n")
+    except (OSError, ValueError):
+        return None
+    angle = {"title": title, "contradiction": line, "moment": "", "question": "", "why": "", "evidence_ids": [], "others": []}
+    return {"script": script.strip(), "problems": [], "writer": "", "angle": angle, "research": None,
+            "feeling": feeling, "written_at": 0}
+
+
+def _offered(feeling: str) -> dict | None:
+    return _load(feeling) or _basic(feeling)
+
+
 def ready() -> list[dict]:
     return [{"feeling": f, "title": got["angle"]["title"], "contradiction": got["angle"]["contradiction"],
-             "written_at": got["written_at"]} for f in FEELINGS if (got := _load(f))]
+             "written_at": got["written_at"]} for f in FEELINGS if (got := _offered(f))]
 
 
 def one(feeling: str) -> dict | None:
-    return _load(feeling) if feeling in FEELINGS else None
+    return _offered(feeling) if feeling in FEELINGS else None
 
 
 def _used(old: dict | None) -> list[str]:
