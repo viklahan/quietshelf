@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.9.1: Format treats manuscripts as untrusted (security, built 2026-12-24, not deployed)
+## 1.9.1: Format treats manuscripts as untrusted (security, deployed and checked live 2026-12-24)
 
 - `app/services/format/untrusted.py`: pandoc reads the upload with `--sandbox`,
   then the parsed book is cleaned. Only pictures inside the uploaded DOCX are kept;
@@ -42,7 +42,7 @@ that were correct when written and silently outlived their reason.
   30-second limit, and the Python tests were deleted without replacements.
 - Work from AI Studio or Gemini goes on its own branch, never straight to `main`.
 
-## 1.9.0: pick from every search, clips of 30 seconds or less (built 2026-12-23, not deployed)
+## 1.9.0: pick from every search, clips of 30 seconds or less (built 2026-12-23, deployed 2026-12-24)
 
 - Every search box under a scene can be clicked to show its clips below, on
   Promote, `#make` and Promote's video panel. "Best bet" is only the starting one.
