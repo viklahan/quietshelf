@@ -1,7 +1,7 @@
 // The Scout desk as plain data: no React, no network, so Node can test it.
 
 export const SCOUT_MIN = 800;
-export const SCOUT_MAX = 1000; // Promote and Narrate stop here
+export const SCOUT_MAX = 1000; // the video maker, Promote and Narrate stop here
 export const DESK_KEY = 'qs.scout.desk';
 export const MAX_VERSIONS = 200;
 
@@ -114,7 +114,7 @@ export function wholeLines(script: string, from: number, to: number): [number, n
   return [from ? start : 0, end < 0 ? script.length : end];
 }
 
-/** Promote lifts an unpunctuated first line out as the title, so give it one. */
+/** The scene finder lifts an unpunctuated first line out as the title, so give it one. */
 export function forPromote(title: string, script: string): string {
   const t = title.trim().replace(/[.\u2026,?!"'\s]+$/, '').slice(0, 69);
   return t ? `${t}\n\n${script.trim()}` : script.trim();
@@ -123,7 +123,7 @@ export function forPromote(title: string, script: string): string {
 export function finalizeBlock(title: string, script: string): string {
   const n = countWords(forPromote(title, script));
   if (!script.trim()) return 'There is no script yet.';
-  if (n > SCOUT_MAX) return `${n} words with the title. Promote stops at ${SCOUT_MAX}, so cut ${n - SCOUT_MAX} first.`;
+  if (n > SCOUT_MAX) return `${n} words with the title. The video maker stops at ${SCOUT_MAX}, so cut ${n - SCOUT_MAX} first.`;
   return '';
 }
 
@@ -147,21 +147,29 @@ export function saveDesk(storage: Store, d: ScoutDesk): boolean {
   }
 }
 
-const PROMOTE_DRAFT = 'qs.draft.promote';
-const PROMOTE_RESULT = 'qs.promote.lastresult';
+// The video maker's saved piece. Its own loader (make/flowState.ts) fills in
+// whatever is missing; the tests here run what we write through that loader.
+const MAKE_FLOW = 'qs.make.flow';
 
-export function promoteHasWork(storage: Store): boolean {
+function makeState(storage: Store): Record<string, unknown> {
   try {
-    return !!storage.getItem(PROMOTE_RESULT) || !!(storage.getItem(PROMOTE_DRAFT) || '').trim();
+    const state = JSON.parse(storage.getItem(MAKE_FLOW) || 'null')?.state;
+    return state && typeof state === 'object' ? state : {};
   } catch {
-    return false;
+    return {};
   }
 }
 
-export function sendToPromote(title: string, script: string, storage: Store): boolean {
+export function makeHasWork(storage: Store): boolean {
+  const { script, scenes } = makeState(storage);
+  return (typeof script === 'string' && !!script.trim()) || (Array.isArray(scenes) && scenes.length > 0);
+}
+
+/** A new piece in the video maker, keeping the writer's shape, voice, fade and captions. */
+export function sendToMake(title: string, script: string, storage: Store): boolean {
+  const { shape, voice, fade, captions } = makeState(storage);
   try {
-    storage.setItem(PROMOTE_DRAFT, forPromote(title, script)); // first: if this throws, nothing is lost
-    storage.removeItem(PROMOTE_RESULT);
+    storage.setItem(MAKE_FLOW, JSON.stringify({ version: 1, state: { shape, voice, fade, captions, script: forPromote(title, script) } }));
     return true;
   } catch {
     return false;

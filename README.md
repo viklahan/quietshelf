@@ -14,7 +14,7 @@ billing, no paid AI keys.
 - **Scout** — start from a feeling (trust, loss, hope…) and leave with a script.
   It reads a week of public posts and what people type into search bars, finds
   an angle, and drafts 800 to 1,000 words. You revise until it's right, finalize
-  it, and send it to Promote. Your last 200 versions are kept in your browser.
+  it, and open it in the video maker. Your last 200 versions are kept in your browser.
 - **Promote** — turn a written piece into a stock-footage shot list for a promo
   video. Once you have a shot list, two studios open on top of it:
   **Thumbnail Studio** (1280×720 YouTube thumbnails — hook extraction, stock or

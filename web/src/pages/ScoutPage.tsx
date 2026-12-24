@@ -2,8 +2,8 @@ import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
 import { useCopied } from '../components/SharedUi';
 import {
-  addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, promoteHasWork,
-  MAX_VERSIONS, restore, sendToPromote, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
+  addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
+  MAX_VERSIONS, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
 import type { TabId } from '../types';
@@ -111,11 +111,11 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   }
 
   function send() {
-    if (!confirmSend && promoteHasWork(window.localStorage)) {
+    if (!confirmSend && makeHasWork(window.localStorage)) {
       setConfirmSend(true);
       return;
     }
-    if (sendToPromote(desk.title, desk.script, window.localStorage)) onNavigate('promote');
+    if (sendToMake(desk.title, desk.script, window.localStorage)) onNavigate('make');
     else setSendFailed(true);
   }
 
@@ -211,12 +211,12 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   {desk.final ? (
                     <>
                       <Button variant="primary" disabled={!!busy} onClick={send}>
-                        {confirmSend ? 'Yes, replace it' : 'Send to Promote'}
+                        {confirmSend ? 'Yes, replace it' : 'Make the video'}
                       </Button>
                       <Button variant="secondary" disabled={!!busy} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
                       <Button variant="secondary" disabled={!!busy} onClick={download}>Download</Button>
                       <span className="qs-quiethint">
-                        {confirmSend ? 'Promote already holds a script or shot list. Sending replaces it.' : 'Final. Editing opens it again.'}
+                        {confirmSend ? 'The video maker already holds a script or scenes. This replaces them.' : 'Final. Editing opens it again.'}
                       </span>
                     </>
                   ) : (
@@ -226,7 +226,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                     </>
                   )}
                 </div>
-                {sendFailed ? <p className="qs-note" role="alert">This browser wouldn’t hand the script over. Copy it and paste it into Promote.</p> : null}
+                {sendFailed ? <p className="qs-note" role="alert">This browser wouldn’t hand the script over. Copy it and paste it into the video maker.</p> : null}
               </>
             ) : (
               <p className="qs-quiethint">{busy ? 'Your draft will appear here.' : 'The research is in, but there is no draft yet.'}</p>

@@ -119,19 +119,24 @@ def _stream(request: Request, job: Callable[[writer.Progress], dict]) -> Streami
             except RuntimeError:
                 pass  # the server is shutting down; nobody is listening
 
-        def work() -> None:
+        def outcome() -> dict:
             try:
-                put({"type": "done", "result": job(lambda m: put({"type": "progress", "message": m}))})
+                return {"type": "done", "result": job(lambda m: put({"type": "progress", "message": m}))}
             except research.ResearchError as exc:
-                put({"type": "error", "message": f"{exc} Try again in a minute, or try another word."})
+                return {"type": "error", "message": f"{exc} Try again in a minute, or try another word."}
             except (ProviderError, JSONParseError) as exc:
                 logger.warning("scout AI failure: %.300s", exc)
-                put({"type": "error", "message": "The AI writers are busy right now. Your work is safe; try again in a minute."})
+                return {"type": "error", "message": "The AI writers are busy right now. Your work is safe; try again in a minute."}
             except Exception:  # noqa: BLE001
                 logger.exception("scout job failed")
-                put({"type": "error", "message": "Something went wrong on our side. Your work is safe; try again."})
+                return {"type": "error", "message": "Something went wrong on our side. Your work is safe; try again."}
+
+        def work() -> None:
+            try:
+                last = outcome()
             finally:
                 _free_slot(ip)  # when the work ends, not when the visitor leaves
+            put(last)  # after the slot is free: the page may ask for more at once
 
         try:
             threading.Thread(target=work, daemon=True).start()

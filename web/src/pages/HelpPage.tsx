@@ -110,13 +110,13 @@ const STUDIO_GUIDES: Array<{
     id: 'scout',
     num: '03',
     title: 'Scout',
-    summary: 'Turns a feeling into a researched script you revise, finalize and send to Promote.',
+    summary: 'Turns a feeling into a researched script you revise, finalize and turn into a video.',
     inputs: 'One feeling, such as trust or loss, plus optional notes on your style',
     outputs: 'A script of 800 to 1,000 words, with the evidence behind it',
     steps: [
       'Pick a feeling or type your own, then choose Research and write. It takes a minute or two.',
       'Ask for changes, select lines to rewrite only those, or edit by hand. Your last 200 versions are kept.',
-      'Finalize when it is right, then send it to Promote to make the video.',
+      'Finalize when it is right, then choose Make the video to find scenes, record a voice and download the MP4.',
     ],
   },
   {

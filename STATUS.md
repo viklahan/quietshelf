@@ -23,14 +23,15 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.8.0: Scout is a script desk (built 2026-12-23, branch `scout-script-desk`, not merged or deployed)
+## 1.8.0: Scout is a script desk (built 2026-12-23, merged with 1.7.0, not deployed)
 
 Pick a feeling; Scout researches the past week, picks an angle, drafts 800 to
-1,000 words, and the writer revises until they finalize it and send it to Promote.
+1,000 words, and the writer revises until they finalize it and press Make the video, which opens it in `#make`.
 
 - `research.py` gathers and counts in code. Sources: Bluesky posts (dated) and
   search autocomplete (undated, and labelled so). Wikipedia readership is off
-  until `SCOUT_CONTACT` is set. Reddit code is kept but unused.
+  until `SCOUT_CONTACT` is set (V approved `https://quietshelf.studio` 2026-12-23;
+  set locally, still to be added to the production `.env` at deploy). Reddit code is kept but unused.
 - The drafting prompt never sees the posts, so nobody's words are lifted;
   `checks.py` enforces length, invented numbers or sources, and copied lines.
   Overlong drafts are cut by removing whole lines, never by a rewrite.

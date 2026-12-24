@@ -320,6 +320,16 @@ def test_one_visitor_cannot_hold_every_slot(scout, monkeypatch):
     assert r._running.total() == 0  # and the slot is given back
 
 
+def test_the_slot_is_free_by_the_time_the_page_hears_done(scout, monkeypatch):
+    import time
+    client, r = scout
+    monkeypatch.setattr(r, "_running", r.Counter())
+    free = r._free_slot
+    monkeypatch.setattr(r, "_free_slot", lambda ip: (time.sleep(0.3), free(ip)))
+    assert _events(client.post("/api/scout/research", json={"feeling": "loss"}))[-1]["type"] == "done"
+    assert r._running.total() == 0
+
+
 def test_open_streams_do_not_use_up_server_threads(scout):
     import inspect
     _, r = scout

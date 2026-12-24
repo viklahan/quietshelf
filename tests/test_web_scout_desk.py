@@ -16,8 +16,8 @@ let d = m.addVersion(m.EMPTY_DESK, { title: 'T', script: 'one', label: 'first' }
 """
 
 
-def _node(body: str):
-    script = f"import * as m from {json.dumps(MODULE)};\n{SETUP}\nconst r = (() => {{{body}}})();\nconsole.log(JSON.stringify(r));"
+def _node(body: str, imports: str = ""):
+    script = f"import * as m from {json.dumps(MODULE)};{imports}\n{SETUP}\nconst r = (() => {{{body}}})();\nconsole.log(JSON.stringify(r));"
     out = subprocess.run(["node", "--input-type=module", "-e", script],
                          capture_output=True, text=True, timeout=30, encoding="utf-8")
     assert out.returncode == 0, out.stderr
@@ -44,20 +44,43 @@ def test_only_too_long_or_empty_blocks_finalize(n, ok):
     assert (_node(f"return m.finalizeBlock('', words({n}))") == "") is ok
 
 
-def test_the_title_counts_toward_promotes_limit():
+def test_the_title_counts_toward_the_video_makers_limit():
     assert "cut 2" in _node("return m.finalizeBlock('Two words', words(1000))")
 
 
-def test_sending_sets_the_draft_and_clears_the_old_shot_list():
-    r = _node("const s = store({'qs.promote.lastresult': 'x'}); const had = m.promoteHasWork(s);"
-              "m.sendToPromote('Why We Wait?', 'You wait\\nand wait.', s); return [had, s.o]")
-    assert r == [True, {"qs.draft.promote": "Why We Wait\n\nYou wait\nand wait."}]
+def _sent(old: str):
+    """Send over `old`, then open the result with the video maker's own loader."""
+    flow = MODULE.replace("scoutDesk.ts", "make/flowState.ts")
+    return _node(f"const s = store(); s.o[f.FLOW_KEY] = {old}; const had = m.makeHasWork(s);"
+                 "const ok = m.sendToMake('Why We Wait?', 'You wait\\nand wait.', s);"
+                 "return [had, ok, f.loadFlow(s.o[f.FLOW_KEY])]", f"import * as f from {json.dumps(flow)};")
 
 
-def test_a_full_browser_never_costs_the_old_shot_list():
-    r = _node("const s = store({'qs.promote.lastresult': 'x'}); s.setItem = () => { throw new Error('full'); };"
-              "return [m.sendToPromote('T', 'x', s), s.o, m.saveDesk(s, d)]")
-    assert r == [False, {"qs.promote.lastresult": "x"}, False]
+def test_sending_opens_the_video_maker_on_the_new_script():
+    had, ok, flow = _sent("undefined")
+    assert (had, ok) == (False, True)
+    assert flow["script"] == "Why We Wait\n\nYou wait\nand wait." and flow["step"] == "script"
+
+
+def test_sending_replaces_the_old_piece_but_keeps_the_writers_settings():
+    card = "{index:1,excerpt:'old scene',terms:[],cast:[]}"
+    had, ok, flow = _sent("f.saveFlow({...f.initialFlow(), script:'old', title:'Old', scenes:[" + card + "], partial:true,"
+                          "grounded:true, step:'video', voiceKey:'k', voice:'v', shape:'vertical', fade:1, captions:false})")
+    assert (had, ok) == (True, True)
+    assert [flow[k] for k in ("title", "scenes", "partial", "grounded", "step", "voiceKey")] == ["", [], False, False, "script", ""]
+    assert [flow[k] for k in ("voice", "shape", "fade", "captions")] == ["v", "vertical", 1, False]
+
+
+@pytest.mark.parametrize("old", ["'{bad'", "'null'", "'[]'", "'{\"version\":1,\"state\":null}'"])
+def test_a_damaged_saved_piece_does_not_stop_the_handoff(old):
+    had, ok, flow = _sent(old)
+    assert (had, ok) == (False, True) and flow["script"].startswith("Why We Wait")
+
+
+def test_a_full_browser_never_costs_the_old_piece():
+    r = _node("const s = store({'qs.make.flow': 'x'}); s.setItem = () => { throw new Error('full'); };"
+              "return [m.sendToMake('T', 'x', s), s.o, m.saveDesk(s, d)]")
+    assert r == [False, {"qs.make.flow": "x"}, False]
 
 
 @pytest.mark.parametrize("saved", ["{bad", "null", "[]", '{"script": 4}', '{"script":"x"}'])
