@@ -8,6 +8,7 @@ import {
   useKeptDraft,
 } from '../components/SharedUi';
 import * as api from '../api';
+import { SAMPLE_MAP, SAMPLE_STORY, SAMPLE_TITLE } from '../sampleStory';
 import { anchor, buildThreads, charId, labelOnString, layoutCork, notePosition, placeLabels } from '../corkboard';
 import type { Box, Thread } from '../corkboard';
 import { cleanCastings } from '../safeUrl';
@@ -596,6 +597,7 @@ export function StoryMapPage() {
   const [text, setText] = useKeptDraft('qs.draft.storymap');
   const [file, setFile] = React.useState<File | null>(null);
   const [error, setError] = React.useState('');
+  const [sample, setSample] = React.useState(false); // the sample is on show, not the writer's own story
   const [map, setMap] = React.useState<StoryMapData | null>(null);
   const [foundMap, setFoundMap] = React.useState<StoryMapData | null>(null);
   const [prompts, setPrompts] = React.useState<StoryPromptsData | null>(null);
@@ -615,6 +617,24 @@ export function StoryMapPage() {
   }, [selectedId]);
 
   const words = countWordsSm(text);
+
+  // Blurb and Promote read the last map kept: the sample must never become it.
+  function keepMap(m: StoryMapData) {
+    if (!sample) saveLastMap(m);
+  }
+
+  async function showSample() {
+    setError('');
+    setSample(true);
+    setScanNames(SAMPLE_MAP.characters.map((c) => c.name.split(' ')[0]));
+    setPhase('becoming');
+    await api.calmDelay(1200);
+    setMap(SAMPLE_MAP);
+    setFoundMap(SAMPLE_MAP);
+    setLastImagine(null);
+    setView('board');
+    setPhase('map');
+  }
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files && e.target.files[0];
@@ -659,7 +679,7 @@ export function StoryMapPage() {
       setMap(result);
       setFoundMap(result);
       setLastImagine(null);
-      if ((result.characters || []).length) saveLastMap(result);
+      if ((result.characters || []).length) keepMap(result);
       setPhase('map');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
@@ -673,7 +693,7 @@ export function StoryMapPage() {
     setImagining(true);
     setError('');
     try {
-      const result = await api.storymapImagine({ text, file, mode, nudge, existing, reroll });
+      const result = await api.storymapImagine({ text: sample ? SAMPLE_STORY : text, file: sample ? null : file, mode, nudge, existing, reroll });
       setLastImagine({ mode, nudge });
       if (mode === 'prompts') {
         setPrompts(result as StoryPromptsData);
@@ -681,7 +701,7 @@ export function StoryMapPage() {
       } else {
         const mapped = result as StoryMapData;
         setMap(mapped);
-        if ((mapped.characters || []).length) saveLastMap(mapped);
+        if ((mapped.characters || []).length) keepMap(mapped);
         setPhase('map');
       }
     } catch (err) {
@@ -692,6 +712,7 @@ export function StoryMapPage() {
   }
 
   function reset() {
+    setSample(false);
     setPhase('compose');
     setMap(null);
     setFoundMap(null);
@@ -738,7 +759,7 @@ export function StoryMapPage() {
         setError('');
         setMap(m);
         if (!m.fabricated && m.story_detected) setFoundMap(m);
-        saveLastMap(m);
+        keepMap(m);
         if (m.castings && typeof m.castings === 'object' && !Array.isArray(m.castings)) {
           try {
             localStorage.setItem('qs.promote.castings', JSON.stringify(cleanCastings(m.castings)));
@@ -864,7 +885,7 @@ export function StoryMapPage() {
             </button>
           ) : null}
           <button type="button" className="qs-payoff__again" onClick={reset}>
-            Map a different story
+            {sample ? 'Map my own story' : 'Map a different story'}
           </button>
         </div>
       </div>
@@ -884,7 +905,7 @@ export function StoryMapPage() {
       const next: StoryMapData = { ...map, characters: nextChars };
       setMap(next);
       if (!next.fabricated && next.story_detected) setFoundMap(next);
-      if (nextChars.length) saveLastMap(next);
+      if (nextChars.length) keepMap(next);
       setEditingChar(false);
     };
 
@@ -929,7 +950,9 @@ export function StoryMapPage() {
         <p className="qs-lead">
           {imagined
             ? 'A cast, imagined for you. Take what sparks; leave the rest.'
-            : 'Your cast, exactly as written.'}
+            : sample
+              ? 'A sample story with ten people in it. Go on, move things around.'
+              : 'Your cast, exactly as written.'}
         </p>
 
         {imagined ? (
@@ -945,10 +968,11 @@ export function StoryMapPage() {
             {String(cast.length).padStart(2, '0')} {cast.length === 1 ? 'character' : 'characters'}
             {imagined ? ' imagined' : ' found'}
           </span>
-          {!imagined ? (
+          {!imagined && !sample ? (
             <Tooltip text="Confidence is the engine's own read on how clear this story was to map — not a judgment of your writing. Each card below also shows dots for importance: more filled means more central to the story." />
           ) : null}
-          {!imagined ? <Stamp tone="paper">{`confidence · ${map.confidence || 'low'}`}</Stamp> : null}
+          {sample ? <Stamp tone="paper">Sample</Stamp> : null}
+          {!imagined && !sample ? <Stamp tone="paper">{`confidence · ${map.confidence || 'low'}`}</Stamp> : null}
           <span style={{ flex: 1 }} />
           <button type="button" className="qs-copy" onClick={() => downloadMap(map)}>
             <Icon name="file-text" size={13} />
@@ -960,6 +984,15 @@ export function StoryMapPage() {
           <p className="qs-quiethint" style={{ margin: '0 0 var(--space-6) 0' }}>
             {map.note}
           </p>
+        ) : null}
+
+        {sample && !imagined ? (
+          <details className="qs-sample">
+            <summary>Read the story: {SAMPLE_TITLE}</summary>
+            {SAMPLE_STORY.split('\n\n').map((para, i) => (
+              <p key={i}>{para}</p>
+            ))}
+          </details>
         ) : null}
 
         <div className="qs-pills" style={{ marginBottom: 'var(--space-4)' }} aria-label="Map view">
@@ -989,7 +1022,7 @@ export function StoryMapPage() {
               onChange={(p) => setMap((prev) => (prev ? { ...prev, positions: p } : prev))}
               onCommit={() =>
                 setMap((prev) => {
-                  if (prev && (prev.characters || []).length) saveLastMap(prev);
+                  if (prev && (prev.characters || []).length) keepMap(prev);
                   return prev;
                 })
               }
@@ -1000,8 +1033,9 @@ export function StoryMapPage() {
               }}
             />
             <p className="qs-cork__hint">
-              Drag a card to rearrange — your layout saves with the map. Click a card for the full
-              profile.
+              {sample
+                ? 'Drag a card to rearrange it. Click a card for the full profile, or a string to see what’s between two people.'
+                : 'Drag a card to rearrange — your layout saves with the map. Click a card for the full profile, or a string to see what’s between two people.'}
             </p>
             {selectedChar && selectedId ? (
               <aside
@@ -1099,7 +1133,7 @@ export function StoryMapPage() {
               </button>
             ) : null}
             <button type="button" className="qs-payoff__again" onClick={reset}>
-              Map a different story
+              {sample ? 'Map my own story' : 'Map a different story'}
             </button>
           </div>
         ) : (
@@ -1111,7 +1145,7 @@ export function StoryMapPage() {
             <div className="qs-actionrow qs-actionrow--center">
               <button type="button" className="qs-payoff__again" onClick={reset}>
                 <Icon name="rotate-ccw" size={13} />
-                Map a different story
+                {sample ? 'Map my own story' : 'Map a different story'}
               </button>
             </div>
           </div>
@@ -1140,6 +1174,11 @@ export function StoryMapPage() {
             minHeight={220}
             ariaLabel="Your story"
           />
+          {!text && !file ? (
+            <button type="button" className="qs-payoff__again qs-usesample" onClick={() => void showSample()}>
+              Or use a sample story
+            </button>
+          ) : null}
         </div>
         <div className="qs-or">
           <span>or</span>

@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.11.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.12.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,13 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.12.0: a sample story on Story Map (built 2026-12-24, not deployed)
+
+- "Or use a sample story" opens a full board: ten people, fifteen strings. Story and
+  map are in `web/src/sampleStory.ts`, made by hand, so it uses no AI call.
+- The map says only what the story says; `tests/test_web_sample_story.py` checks it.
+- The sample is never kept as the writer's last map, and never touches their draft.
 
 ## 1.11.1: the tour lights its focus area (built 2026-12-24, not deployed)
 

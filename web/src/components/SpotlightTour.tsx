@@ -56,7 +56,7 @@ const TOUR_STEPS: TourStep[] = [
     chapter: '05. Story Map',
     title: 'Pin characters and threads on the corkboard',
     body: 'Scan your manuscript into a draggable corkboard where characters connect by relationship threads. Edit character traits in the slide-out drawer, export to Notion, or step through the Imagine door for fresh story seeds.',
-    tip: 'Save your Story Map JSON to carry cast details into Blurb and Promote.',
+    tip: 'No story to hand? Choose “Or use a sample story” to see a full board of ten people at once.',
   },
   {
     id: 'scout',

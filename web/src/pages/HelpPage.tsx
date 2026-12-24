@@ -142,8 +142,8 @@ const STUDIO_GUIDES: Array<{
     inputs: 'Excerpt (10+ words), uploaded draft, or saved Story Map JSON',
     outputs: 'Draggable corkboard, Notion copy format, reusable JSON, and Imagine prompt seeds',
     steps: [
-      'Run the quick scan to see detected characters and places, then build the full Story Map.',
-      'Drag cards across the corkboard, inspect relationships in the drawer, and edit notes live.',
+      'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.',
+      'Drag cards across the corkboard, click a string to see what is between two people, and click a card to read or edit its profile.',
       'Save the Story Map JSON to carry your cast cleanly into Blurb and Promote.',
     ],
   },
