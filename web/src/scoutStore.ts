@@ -9,11 +9,12 @@ import {
 export interface ScoutState {
   desk: ScoutDesk;
   busy: string; // what is happening now, '' when idle
+  since: number; // when this job started
   error: string;
   unsaved: boolean;
 }
 
-let state: ScoutState = { desk: loadDesk(window.localStorage), busy: '', error: '', unsaved: false };
+let state: ScoutState = { desk: loadDesk(window.localStorage), busy: '', since: 0, error: '', unsaved: false };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<ScoutState>) {
@@ -47,15 +48,38 @@ export const updateDesk = (fn: (d: ScoutDesk) => ScoutDesk) => set({ desk: fn(st
 
 const progress = (busy: string) => set({ busy });
 
+const usual = document.title;
+
+/** Say so in the browser tab, for a writer who went elsewhere meanwhile. The
+ * result stays there until they come back to this tab. */
+function watchTitle(): (result: string) => void {
+  document.title = 'Writing… · Quiet Shelf';
+  return (result) => {
+    if (!document.hidden) {
+      document.title = usual;
+      return;
+    }
+    document.title = `${result} · Quiet Shelf`;
+    const back = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', back);
+      if (!state.busy) document.title = usual;
+    };
+    document.addEventListener('visibilitychange', back);
+  };
+}
+
 async function run(first: string, job: () => Promise<void>) {
   if (state.busy) return;
-  set({ busy: first, error: '' });
+  set({ busy: first, since: Date.now(), error: '' });
+  const title = watchTitle();
   try {
     await job();
   } catch (e) {
     set({ error: e instanceof Error ? e.message : 'Something went wrong. Your work is safe.' });
   } finally {
     set({ busy: '' });
+    title(state.error ? 'Scout stopped' : 'Draft ready');
   }
 }
 

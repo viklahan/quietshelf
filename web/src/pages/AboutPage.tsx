@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '../components/DesignSystem';
+import { Lantern } from '../components/SharedUi';
 import * as api from '../api';
 import type { TabId } from '../types';
 
@@ -41,28 +42,6 @@ const BOOKS = [
   { w: 16, h: 70, c: '#1e2c3a' },
   { w: 20, h: 78, c: '#3c2c1c' },
 ];
-
-function Lantern({ state }: { state: 'dim' | 'lit' | 'roar' }) {
-  return (
-    <div
-      className={
-        'qs-lantern' +
-        (state === 'dim' ? ' qs-lantern--dim' : '') +
-        (state === 'roar' ? ' qs-lantern--roar' : '')
-      }
-    >
-      <div className="qs-lantern__hook" />
-      <div className="qs-lantern__cap" />
-      <div className="qs-lantern__body">
-        <div className="qs-flame">
-          <div className="qs-flame__outer" />
-          <div className="qs-flame__inner" />
-        </div>
-      </div>
-      <div className="qs-lantern__base" />
-    </div>
-  );
-}
 
 function BookShelf({ lanternState }: { lanternState: 'dim' | 'lit' | 'roar' }) {
   const leftBooks = BOOKS.slice(0, 6);

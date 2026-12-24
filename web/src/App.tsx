@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from './components/DesignSystem';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SpotlightTour } from './components/SpotlightTour';
+import { Flame } from './components/SharedUi';
 import { HomePage } from './pages/HomePage';
 import { FormatPage } from './pages/FormatPage';
 import { BlurbPage } from './pages/BlurbPage';
@@ -12,6 +13,7 @@ import { ScoutPage } from './pages/ScoutPage';
 import { HelpPage } from './pages/HelpPage';
 import { AboutPage } from './pages/AboutPage';
 import * as api from './api';
+import * as scout from './scoutStore';
 import type { TabId } from './types';
 
 const QS_TABS: Array<{ id: TabId; label: string; icon: string }> = [
@@ -51,6 +53,7 @@ function initialTheme(): 'dark' | 'light' {
 
 export function App() {
   const [tab, setTab] = React.useState<TabId>(tabFromLocation);
+  const writing = !!React.useSyncExternalStore(scout.subscribe, scout.getState).busy;
   const [tourOpen, setTourOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<'dark' | 'light'>(initialTheme);
   // What is actually running, read from the server — never assumed. If
@@ -142,8 +145,9 @@ export function App() {
               className={`qs-nav__tab${tab === t.id ? ' qs-nav__tab--active' : ''}`}
               onClick={() => navigateTo(t.id)}
               aria-current={tab === t.id ? 'page' : undefined}
+              title={t.id === 'scout' && writing ? 'Scout is writing' : undefined}
             >
-              <Icon name={t.icon} size={15} className="qs-nav__ico" />
+              {t.id === 'scout' && writing ? <Flame /> : <Icon name={t.icon} size={15} className="qs-nav__ico" />}
               <span>{t.label}</span>
             </button>
           ))}

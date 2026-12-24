@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Icon } from '../../components/DesignSystem';
-import { loadLastMap, mapFitsText } from '../../components/SharedUi';
+import { Flame, loadLastMap, mapFitsText } from '../../components/SharedUi';
 import * as api from '../../api';
 import { pexelsOrientation, toCard } from '../../make/cards';
 import { cacheKey, putClips } from '../../make/footageCache';
@@ -294,7 +294,7 @@ export function MakePage() {
       ) : null}
       {run ? (
         <p className="qs-make__progress" role="status">
-          <span className="qs-deal--pending__lamp" aria-hidden="true" />
+          <Flame />
           {run.total ? `Finding scenes — part ${Math.min(run.done + 1, run.total)} of ${run.total}` : 'Reading your piece…'}
           {' · '}
           {clock(Date.now() - run.started)}
@@ -341,7 +341,7 @@ export function MakePage() {
             ))}
             {run && run.pending > 0 ? (
               <li className="qs-make__item qs-make__item--wait" aria-busy="true">
-                <span className="qs-deal--pending__lamp" aria-hidden="true" />
+                <Flame />
                 <span className="qs-quiethint">
                   {run.pending} {run.pending === 1 ? 'part' : 'parts'} still being read…
                 </span>

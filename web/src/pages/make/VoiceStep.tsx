@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '../../components/DesignSystem';
 import { ReadAlongSegment, useReadAlong } from '../../components/ReadAlong';
+import { Flame } from '../../components/SharedUi';
 import {
   loadVoice,
   narrationDurations,
@@ -299,7 +300,7 @@ export function VoiceStep({
 
       {busy ? (
         <p className="qs-make__progress" role="status">
-          <span className="qs-deal--pending__lamp" aria-hidden="true" />
+          <Flame />
           {progress || 'Working…'}
           <button
             type="button"

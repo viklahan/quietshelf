@@ -1058,7 +1058,6 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-face-chapter { display: block; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: var(--ls-stamp); text-transform: uppercase; color: var(--text-faint); margin-bottom: 10px; }
 
 .qs-becoming { max-width: 420px; margin: var(--space-16) auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-8); }
-.qs-becoming__lamp { width: 14px; height: 14px; border-radius: 50%; background: var(--ember-500); box-shadow: 0 0 0 0 rgba(217, 164, 88, 0.5); animation: qs-pulse 2600ms var(--ease-quiet) infinite; }
 @keyframes qs-pulse {
   0%, 100% { box-shadow: 0 0 18px 2px rgba(217, 164, 88, 0.25); opacity: 0.85; }
   50%      { box-shadow: 0 0 30px 6px rgba(217, 164, 88, 0.45); opacity: 1; }
@@ -1175,7 +1174,6 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-cork__hint { font-size: var(--fs-small); color: var(--text-faint); margin: var(--space-3) 2px 0; }
 
 .qs-deal--pending { border: 1px dashed var(--rule, rgba(255, 255, 255, 0.14)); border-radius: var(--radius-card, 10px); padding: var(--space-5); display: flex; align-items: center; gap: var(--space-3); animation: qs-pulse 2600ms var(--ease-quiet) infinite; }
-.qs-deal--pending__lamp { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ember-500); }
 @media (prefers-reduced-motion: reduce) { .qs-deal--pending { animation: none; } }
 
 /* ── Format Payoff Book & Open Reader ──────────────────────────── */
@@ -3289,3 +3287,15 @@ button.qs-footage__frame:disabled { cursor: default; }
   .qs-make__why { text-align: left; }
   .qs-make__go .qs-btn { white-space: normal; text-align: center; height: auto; min-height: 44px; }
 }
+
+/* Waiting: the lantern and its flame. Spans, so they also fit inside a line. */
+.qs-flame,.qs-flame__inner,.qs-flame__outer{display:block}
+.qs-becoming .qs-lantern{margin-bottom:var(--space-2)}
+.qs-busy{position:sticky;top:72px;z-index:5;display:flex;align-items:center;gap:var(--space-5);margin-top:var(--space-5);padding:var(--space-4) var(--space-5);background:var(--surface-card);border:var(--border-card);border-radius:var(--radius-md);box-shadow:var(--shadow-card)}
+.qs-busy__lantern{flex:none;zoom:.72}
+.qs-busy__line{margin:0;font-family:var(--font-display);font-style:italic;font-size:1.25rem;color:var(--text-body)}
+.qs-busy__note{margin:4px 0 0;font-size:var(--fs-small);color:var(--text-faint)}
+.qs-busy__clock{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.qs-make__progress .qs-flame,.qs-make__item--wait .qs-flame,.qs-deal--pending .qs-flame{display:inline-block;flex:none;margin-right:var(--space-2);vertical-align:middle}
+.qs-nav__tab .qs-flame,.qs-nav__tab .qs-flame span{display:block}
+.qs-nav__tab .qs-flame{zoom:.8}

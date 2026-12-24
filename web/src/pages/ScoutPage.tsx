@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
-import { useCopied } from '../components/SharedUi';
+import { BusyLantern, useCopied } from '../components/SharedUi';
 import {
   addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
   MAX_VERSIONS, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
@@ -55,7 +55,7 @@ function EvidenceList({ items, onDrop }: { items: ScoutEvidence[]; onDrop?: (id:
 }
 
 export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
-  const { desk, busy, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
+  const { desk, busy, since, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
   const [feeling, setFeeling] = React.useState(desk.feeling);
   const [ask, setAsk] = React.useState('');
   const [picked, setPicked] = React.useState<[number, number]>([0, 0]);
@@ -147,9 +147,13 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           Research and write
         </Button>
       </div>
-      <p className="qs-quiethint" role="status" aria-live="polite">
-        {busy || (desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
+      {busy ? (
+        <BusyLantern message={busy} since={since} note="Keep this tab open. You can use the rest of the site meanwhile." />
+      ) : (
+      <p className="qs-quiethint">
+        {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
       </p>
+      )}
       {error ? (
         <p className="qs-note" role="alert"><Icon name="circle-alert" size={16} /><span>{error}</span></p>
       ) : null}

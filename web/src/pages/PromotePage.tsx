@@ -6,6 +6,7 @@ import {
   loadLastMap,
   mapFitsText,
   useKeptDraft,
+  Flame,
 } from '../components/SharedUi';
 import { FootagePicks } from '../components/FootagePicks';
 import { ThumbnailStudio } from './ThumbnailStudio';
@@ -876,7 +877,7 @@ export function PromotePage() {
               return (
                 <div className="qs-deal" key={s.index}>
                   <div className="qs-deal--pending" aria-busy="true" aria-live="polite">
-                    <span className="qs-deal--pending__lamp" aria-hidden="true" />
+                    <Flame />
                     <span className="qs-quiethint">Mapping this part of your story…</span>
                   </div>
                 </div>

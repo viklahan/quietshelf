@@ -220,6 +220,62 @@ export function FinishedBook({
   );
 }
 
+/** The small flame that means "working on it", wherever a dot used to be. */
+export function Flame() {
+  return (
+    <span className="qs-flame" aria-hidden="true">
+      <span className="qs-flame__outer" />
+      <span className="qs-flame__inner" />
+    </span>
+  );
+}
+
+export function Lantern({ state = 'lit' }: { state?: 'dim' | 'lit' | 'roar' }) {
+  return (
+    <div
+      className={
+        'qs-lantern' +
+        (state === 'dim' ? ' qs-lantern--dim' : '') +
+        (state === 'roar' ? ' qs-lantern--roar' : '')
+      }
+      aria-hidden="true"
+    >
+      <div className="qs-lantern__hook" />
+      <div className="qs-lantern__cap" />
+      <div className="qs-lantern__body">
+        <Flame />
+      </div>
+      <div className="qs-lantern__base" />
+    </div>
+  );
+}
+
+function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** The lit lantern for a long job: what is happening now, and for how long. */
+export function BusyLantern({ message, since, note }: { message: string; since: number; note?: string }) {
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="qs-busy">
+      <div className="qs-busy__lantern"><Lantern /></div>
+      <div>
+        <p className="qs-busy__line" role="status" aria-live="polite">{message}</p>
+        <p className="qs-busy__note">
+          <span className="qs-busy__clock" role="timer" aria-live="off">{clock(now - since)}</span>
+          {note ? ` · ${note}` : ''}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function Becoming({
   lines,
   sub,
@@ -244,7 +300,7 @@ export function Becoming({
   }, [duration, linesLen, onDone]);
   return (
     <div className="qs-becoming" role="status" aria-live="polite">
-      <span className="qs-becoming__lamp" aria-hidden="true" />
+      <Lantern />
       <p className="qs-becoming__line" key={i}>
         {lines[i % lines.length]}
       </p>

@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.9.2). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.10.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,14 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.10.0: a lit lantern while you wait (built 2026-12-24, not deployed)
+
+- `BusyLantern` (SharedUi): Scout shows the About page's lantern, the current step
+  and a clock, and it stays in view while scrolling. Scout's menu icon becomes a
+  flame, and the browser tab says "Writing…", then "Draft ready" if you were away.
+- Blurb, Format and Story Map wait under the same lantern; `#make`, Promote and
+  voice recording show the small flame. Reduced-motion settings hold it still.
 
 ## 1.9.2: one long request no longer holds up the site (built 2026-12-24, not deployed)
 
