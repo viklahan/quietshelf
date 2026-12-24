@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 import datetime
 import json
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncIterator
+from typing import AsyncIterator, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,9 +16,9 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app import allowance, config
+from app import allowance, config, visits
 from app.version import build_info
-from app.deps import guard, require_access, your_allowance
+from app.deps import client_ip, guard, require_access, require_owner, visit_guard, your_allowance
 from app.providers import validate_startup
 from app.services.blurb.router import router as blurb_router
 from app.services.format.router import router as format_router
@@ -95,6 +96,7 @@ def health() -> dict:
         "commit": build_info()["commit"],
         "build": build_info()["label"],
         "commit_date": build_info()["commit_date"],
+        "counts_visits": bool(config.owner_code()),
     }
 
 
@@ -102,6 +104,28 @@ def health() -> dict:
 def allowance_left(request: Request, _: None = Depends(require_access)) -> dict:
     """Calls left, from what the services last told us. Makes no call itself."""
     return {**allowance.snapshot(), "yours": your_allowance(request)}
+
+
+class VisitIn(BaseModel):
+    tab: Literal["home", "format", "blurb", "promote", "make", "storymap", "scout", "help", "about"]
+    source: str = Field("", max_length=300)  # the host they came from, nothing more
+    still_here: bool = False
+
+
+@app.post("/api/visit", status_code=204)
+def visit(body: VisitIn, request: Request, _: None = Depends(visit_guard)) -> None:
+    """Counts nothing unless OWNER_CODE is set, and never the owner."""
+    if not config.owner_code() or visits.is_owner(request.headers.get("x-owner-code")):
+        return
+    try:
+        visits.record(client_ip(request), request.headers.get("user-agent", ""), body.tab, body.source, body.still_here)
+    except (OSError, sqlite3.Error):
+        logger.exception("visit_not_counted")  # never the visitor's problem
+
+
+@app.get("/api/visits")
+def visits_seen(_: None = Depends(require_owner)) -> JSONResponse:
+    return JSONResponse(visits.summary(), headers={"Cache-Control": "no-store"})
 
 
 FEEDBACK_FILE = Path(__file__).resolve().parent.parent / "feedback.jsonl"

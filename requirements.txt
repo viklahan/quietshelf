@@ -19,6 +19,7 @@ idna==3.18
 jiter==0.16.0
 lxml==6.1.1
 markdown-it-py==4.2.0
+maxminddb==3.3.0
 mdurl==0.1.2
 openai==2.45.0
 pillow==12.2.0

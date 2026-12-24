@@ -394,6 +394,7 @@ export interface HealthInfo {
   commit: string;
   build: string; // e.g. "1.2.0+abc1234" or "1.2.0+abc1234-dirty"
   commit_date: string | null;
+  counts_visits?: boolean;
 }
 
 export async function health(): Promise<HealthInfo> {
@@ -441,4 +442,71 @@ export async function sendFeedback(message: string): Promise<{ ok: boolean }> {
 
 export function calmDelay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface Count { name: string; count: number }
+export interface Visitor {
+  first: number;
+  last: number;
+  country: string;
+  region: string;
+  city: string;
+  device: string;
+  source: string;
+  tabs: string[];
+}
+export interface Visits {
+  now: number;
+  days: { day: string; count: number }[];
+  countries: Count[];
+  tabs: Count[];
+  sources: Count[];
+  recent: Visitor[];
+  knows_places: boolean;
+  keep_days: number;
+}
+
+const OWNER_KEY = 'qs.owner';
+
+export function ownerCode(): string {
+  try {
+    return localStorage.getItem(OWNER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setOwnerCode(code: string): void {
+  try {
+    if (code) localStorage.setItem(OWNER_KEY, code);
+    else localStorage.removeItem(OWNER_KEY);
+  } catch {
+    /* it stays open until the page closes */
+  }
+}
+
+const ownerHeader = (code: string): Record<string, string> =>
+  code ? { 'X-Owner-Code': encodeURIComponent(code) } : {};
+
+/** Best effort: a visit that can't be counted is nobody's problem. */
+export function countVisit(tab: string, stillHere = false): void {
+  let source = '';
+  try {
+    const host = document.referrer ? new URL(document.referrer).hostname : '';
+    if (host !== window.location.hostname) source = host;
+  } catch {
+    /* unreadable referrer */
+  }
+  apiFetch('/api/visit', {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', ...ownerHeader(ownerCode()) },
+    body: JSON.stringify({ tab, source, still_here: stillHere }),
+  }).catch(() => {});
+}
+
+export async function visits(code: string): Promise<Visits> {
+  const resp = await apiFetch('/api/visits', { headers: ownerHeader(code) });
+  if (!resp.ok) throw await friendlyError(resp, 'Could not load the visits just now.');
+  return (await resp.json()) as Visits;
 }

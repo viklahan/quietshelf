@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Request
 
-from app import config
+from app import config, visits
 from app.ratelimit import RateLimiter
 
 _rate_limiter = RateLimiter(limit=config.rate_limit_per_hour())
@@ -12,6 +12,8 @@ _footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
 _scout_limiter = RateLimiter(limit=config.SCOUT_RATE_LIMIT)
 _scout_revise_limiter = RateLimiter(limit=config.SCOUT_REVISIONS_PER_DAY, window_seconds=86400)
 _scout_script_limiter = RateLimiter(limit=config.SCOUT_SCRIPTS_PER_DAY, window_seconds=86400)
+_visit_limiter = RateLimiter(limit=config.VISIT_RATE_LIMIT)
+_owner_limiter = RateLimiter(limit=config.OWNER_TRIES_PER_HOUR)
 
 
 def client_ip(request: Request) -> str:
@@ -57,6 +59,21 @@ def your_allowance(request: Request) -> list[dict]:
                                      ("clips", _footage_limiter, "hour"),
                                      ("drafts", _scout_script_limiter, "day"),
                                      ("revisions", _scout_revise_limiter, "day"))]
+
+
+def visit_guard(request: Request) -> None:
+    _enforce(_visit_limiter, request)
+
+
+def require_owner(request: Request) -> None:
+    """Only wrong codes use up tries, so the owner's page can refresh all day."""
+    if not config.owner_code():
+        raise HTTPException(status_code=404, detail="Visits aren\u2019t counted on this site.")
+    if _owner_limiter.remaining(client_ip(request)) == 0:
+        raise HTTPException(status_code=429, detail="Too many wrong codes. Try again in an hour.")
+    if not visits.is_owner(request.headers.get("x-owner-code")):
+        _owner_limiter.allow(client_ip(request))
+        raise HTTPException(status_code=403, detail="That code isn\u2019t right.")
 
 
 def footage_guard(request: Request) -> None:

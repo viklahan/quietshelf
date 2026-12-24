@@ -58,14 +58,25 @@ export function App() {
   const [theme, setTheme] = React.useState<'dark' | 'light'>(initialTheme);
   // What is actually running, read from the server — never assumed. If
   // health fails the footer simply isn't shown.
-  const [build, setBuild] = React.useState<api.HealthInfo | null>(null);
+  const [health, setHealth] = React.useState<api.HealthInfo | null>(null);
+  const build = health?.build ? health : null;
 
   React.useEffect(() => {
     api
       .health()
-      .then((h) => setBuild(h.build ? h : null))
+      .then(setHealth)
       .catch(() => {});
   }, []);
+
+  const counting = !!health?.counts_visits;
+  React.useEffect(() => {
+    if (!counting) return undefined;
+    api.countVisit(tab);
+    const id = window.setInterval(() => {
+      if (!document.hidden) api.countVisit(tab, true);
+    }, 120_000);
+    return () => window.clearInterval(id);
+  }, [tab, counting]);
 
   React.useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -114,7 +125,7 @@ export function App() {
   else if (tab === 'scout') view = <ScoutPage onNavigate={navigateTo} />;
   else if (tab === 'help') {
     view = <HelpPage onNavigate={navigateTo} onStartTour={() => setTourOpen(true)} />;
-  } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} />;
+  } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} countsVisits={counting} />;
 
   return (
     <div className="qs-app">

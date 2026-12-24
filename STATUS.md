@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.14.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.15.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,16 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.15.0: visits on About, with rough places, for the owner only (built 2026-12-24, not deployed)
+
+- V asked who else connects, and from where. `app/visits.py`: off unless `OWNER_CODE`
+  (12+ characters) is in `.env`. Visitors see one line saying visits are counted.
+- No address is stored or sent anywhere. A visitor is a daily scrambled ID whose key is
+  deleted the next day; places come from a local file. Kept 90 days in `data/visits.db`.
+- Setup on the server: install `maxminddb`, set `OWNER_CODE`, run `python tools/geo_update.py`
+  (60 MB down, 125 MB on disk; monthly by cron). DB-IP's licence needs its link on the page.
+- The browser holding the owner's code is never counted.
 
 ## 1.14.1: Help opens on the studio guides (built 2026-12-24, not deployed)
 
@@ -774,11 +784,6 @@ pytest can run it under Node.
   `ACCESS_CODE` line — so the check is bypassed entirely. **The site is open**,
   protected only by the hourly rate limiter and obscurity. Accepted for now.
   Building the frontend prompt + storage + header is the task before going wide.
-- **No analytics.** Designed but unbuilt: `POST /api/event` appending
-  `{event, tab, duration_seconds, ts}` to `events.jsonl`, frontend timing on
-  tab switch + `navigator.sendBeacon` on close, one honest disclosure line on
-  About. Meanwhile nginx access logs already answer "how many visitors, which
-  endpoints" (one-liner in `DEPLOY.local.md`).
 - **No admin view for feedback.** Read `feedback.jsonl` on the server directly.
   Nothing notifies you. Planned: a
   `GET /api/feedback` route gated by an `ADMIN_CODE` in `.env` (404s when

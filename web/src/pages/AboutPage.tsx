@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import { Lantern } from '../components/SharedUi';
 import { AllowanceMeter } from '../components/AllowanceMeter';
+import { VisitorPanel } from '../components/VisitorPanel';
 import * as api from '../api';
 import type { TabId } from '../types';
 
@@ -184,7 +185,7 @@ function AboutRow({
   );
 }
 
-export function AboutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
+export function AboutPage({ onNavigate, countsVisits }: { onNavigate: (tab: TabId) => void; countsVisits: boolean }) {
   const [lanternState, setLanternState] = React.useState<'dim' | 'lit' | 'roar'>(getLanternState);
   const [showThanks, setShowThanks] = React.useState(false);
 
@@ -260,6 +261,7 @@ export function AboutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       </p>
 
       <AllowanceMeter />
+      {countsVisits ? <VisitorPanel /> : null}
 
       <div className="qs-doors">
         <AboutRow

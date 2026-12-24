@@ -53,6 +53,8 @@ DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 DEFAULT_PROVIDER_RPM = {"gemini": 8, "cerebras": 25}
 DEFAULT_RATE_LIMIT = 20  # requests per hour per IP
 FOOTAGE_RATE_LIMIT = 120  # clip searches per hour per IP; costs no AI, so counted apart
+VISIT_RATE_LIMIT = 240  # tabs opened and check-ins per hour per IP
+OWNER_TRIES_PER_HOUR = 10  # wrong owner codes per IP
 SCOUT_RATE_LIMIT = 60  # research, drafts and revisions per hour per IP
 SCOUT_REVISIONS_PER_DAY = 60  # per IP, apart from drafts so revising never blocks a new one
 SCOUT_SCRIPTS_PER_DAY = 15  # new drafts per IP; each costs several calls of a small quota
@@ -163,6 +165,12 @@ def waterfall_order() -> list[str]:
 
 def ollama_host() -> str:
     return os.getenv("OLLAMA_HOST", DEFAULT_OLLAMA_HOST).strip().rstrip("/")
+
+
+def owner_code() -> str | None:
+    """Opens the visit counts on About, and turns counting on. Too short = off."""
+    code = os.getenv("OWNER_CODE", "").strip()
+    return code if len(code) >= 12 else None
 
 
 def access_code() -> str | None:
