@@ -2331,46 +2331,14 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 }
 
 .qs-help-hero {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 36px;
-  align-items: stretch;
-}
-
-.qs-help-hero__copy {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.qs-help-hero__cta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
 }
-
-.qs-help-hero__media {
-  padding: 0;
-  border: 1px solid var(--edge-soft);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--surface-card);
-  cursor: zoom-in;
-  display: block;
-}
-
-.qs-help-hero__media img {
-  width: 100%;
-  height: 100%;
-  min-height: 280px;
-  object-fit: cover;
-  display: block;
-  transition: transform 280ms ease;
-}
-
-.qs-help-hero__media:hover img {
-  transform: scale(1.02);
+.qs-help-hero__copy {
+  flex: 1 1 320px;
 }
 
 .qs-help-section {

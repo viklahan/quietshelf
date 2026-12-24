@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.14.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.14.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,13 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.14.0: Scout names the feeling, returns to its title, offers three angles (built 2026-12-24, not deployed)
+## 1.14.1: Help opens on the studio guides (built 2026-12-24, not deployed)
+
+- The Format/Blurb/Scout/Promote/Story Map guide tabs sat under the screenshots, about
+  1,000px down on desktop and 2,900px on a phone. They now come right after a short header;
+  the header's picture moved into the gallery.
+
+## 1.14.0: Scout names the feeling, returns to its title, offers three angles (deployed 2026-12-24)
 
 - V's rules: the first paragraph says the feeling; the script comes back to its title
   and opens it up. Both are written into the prompt and checked in code.

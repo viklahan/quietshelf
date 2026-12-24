@@ -235,87 +235,11 @@ export function HelpPage({
             jacket, story corkboard, and book trailer—plus live typography specimens and API
             references.
           </p>
-          <div className="qs-help-hero__cta">
-            <button type="button" className="qs-btn qs-btn--primary" onClick={onStartTour}>
-              <Icon name="compass" size={15} />
-              <span>Start Guided Tour</span>
-            </button>
-          </div>
         </div>
-
-        <button
-          type="button"
-          className="qs-help-hero__media"
-          onClick={() => setLightbox(SHOWCASE_SHOTS[0])}
-          aria-label="Inspect Quiet Shelf 360-degree Service Globe screenshot"
-        >
-          {failedImages.home ? (
-            <div className="qs-img-fallback">
-              <Icon name="book-open" size={28} />
-              <span>Home — 360° Antique Service Globe</span>
-            </div>
-          ) : (
-            <img
-              src={SHOWCASE_SHOTS[0].src}
-              alt={SHOWCASE_SHOTS[0].title}
-              referrerPolicy="no-referrer"
-              onError={() => setFailedImages((prev) => ({ ...prev, home: true }))}
-            />
-          )}
+        <button type="button" className="qs-btn qs-btn--primary" onClick={onStartTour}>
+          <Icon name="compass" size={15} />
+          <span>Start Guided Tour</span>
         </button>
-      </section>
-
-      {/* Live Application Screenshots with Fullscreen Lightbox */}
-      <section className="qs-help-section">
-        <div className="qs-help-section__head">
-          <h2>Application Screenshots</h2>
-          <span className="qs-muted-mono">Click any screenshot to inspect full screen</span>
-        </div>
-
-        <div className="qs-gallery-grid">
-          {SHOWCASE_SHOTS.slice(1).map((shot) => (
-            <figure
-              key={shot.id}
-              className={`qs-gallery-card${shot.aspect === 'wide' ? ' is-wide' : ''}`}
-            >
-              <button
-                type="button"
-                className="qs-gallery-card__imgbtn"
-                onClick={() => setLightbox(shot)}
-              >
-                {failedImages[shot.id] ? (
-                  <div className="qs-img-fallback">
-                    <Icon name="image" size={24} />
-                    <span>{shot.title}</span>
-                  </div>
-                ) : (
-                  <img
-                    src={shot.src}
-                    alt={shot.title}
-                    referrerPolicy="no-referrer"
-                    onError={() => setFailedImages((prev) => ({ ...prev, [shot.id]: true }))}
-                  />
-                )}
-              </button>
-              <figcaption className="qs-gallery-card__cap">
-                <div>
-                  <h3>{shot.title}</h3>
-                  <p>{shot.caption}</p>
-                </div>
-                {shot.studio && (
-                  <button
-                    type="button"
-                    className="qs-gallery-card__go"
-                    onClick={() => onNavigate(shot.studio!)}
-                  >
-                    Open
-                    <Icon name="arrow-right" size={12} />
-                  </button>
-                )}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
       </section>
 
       {/* Interactive 5-Studio Guide */}
@@ -374,6 +298,59 @@ export function HelpPage({
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* Live Application Screenshots with Fullscreen Lightbox */}
+      <section className="qs-help-section">
+        <div className="qs-help-section__head">
+          <h2>Application Screenshots</h2>
+          <span className="qs-muted-mono">Click any screenshot to inspect full screen</span>
+        </div>
+
+        <div className="qs-gallery-grid">
+          {SHOWCASE_SHOTS.map((shot) => (
+            <figure
+              key={shot.id}
+              className={`qs-gallery-card${shot.aspect === 'wide' ? ' is-wide' : ''}`}
+            >
+              <button
+                type="button"
+                className="qs-gallery-card__imgbtn"
+                onClick={() => setLightbox(shot)}
+              >
+                {failedImages[shot.id] ? (
+                  <div className="qs-img-fallback">
+                    <Icon name="image" size={24} />
+                    <span>{shot.title}</span>
+                  </div>
+                ) : (
+                  <img
+                    src={shot.src}
+                    alt={shot.title}
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedImages((prev) => ({ ...prev, [shot.id]: true }))}
+                  />
+                )}
+              </button>
+              <figcaption className="qs-gallery-card__cap">
+                <div>
+                  <h3>{shot.title}</h3>
+                  <p>{shot.caption}</p>
+                </div>
+                {shot.studio && (
+                  <button
+                    type="button"
+                    className="qs-gallery-card__go"
+                    onClick={() => onNavigate(shot.studio!)}
+                  >
+                    Open
+                    <Icon name="arrow-right" size={12} />
+                  </button>
+                )}
+              </figcaption>
+            </figure>
+          ))}
         </div>
       </section>
 
