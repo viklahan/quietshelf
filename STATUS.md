@@ -23,6 +23,15 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
+## `main` was overwritten and restored (2026-12-23)
+
+- Two pushes (`e075bb8`, `3340195`) replaced the Python app on `main` with a Node
+  server made with Gemini. Reverted, not force-pushed; production never ran it.
+- That version is kept whole on `ai-studio-node-backend`. It calls no AI: Scout
+  returned the same 102 lines for HOPE, ANGER and TRUST. Its footage search has no
+  30-second limit, and the Python tests were deleted without replacements.
+- Work from AI Studio or Gemini goes on its own branch, never straight to `main`.
+
 ## 1.9.0: pick from every search, clips of 30 seconds or less (built 2026-12-23, not deployed)
 
 - Every search box under a scene can be clicked to show its clips below, on
