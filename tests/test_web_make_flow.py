@@ -50,7 +50,7 @@ def test_main_button_labels():
       const b = (o) => m.mainButton({{...m.initialFlow(), ...o}});
       const out = {{}};
       out.empty = b({{}});
-      out.big = b({{script: W(1001)}});
+      out.big = b({{script: W(1121)}});
       out.find = b({{script: W(300)}});
       const two = [C(1,{{clip:{CLIP}}}), C(2), C(3)];
       out.unpicked = b({{step:'scenes', scenes:two}});
@@ -62,7 +62,7 @@ def test_main_button_labels():
       return out;
     """)
     assert r["empty"]["disabled"] and "100" in r["empty"]["why"]
-    assert r["big"]["disabled"] and r["big"]["why"] == "Scripts are limited to 1,000 words for now - this one has 1001."
+    assert r["big"]["disabled"] and r["big"]["why"] == "Keep it close to 1,000 words. This one has 1,121; anything up to 1,100 is fine."
     assert (r["find"]["label"], r["find"]["to"], r["find"]["disabled"]) == ("Find my scenes", "map", False)
     assert r["unpicked"]["label"] == "Next: Voice — 2 scenes without a clip" and not r["unpicked"]["disabled"]
     assert r["picked"]["label"] == "Next: Voice →"

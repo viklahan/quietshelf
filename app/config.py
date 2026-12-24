@@ -71,7 +71,7 @@ LLM_TIMEOUT_SECONDS = 120.0
 # Promote word bounds
 MIN_WORDS = 100
 MAX_WORDS = 999999  # no real cap — the chunker handles any length
-PROMOTE_MAX_WORDS = 1000  # Promote only; Story Map and the CLI keep MAX_WORDS
+PROMOTE_MAX_WORDS = 1120  # "about 1,000" plus room for the title. Promote only; the rest keep MAX_WORDS
 
 
 def provider_name() -> str:

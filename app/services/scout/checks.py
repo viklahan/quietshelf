@@ -7,8 +7,8 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-MIN_WORDS = 800
-MAX_WORDS = 1000
+MIN_WORDS = 900  # the aim is about 1,000; anything from here to MAX is fine
+MAX_WORDS = 1100
 MAX_AVG_LINE = 9
 MAX_LINE = 24
 MAX_NOT_SHARE = 0.13
@@ -81,10 +81,8 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str],
     problems: list[str] = []
     lines = [ln.strip() for ln in script.splitlines() if ln.strip()]
     n = count_words(script)
-    if n < MIN_WORDS:
-        problems.append(f"It is {n} words. It needs at least {MIN_WORDS}.")
-    elif n > MAX_WORDS:
-        problems.append(f"It is {n} words. The limit is {MAX_WORDS}.")
+    if not MIN_WORDS <= n <= MAX_WORDS:
+        problems.append(f"It is {n} words. Keep it close to 1,000.")
     if script.strip() and not names_feeling(script, feeling):
         problems.append(f"The first paragraph never names the feeling ({feeling.strip().lower()}).")
     if script.strip() and not returns_to_title(script, title):

@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.18.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.19.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,17 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.18.1: the logos stand beside the globe (built 2026-12-24, not deployed)
+## 1.19.0: Scout says when it's done (built 2026-12-24, not deployed)
+
+- A green note when a run, a revision or Finalize is done, and a tick on the Scout
+  tab if you were on another page.
+- Length: aim for about 1,000 words, 900 to 1,100 is fine (V). Promote, Narrate and the
+  video maker accept 1,120, which leaves room for the title.
+- `writer.lay_out`: every script gets one rhythm (one thought per line, a gap between
+  turns). Writers differed: one put a gap after every line. Words never change. The
+  font itself was the same both times; this is the likely cause of V's report, not proven.
+
+## 1.18.1: the logos stand beside the globe (pushed 2026-12-24)
 
 - V: too far out, and gone when the window shrinks. They now sit just outside the page
   (`--half` in `index.css`), shrink with the gap, and on Home belong to the globe:

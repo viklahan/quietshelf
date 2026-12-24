@@ -1408,6 +1408,10 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-scout__ready b,.qs-scout__ready span{display:block}
 .qs-scout__ready b{font-family:var(--font-display);font-size:1.3rem;font-weight:500;margin:4px 0}
 .qs-scout__ready span:last-child{color:var(--text-muted);font-size:var(--fs-small)}
+.qs-scout__finished{position:sticky;top:72px;z-index:5;display:flex;align-items:center;margin:var(--space-5) 0;background:var(--surface-page,var(--stage-bg));border-radius:var(--radius-md);box-shadow:var(--shadow-card)}
+.qs-scout__finished .qs-ready{flex:1;margin:0;padding-right:44px}
+.qs-scout__finished .qs-scout__drop{position:absolute;right:8px}
+.qs-nav__done{color:var(--stat-ok)}
 .qs-scout__others{margin:0 0 var(--space-4)}
 .qs-scout__others summary{cursor:pointer;color:var(--ember-500);font-size:var(--fs-small)}
 .qs-scout__other{display:flex;gap:var(--space-4);align-items:center;justify-content:space-between;padding:var(--space-3) 0;border-bottom:1px solid var(--edge-soft)}
@@ -3277,7 +3281,7 @@ button.qs-footage__frame:disabled { cursor: default; }
 /* Waiting: the lantern and its flame. Spans, so they also fit inside a line. */
 .qs-flame,.qs-flame__inner,.qs-flame__outer{display:block}
 .qs-becoming .qs-lantern{margin-bottom:var(--space-2)}
-@media (max-width:1100px){.qs-busy.qs-busy{top:112px}}
+@media (max-width:1100px){.qs-busy.qs-busy,.qs-scout__finished.qs-scout__finished{top:112px}}
 .qs-busy{position:sticky;top:72px;z-index:5;display:flex;align-items:center;gap:var(--space-5);margin-top:var(--space-5);padding:var(--space-4) var(--space-5);background:var(--surface-card);border:var(--border-card);border-radius:var(--radius-md);box-shadow:var(--shadow-card)}
 .qs-busy__lantern{flex:none;zoom:.72}
 .qs-busy__line{margin:0;font-family:var(--font-display);font-style:italic;font-size:1.25rem;color:var(--text-body)}

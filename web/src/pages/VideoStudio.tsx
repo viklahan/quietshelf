@@ -292,7 +292,7 @@ export function VideoStudio({
           <div className="qs-video__cover">
             <p className="qs-quiethint">
               {tooLong
-                ? `${totalWords} words is over the ${QS_NARRATE_MAX}-word narration limit. Map a shorter cut to make a video.`
+                ? `${totalWords} words is too long to narrate. Keep it close to 1,000; anything up to 1,100 is fine.`
                 : voiceBusy ? 'Recording the voice…' : 'The voice sets the timing, so it comes first.'}
             </p>
             {voiceBusy ? null : (

@@ -1,6 +1,7 @@
 // The desk lives outside React: a draft takes a minute or two, and leaving the
 // tab must neither cancel it nor lose what comes back.
 import * as api from './api';
+import { countWords } from './make/flowState';
 import { busyTitle } from './busyTitle';
 import {
   addVersion, currentVersion, DESK_KEY, hasEdits, keepEdits, loadDesk, mergeVersions, otherAngles, saveDesk,
@@ -12,11 +13,13 @@ export interface ScoutState {
   busy: string; // what is happening now, '' when idle
   since: number; // when this job started
   steps: string[]; // what this job has finished so far
+  done: string; // what just finished, until dismissed or the next job
+  seen: boolean; // the visitor has been shown it
   error: string;
   unsaved: boolean;
 }
 
-let state: ScoutState = { desk: loadDesk(window.localStorage), busy: '', since: 0, steps: [], error: '', unsaved: false };
+let state: ScoutState = { desk: loadDesk(window.localStorage), busy: '', since: 0, steps: [], done: '', seen: true, error: '', unsaved: false };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<ScoutState>) {
@@ -53,9 +56,16 @@ const progress = (busy: string) => {
   set({ busy, steps: [...state.steps, state.busy.replace(/…$/, '')] });
 };
 
-async function run(first: string, job: () => Promise<void>) {
+export const say = (done: string) => set({ done, seen: false });
+export const clearDone = () => set({ done: '' });
+/** Scout's page calls this on showing the note, so the menu can drop its tick. */
+export const sawDone = () => {
+  if (!state.seen) set({ seen: true });
+};
+
+async function run(first: string, job: () => Promise<void>, finished: string) {
   if (state.busy) return;
-  set({ busy: first, since: Date.now(), steps: [], error: '' });
+  set({ busy: first, since: Date.now(), steps: [], done: '', error: '' });
   const title = busyTitle('Writing…');
   try {
     await job();
@@ -63,6 +73,7 @@ async function run(first: string, job: () => Promise<void>) {
     set({ error: e instanceof Error ? e.message : 'Something went wrong. Your work is safe.' });
   } finally {
     set({ busy: '' });
+    if (!state.error) say(`${finished} “${state.desk.title || 'Untitled'}”, ${countWords(state.desk.script).toLocaleString()} words.`);
     title(state.error ? 'Scout stopped' : 'Draft ready');
   }
 }
@@ -98,7 +109,7 @@ export const start = (feeling: string) =>
       used: d.feeling.toLowerCase() === feeling.toLowerCase() ? d.used : [],
     }));
     await write(`${feeling}: first draft`);
-  });
+  }, 'Done. Your script is ready:');
 
 /** One the best writer finished overnight, with the reading it came from. */
 export const openReady = (feeling: string) =>
@@ -110,19 +121,19 @@ export const openReady = (feeling: string) =>
       }),
       used: [...(d.feeling.toLowerCase() === feeling.toLowerCase() ? d.used : []), r.angle.contradiction],
     }));
-  });
+  }, 'Opened:');
 
 export const differentAngle = () =>
   run('Looking for another way in…', async () => {
     updateDesk(keepEdits);
     await write('Different angle');
-  });
+  }, 'Done. A new version is ready:');
 
 export const writeAngle = (angle: ScoutAngle) =>
   run('Writing…', async () => {
     updateDesk(keepEdits);
     await write(angle.title || 'Another angle', angle);
-  });
+  }, 'Done. A new version is ready:');
 
 export const revise = (instruction: string, from: number, to: number) =>
   run('Rewriting…', async () => {
@@ -139,4 +150,4 @@ export const revise = (instruction: string, from: number, to: number) =>
       evidence: (research?.evidence || []).map(({ id, source, text }) => ({ id, source, text })),
     }, progress);
     updateDesk((d) => addVersion(d, { label: instruction, title, script: r.script, problems: r.problems, writer: r.writer }));
-  });
+  }, 'Done. Your changes are in:');

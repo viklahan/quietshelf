@@ -77,13 +77,13 @@ export function ScriptStep({
         <ScriptTextarea
           value={script}
           onChange={onScript}
-          placeholder="Paste your script here — up to 1,000 words."
+          placeholder="Paste your script here — about 1,000 words."
           minHeight={320}
           ariaLabel="Your script"
         />
         <div className="qs-meter">
           <span className={words > MAKE_MAX_WORDS ? 'qs-make__over' : undefined}>
-            <strong>{words.toLocaleString('en-US')}</strong> of {MAKE_MAX_WORDS.toLocaleString('en-US')} words
+            <strong>{words.toLocaleString('en-US')}</strong> words{words > MAKE_MAX_WORDS ? ', keep it close to 1,000' : ''}
           </span>
           <span aria-hidden="true">·</span>
           <span>

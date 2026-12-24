@@ -76,7 +76,7 @@ router = APIRouter(prefix="/api", tags=["promote"])
 def _too_long(word_count: int) -> HTTPException:
     return HTTPException(
         status_code=422,
-        detail=f"Scripts are limited to {config.PROMOTE_MAX_WORDS:,} words for now - this one has {word_count}.",
+        detail=f"Keep it close to 1,000 words. This one has {word_count:,}; anything up to 1,100 is fine.",
     )
 
 

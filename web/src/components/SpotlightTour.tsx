@@ -64,7 +64,7 @@ const TOUR_STEPS: TourStep[] = [
     selector: '.qs-page',
     chapter: '06. Scout Studio',
     title: 'Start from a feeling, leave with a script',
-    body: 'Pick a feeling. Scout reads how people are living with it this week, finds an angle, and drafts 800 to 1,000 words. Revise until it is right, finalize it, and take it straight to the video maker.',
+    body: 'Pick a feeling. Scout reads how people are living with it this week, finds an angle, and drafts about 1,000 words. Revise until it is right, finalize it, and take it straight to the video maker.',
     tip: 'While Scout writes, a lit lantern lists each step as it finishes. Look around the rest of the site; the flame in the menu stays lit until your draft is ready.',
   },
   {

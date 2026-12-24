@@ -6,21 +6,21 @@ import pytest
 from app.services.scout import checks
 
 
-def script(words=850, per_line=6, extra=()):
+def script(words=1000, per_line=6, extra=()):
     """A clean draft: every word distinct, so nothing matches by accident."""
     pool = [f"w{chr(97 + i // 676)}{chr(97 + i // 26 % 26)}{chr(97 + i % 26)}" for i in range(words)]
     lines = [" ".join(pool[i:i + per_line]) for i in range(0, words, per_line)]
     return "\n".join([*lines, *extra])
 
 
-@pytest.mark.parametrize("n", [800, 1000])
+@pytest.mark.parametrize("n", [900, 1000, 1100])
 def test_the_edges_pass(n):
     assert checks.check(script(n), [], []) == []
 
 
 @pytest.mark.parametrize("draft,says", [
-    (script(799), "799 words"),
-    (script(1001), "1001 words"),
+    (script(899), "899 words"),
+    (script(1101), "1101 words"),
     (script(extra=["Half of us, 48 percent, agree"]), "number"),
     (script(extra=["You saw it on Reddit"]), "source"),
     (script(extra=["According to people who know"]), "source"),
@@ -59,7 +59,8 @@ SAMPLES = Path(__file__).resolve().parents[1] / "data" / "scout" / "voice"
                     reason="voice samples are local only, never committed")
 def test_the_writers_own_scripts_pass():
     for f in SAMPLES.glob("*.txt"):
-        assert checks.check(f.read_text(encoding="utf-8"), [], []) == [], f.name
+        found = checks.check(f.read_text(encoding="utf-8"), [], [])
+        assert [p for p in found if "close to 1,000" not in p] == [], f.name  # written before the 900 rule
 
 
 @pytest.mark.parametrize("feeling,line,ok", [
@@ -68,7 +69,7 @@ def test_the_writers_own_scripts_pass():
     ("sadness", "It makes you sad.", True), ("being left out", "You are left out again.", True),
     ("lonely", "It is a long, slow day.", False), ("joy", "You sit down to eat.", False)])
 def test_the_first_paragraph_names_the_feeling(feeling, line, ok):
-    later = f"\n\n{script(850)}\n\nJoy, anger, loneliness, trust."
+    later = f"\n\n{script(1000)}\n\nJoy, anger, loneliness, trust."
     assert checks.names_feeling(f"{line} You put the bag down and the others go on talking.{later}", feeling) is ok
 
 
@@ -80,4 +81,4 @@ def test_the_script_comes_back_to_its_title():
     title = "Setting the Table for Two"
     assert checks.returns_to_title(script(600) + "\nThe table is still laid.", title)
     assert not checks.returns_to_title("The table is laid.\n" + script(600), title)
-    assert "comes back to its title" in checks.check(script(850), [], [], "", title)[0]
+    assert "comes back to its title" in checks.check(script(1000), [], [], "", title)[0]

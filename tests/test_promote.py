@@ -567,7 +567,7 @@ def test_a_term_made_only_of_framing_words_survives():
         assert len(t.split()) >= 2, f"term was reduced to nothing: {t!r}"
 
 
-# ── Promote video flow: 1,000-word cap, clips streamed with scenes ───────────
+# ── Promote video flow: about-1,000-word cap, clips streamed with scenes ───────────
 def _sse_events(raw: str) -> list[dict]:
     events = []
     for line in raw.splitlines():
@@ -586,12 +586,12 @@ def _stream_events(client, script: str, **extra) -> list[dict]:
 
 
 @pytest.mark.parametrize("path", ["/api/promote", "/api/promote/stream"])
-def test_promote_refuses_over_1000_words(client, path):
-    response = client.post(path, json={"script": "word " * 1001})
+def test_promote_refuses_far_over_1000_words(client, path):
+    response = client.post(path, json={"script": "word " * 1121})
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert "1,000 words" in detail
-    assert "1001" in detail
+    assert "1,121" in detail
 
 
 def test_promote_accepts_exactly_1000_words(client, monkeypatch):

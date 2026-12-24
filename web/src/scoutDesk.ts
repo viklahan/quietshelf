@@ -1,7 +1,8 @@
 // The Scout desk as plain data: no React, no network, so Node can test it.
 
-export const SCOUT_MIN = 800;
-export const SCOUT_MAX = 1000; // the video maker, Promote and Narrate stop here
+export const SCOUT_MIN = 900; // the aim is about 1,000; from here to SCOUT_MAX is fine
+export const SCOUT_MAX = 1100;
+const MAKER_MAX = 1120; // where the video maker, Promote and Narrate stop: room for the title
 export const DESK_KEY = 'qs.scout.desk';
 export const MAX_VERSIONS = 200;
 
@@ -130,7 +131,7 @@ export function forPromote(title: string, script: string): string {
 export function finalizeBlock(title: string, script: string): string {
   const n = countWords(forPromote(title, script));
   if (!script.trim()) return 'There is no script yet.';
-  if (n > SCOUT_MAX) return `${n} words with the title. The video maker stops at ${SCOUT_MAX}, so cut ${n - SCOUT_MAX} first.`;
+  if (n > MAKER_MAX) return `Keep it close to 1,000 words. Cut about ${n - SCOUT_MAX} and it is ready.`;
   return '';
 }
 

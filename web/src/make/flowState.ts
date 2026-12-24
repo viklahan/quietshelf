@@ -40,7 +40,7 @@ export type FlowAction =
   | { type: 'reset' };
 
 export const MAKE_MIN_WORDS = 100; // server config.MIN_WORDS
-export const MAKE_MAX_WORDS = 1000;
+export const MAKE_MAX_WORDS = 1120; // "about 1,000": 1,100 is fine, and the title counts too
 export const FLOW_KEY = 'qs.make.flow';
 const STEPS: Step[] = ['script', 'scenes', 'voice', 'video'];
 const SHAPES: Shape[] = ['horizontal', 'vertical', 'square'];
@@ -262,7 +262,7 @@ export function mainButton(s: FlowState): { label: string; to: Step | 'map' | nu
           label: 'Find my scenes',
           to: 'map',
           disabled: true,
-          why: `Scripts are limited to ${MAKE_MAX_WORDS.toLocaleString('en-US')} words for now - this one has ${n}.`,
+          why: `Keep it close to 1,000 words. This one has ${n.toLocaleString('en-US')}; anything up to 1,100 is fine.`,
         };
       }
       if (n < MAKE_MIN_WORDS) {

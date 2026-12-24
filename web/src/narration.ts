@@ -8,7 +8,7 @@ export const QS_SEGMENT_GAP_S = 0.35;
 // Narration runs Kokoro-82M ENTIRELY in the browser via kokoro-js: no server,
 // no API key, no quota. The model (~86MB quantized) downloads once from the
 // CDN / HF hub and the browser caches it. Ported from the classic UI.
-export const QS_NARRATE_MAX = 1000; // words — narration is for final copies
+export const QS_NARRATE_MAX = 1120; // "about 1,000", with room for the title; words — narration is for final copies
 const QS_KOKORO_CDN = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm';
 const QS_KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 

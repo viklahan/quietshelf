@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
-import { BusyLantern, useCopied } from '../components/SharedUi';
+import { BusyLantern, ReadyNote, useCopied } from '../components/SharedUi';
 import {
   addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
   MAX_VERSIONS, otherAngles, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
@@ -56,7 +56,7 @@ function EvidenceList({ items, onDrop }: { items: ScoutEvidence[]; onDrop?: (id:
 }
 
 export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
-  const { desk, busy, since, steps, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
+  const { desk, busy, done, since, steps, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
   const [feeling, setFeeling] = React.useState(desk.feeling);
   const [ask, setAsk] = React.useState('');
   const [picked, setPicked] = React.useState<[number, number]>([0, 0]);
@@ -89,6 +89,8 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     setConfirmSend(false);
   }, [desk.current, desk.script]);
 
+  React.useEffect(store.sawDone, [done]);
+
   function go() {
     const f = feeling.trim();
     if (f) void store.start(f);
@@ -117,6 +119,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         final: true,
       };
     });
+    store.say('Finalized. This is your finished script, ready for the video maker.');
   }
 
   function send() {
@@ -171,9 +174,15 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         <BusyLantern message={busy} since={since} done={steps} note="This can take five minutes or so. Keep this tab open; the rest of the site still works." />
       ) : (
       <p className="qs-quiethint">
-        {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
+        {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts about 1,000 words. It takes one to three minutes.')}
       </p>
       )}
+      {done && !busy ? (
+        <div className="qs-scout__finished">
+          <ReadyNote>{done}</ReadyNote>
+          <button type="button" className="qs-scout__drop" onClick={store.clearDone} aria-label="Dismiss" title="Dismiss"><Icon name="x" size={16} /></button>
+        </div>
+      ) : null}
       {error ? (
         <p className="qs-note" role="alert"><Icon name="circle-alert" size={16} /><span>{error}</span></p>
       ) : null}
@@ -209,7 +218,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   onSelect={(e) => setPicked([e.currentTarget.selectionStart, e.currentTarget.selectionEnd])} />
                 <div className="qs-scout__bar">
                   <span className={`qs-scout__count${words < SCOUT_MIN || words > SCOUT_MAX ? ' qs-scout__count--off' : ''}`}>
-                    {words} words{words && words < SCOUT_MIN ? ` · under ${SCOUT_MIN}` : ''}
+                    {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? ' · keep it close to 1,000' : ''}
                   </span>
                   {hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
                 </div>

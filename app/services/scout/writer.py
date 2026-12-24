@@ -32,10 +32,14 @@ from app.services.scout import checks
 logger = logging.getLogger("quietshelf.scout")
 
 MAX_REPAIRS = 2
-MAX_FITS = 5  # passages added, or cuts made, to land between 800 and 1,000 words
+MAX_FITS = 5  # passages added, or cuts made, to land between 900 and 1,100 words
 GROW_AT = (0.6, 0.45, 0.72, 0.52, 0.65)  # how far in each new passage goes: never the opening or the end
 GROW_BY = 220  # words asked for at a time; small enough that every writer manages it
-TRIM_TO = 960
+AIM = 1000
+TRIM_TO = 1040
+SPACED_OUT = 0.6  # this share of lines followed by a blank one is double spacing, not turns
+LONG_LINE = 14  # words; past this a line holding several sentences is split between them
+LONG_TURN = 10  # lines without a rest
 MAX_SAMPLES = 3
 SAMPLE_WORDS = 1200
 # Seconds before asking a busy writer again. Only the best one is worth a long wait:
@@ -44,6 +48,7 @@ BUSY_WAITS = (4, 12, 25)
 BACKUP_BUSY_WAITS = (4,)
 BUSY_REST_SECONDS = 180  # still busy after that: this script's next steps skip it
 BENCH_SECONDS = 600  # leave a writer that failed alone for ten minutes
+ABOUT_LAYOUT = re.compile(r"\b(?:blank|spac(?:e|es|ed|ing)|paragraphs?|line breaks?|layout|one line|long(?:er)? lines?)\b", re.I)
 LEAK_RUN = 12  # words in a row from a private sample that must never leave the server
 
 Progress = Callable[[str], None]
@@ -200,7 +205,38 @@ def _clean(text: str) -> str:
     text = re.sub(r"[ \t]*\u2014[ \t]*", "\u2026 ", text)
     text = re.sub(r"[*_#]{1,3}(?=\S)|(?<=\S)[*_]{1,3}", "", text)
     lines = [ln.rstrip() for ln in text.replace("...", "\u2026").splitlines()]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    text = "\n".join(lines).strip()
+    if _double_spaced(text) and "\n\n\n" in text:  # only the wide gaps mean anything
+        return "\n\n".join(b.replace("\n\n", "\n") for b in re.split(r"\n{3,}", text))
+    return re.sub(r"\n{3,}", "\n\n", text)
+
+
+def _double_spaced(text: str) -> bool:
+    lines = sum(1 for ln in text.splitlines() if ln.strip())
+    return lines > 5 and len(re.findall(r"\n[ \t]*\n\s*", text)) > lines * SPACED_OUT
+
+
+def lay_out(script: str) -> str:
+    """The same rhythm whoever wrote it: one thought per line, a blank line between turns.
+
+    Writers differ: one puts a blank line after every line, another hardly any, a third
+    writes paragraphs. The words never change, only where the lines break."""
+    turns: list[list[str]] = []
+    blocks = [script] if _double_spaced(script.strip()) else re.split(r"\n[ \t]*\n\s*", script.strip())
+    for block in blocks:
+        lines: list[str] = []
+        for ln in filter(None, map(str.strip, block.splitlines())):
+            whole = checks.count_words(ln) <= LONG_LINE
+            lines += [ln] if whole else re.split(r"(?<=[.?!\u2026])\s+(?=[\"\u201c\u2018]?[A-Z])", ln)
+        while len(lines) > LONG_TURN:
+            # Rest where a sentence ends, never on a trailing "\u2026".
+            ends = [i for i in range(3, 8) if re.search(r"[.?!][\"\u201d\u2019]?$", lines[i - 1])]
+            at = min(ends or [5], key=lambda i: abs(i - 5))
+            turns.append(lines[:at])
+            lines = lines[at:]
+        if lines:
+            turns.append(lines)
+    return "\n\n".join("\n".join(t) for t in turns)
 
 
 def voice_samples() -> list[str]:
@@ -427,7 +463,7 @@ def _grow(system: str, script: str, brief: str, where: float) -> str:
     breaks = [i for i, ln in enumerate(lines) if not ln.strip() and 4 <= i <= len(lines) - 5]
     at = min(breaks or range(len(lines) + 1), key=lambda i: abs(i - where * len(lines)))
     before, after = "\n".join(lines[:at]), "\n".join(lines[at:])
-    want = min(max(TRIM_TO - 80 - checks.count_words(script), 60), GROW_BY)
+    want = min(max(AIM - checks.count_words(script), 60), GROW_BY)
     raw, _ = _generate(system, f"{brief}\n\nTHE SCRIPT:\n\n{before}\n\n[[NEW PASSAGE]]\n\n{after}" + GROW_PROMPT % want)
     have = {ln.strip().lower() for ln in lines if ln.strip()}
     fresh = "\n".join(ln for ln in raw.replace("[[NEW PASSAGE]]", "").splitlines()
@@ -439,11 +475,11 @@ def _grow(system: str, script: str, brief: str, where: float) -> str:
 
 def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict],
             progress: Progress, given: str = "", floor: int = 200, about: tuple[str, str] = ("", ""),
-            fit: bool = True) -> dict:
+            fit: bool = True, lay: Callable[[str], str] = lay_out) -> dict:
     """At most two repairs, then whatever it takes (within MAX_FITS) to land between
-    800 and 1,000 words. The best version wins, which may not be the last."""
+    900 and 1,100 words. The best version wins, which may not be the last."""
     texts, voices = [e["text"] for e in evidence], voice_samples()
-    script, writer = first
+    script, writer = lay(first[0]), first[1]
     problems = checks.check(script, texts, voices, *about)
     for _ in range(MAX_REPAIRS):
         if not problems:
@@ -461,7 +497,7 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
             continue
         length = ""
         if n < checks.MIN_WORDS:
-            length = (f"\nIt is {n} words; bring it to about 880 by adding roughly {880 - n}. Deepen turns 4 "
+            length = (f"\nIt is {n} words; bring it to about {AIM} by adding roughly {AIM - n}. Deepen turns 4 "
                       "and 5 with a second and third concrete situation. Do not pad or repeat.")
         try:
             attempt, by = _generate(system, (
@@ -469,6 +505,7 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
                 + "\n".join(f"- {p}" for p in problems) + length
                 + "\n\nReturn the whole script with those fixed and everything else left as it is. "
                   "Only the script."))
+            attempt = lay(attempt)
         except ProviderError as exc:
             logger.warning("scout could not repair: %.200s", exc)
             break  # the draft we have, with its problems named, beats none
@@ -485,7 +522,7 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
         short = n < checks.MIN_WORDS
         progress(f"Making room for more: {n} words so far\u2026" if short else f"Tightening: {n} words\u2026")
         try:
-            attempt = _grow(system, script, brief, spot) if short else _trim(script)
+            attempt = lay(_grow(system, script, brief, spot) if short else _trim(script))
         except ProviderError as exc:
             logger.warning("scout could not fit the length this time: %.200s", exc)
             misses += 1  # a flagged script beats none
@@ -503,7 +540,7 @@ def draft(feeling: str, angle: dict, evidence: list[dict], progress: Progress,
           house_style: str = "") -> dict:
     system, brief = _system(house_style), _angle_block(feeling, angle)
     first = _generate(system, brief + (
-        "\n\nWrite the script: about 880 words, never under 820 and never over 960, which is about 150 short lines. Give each of the "
+        "\n\nWrite the script: about 1,000 words, never under 930 and never over 1,070, which is about 170 short lines. Give each of the "
         "seven movements room; the fourth and fifth are the longest. Return only the script."))
     progress("Checking the draft\u2026")
     return _repair(system, first, brief, evidence, progress, about=(feeling, angle.get("title", "")))
@@ -530,17 +567,19 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
     """Rework `passage`. With text around it, only the passage may change."""
     system = _system(house_style)
     brief = _angle_block(feeling, angle) + f"\n\nTHE WRITER ASKED FOR: {instruction}"
+    # Someone asking about the layout itself gets what they asked for.
+    lay = (lambda s: s) if ABOUT_LAYOUT.search(instruction) else lay_out
     # The page sends "life" when the visitor never gave a feeling: nothing to look for.
     about = ("" if feeling == "life" else feeling, angle.get("title", ""))
     if not before.strip() and not after.strip():
         first = _generate(system, (
             f"{brief}\n\nHere is the script:\n\n{passage}\n\nMake the change the writer asked for, fully "
-            "enough to notice. Keep the lines that already work. Stay between 800 and 1,000 words. "
+            "enough to notice. Keep the lines that already work. Keep it close to 1,000 words; 900 to 1,100 is fine. "
             "Return only the script."))
         progress("Checking the revision\u2026")
         return _repair(system, first, brief, evidence, progress, given=passage,
                        floor=min(200, checks.count_words(passage) // 5), about=about,
-                       fit=checks.count_words(passage) >= checks.MIN_WORDS - 200)
+                       fit=checks.count_words(passage) >= checks.MIN_WORDS - 200, lay=lay)
     texts, voices = [e["text"] for e in evidence], voice_samples()
     whole = before + passage + after
     already = checks.check(whole, texts, voices, *about)
@@ -556,6 +595,7 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
         fresh = _drop_overlap(before, re.sub(r"\[\[(?:START|END)\]\]", "", fresh).strip(), after)
         if not fresh:
             return None
+        fresh = lay(fresh)
         script = before + lead + fresh + trail + after
         return script, by, checks.check(script, texts, voices, *about), fresh
 

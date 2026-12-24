@@ -202,7 +202,7 @@ export function NarrateStudio({
       <p className="qs-quiethint" style={{ margin: '0 0 var(--space-4)' }}>
         {totalWords} words{' '}
         {overCap
-          ? `— over the ${QS_NARRATE_MAX}-word narration limit. Narration is for final copies; trim the piece or narrate a shorter cut.`
+          ? `— too long to narrate. Keep it close to 1,000 words; anything up to 1,100 is fine.`
           : `· roughly ${Math.round(totalWords / 2.6)}s of speech`}
       </p>
 
