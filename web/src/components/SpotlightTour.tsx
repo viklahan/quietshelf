@@ -20,7 +20,7 @@ const TOUR_STEPS: TourStep[] = [
     chapter: '01. The Quiet Table',
     title: 'Meet the 360° Antique Service Globe',
     body: 'Instead of static tiles, Quiet Shelf greets you with a turnable antique parchment and brass library globe planted with five cloth flags across the world—Edinburgh for Format, Kyoto for Blurb, New York for Scout, Buenos Aires for Promote, and Cape Town for Story Map. Drag 360° or click any flag to enter its studio.',
-    tip: 'Press keys 1–5 from Home to jump directly into any studio, hover the bottom dock to turn the globe to that city, or press H to tuck away the controls.',
+    tip: 'Press keys 1–5 from Home to jump directly into any studio. Hover a flag to see where it’s pinned. The same five are on the shelf below.',
   },
   {
     id: 'format',

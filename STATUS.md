@@ -36,6 +36,9 @@ that were correct when written and silently outlived their reason.
 - `app/services/scout/basics/`: seven starter scripts V supplied and asked to seed, one a
   feeling, words unchanged. A fresh overnight script takes a starter's place, and the starter
   returns when that one ages out. They run 341 to 805 words, under Scout's own 800 for six.
+- Landing page: the globe's controls sit in a strip under it, cities show on hover or focus,
+  labels step apart, narrow screens fit the whole globe. The quick-switch row is gone (the
+  cards are the index); keys 1 to 5 still work.
 - A second metaphor can't be checked for; only the writer's instructions hold it.
 
 ## 1.19.0: Scout says when it's done (live 2026-12-24)

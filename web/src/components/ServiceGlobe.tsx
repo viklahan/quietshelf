@@ -762,7 +762,6 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
   const [hoveredId, setHoveredId] = React.useState<TabId | null>(null);
   const [atlasTheme, setAtlasTheme] = React.useState<AtlasThemeId>('parchment');
   const [autoSpin, setAutoSpin] = React.useState<boolean>(true);
-  const [dockCollapsed, setDockCollapsed] = React.useState<boolean>(false);
   const [webglFallback, setWebglFallback] = React.useState<boolean>(false);
   const [labelPositions, setLabelPositions] = React.useState<Record<string, LabelProjection>>({});
 
@@ -771,7 +770,6 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     atlasTheme,
     autoSpin,
     hoveredId,
-    focusTargetId: null as TabId | null,
   });
   configRef.current.atlasTheme = atlasTheme;
   configRef.current.autoSpin = autoSpin;
@@ -782,15 +780,11 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
 
   const activeFlag = GLOBE_FLAGS.find((f) => f.id === hoveredId) || null;
 
-  // Keyboard shortcuts: 1-5 to open a studio, H to collapse/expand controls
+  // Keyboard shortcuts: 1-5 to open a studio
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-        return;
-      }
-      if (e.key === 'h' || e.key === 'H') {
-        setDockCollapsed((prev) => !prev);
         return;
       }
       const match = GLOBE_FLAGS.find((s) => s.keyHint === e.key);
@@ -847,7 +841,10 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     scene.background = new THREE.Color(isInitialLight ? LIGHT_STAGE_HEX : DARK_STAGE_HEX);
     scene.fog = new THREE.FogExp2(isInitialLight ? LIGHT_STAGE_HEX : DARK_STAGE_HEX, 0.038);
 
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
+    // A narrow box widens the view, so the flags at the sides stay in the picture.
+    const fovFor = (aspect: number) =>
+      THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(18)) * Math.max(1, 0.95 / aspect)));
+    const camera = new THREE.PerspectiveCamera(fovFor(width / height), width / height, 0.1, 40);
     camera.position.set(0.45, 0.85, 6.95);
 
     const renderer = new THREE.WebGLRenderer({
@@ -966,11 +963,6 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     controls.minPolarAngle = Math.PI * 0.18;
     controls.maxPolarAngle = Math.PI * 0.82;
 
-    // Cancel scripted focus camera glide immediately if user manually drags
-    controls.addEventListener('start', () => {
-      configRef.current.focusTargetId = null;
-    });
-
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
@@ -1061,6 +1053,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
           viewportW = nw;
           viewportH = nh;
           camera.aspect = nw / nh;
+          camera.fov = fovFor(nw / nh);
           camera.updateProjectionMatrix();
           renderer.setSize(nw, nh);
         }
@@ -1083,7 +1076,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     let lastTime = performance.now();
     let elapsed = 0;
     let lastLabelSync = 0;
-    const camDistance = camera.position.distanceTo(controls.target);
+    const labelLift: Record<string, number> = {};
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -1132,26 +1125,8 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       }
 
       // Gentle 360° turntable spin when idle and auto-spin enabled
-      if (cfg.autoSpin && !cfg.hoveredId && !cfg.focusTargetId && !isSoftwareGl) {
+      if (cfg.autoSpin && !cfg.hoveredId && !isSoftwareGl) {
         globeSpinGroup.rotation.y += delta * 0.14;
-      }
-
-      // Smooth damped camera focus toward dock-hovered flag
-      if (cfg.focusTargetId) {
-        const targetEntry = flagEntries.find((f) => f.spec.id === cfg.focusTargetId);
-        if (targetEntry) {
-          targetEntry.rootGroup.getWorldPosition(_v3A);
-          _v3A.sub(controls.target).normalize().multiplyScalar(camDistance);
-          _v3A.y = THREE.MathUtils.clamp(_v3A.y + 0.45, -1.8, 2.4);
-          _v3A.normalize().multiplyScalar(camDistance).add(controls.target);
-
-          const alpha = 1 - Math.exp(-5.5 * delta);
-          camera.position.lerp(_v3A, alpha);
-          camera.position.sub(controls.target).normalize().multiplyScalar(camDistance).add(controls.target);
-          if (camera.position.distanceTo(_v3A) < 0.04) {
-            cfg.focusTargetId = null;
-          }
-        }
       }
 
       // Animate waving cloth pennants and hover glow
@@ -1202,16 +1177,30 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
           _v3B.project(camera);
           const x = ((_v3B.x + 1) / 2) * viewportW;
           const y = ((-_v3B.y + 1) / 2) * viewportH;
+          // A flag on the underside points down, so its label hangs below it, clear of the cloth.
+          entry.rootGroup.getWorldPosition(_v3C).project(camera);
+          const under = THREE.MathUtils.clamp((y - ((-_v3C.y + 1) / 2) * viewportH) / 24, 0, 1) * 46;
           const depthOpacity = THREE.MathUtils.clamp((facing + 0.12) / 0.62, 0, 1);
 
           nextMap[entry.spec.id] = {
             id: entry.spec.id,
             // Keep the whole label inside the box: it hangs above its flag tip.
             x: THREE.MathUtils.clamp(x, 110, Math.max(110, viewportW - 110)),
-            y: Math.max(y, 44),
+            y: THREE.MathUtils.clamp(y + under, 64, viewportH - 6),
             visible: facing > -0.14,
             depthOpacity,
           };
+        }
+        // Labels that would touch step apart, easing there so none of them jumps.
+        const placed: LabelProjection[] = [];
+        for (const { id } of GLOBE_FLAGS) {
+          const label = nextMap[id];
+          if (!label?.visible || label.depthOpacity < 0.2) continue;
+          const taken = (at: number) => placed.some((p) => Math.abs(p.x - label.x) < 126 && Math.abs(p.y - at) < 34);
+          const room = [0, -36, 36, -72, 72].find((d) => label.y + d >= 64 && label.y + d <= viewportH - 6 && !taken(label.y + d)) ?? 0;
+          placed.push({ ...label, y: label.y + room });
+          labelLift[id] = (labelLift[id] ?? room) + (room - (labelLift[id] ?? room)) * 0.25;
+          label.y += labelLift[id];
         }
         setLabelPositions(nextMap);
       }
@@ -1291,6 +1280,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       data-tour="home-orb"
       aria-label="Interactive 360-degree Quiet Shelf antique library globe"
     >
+      <div className="qs-orb-view">
       {/* Dedicated isolated WebGL mount node */}
       <div ref={mountRef} className="qs-orb-canvas" />
 
@@ -1322,7 +1312,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       <div className="qs-orb-labels" aria-label="Pinned studio flags">
         {GLOBE_FLAGS.map((svc) => {
           const proj = labelPositions[svc.id];
-          if (!proj || !proj.visible || proj.depthOpacity < 0.08) return null;
+          if (!proj || !proj.visible || proj.depthOpacity < 0.2) return null;
           const isHov = hoveredId === svc.id;
           return (
             <button
@@ -1345,51 +1335,16 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
                 aria-hidden="true"
               />
               <span className="qs-orb-pin__name">{svc.title}</span>
-              <span className="qs-orb-pin__city">{svc.city}</span>
+              {isHov ? <span className="qs-orb-pin__city">{svc.city}</span> : null}
             </button>
           );
         })}
       </div>
 
-      {/* Unified Collapsible Bottom Control Dock (Zero backdrop-filter over WebGL) */}
-      <div className={`qs-orb-dock-wrap${dockCollapsed ? ' is-collapsed' : ''}`}>
-        <button
-          type="button"
-          className="qs-orb-dock-toggle"
-          onClick={() => setDockCollapsed((c) => !c)}
-          aria-expanded={!dockCollapsed}
-        >
-          {dockCollapsed ? 'Show Controls' : 'Hide Controls'}
-        </button>
+      </div>
 
-        <div className="qs-orb-dock" role="toolbar" aria-label="Service globe controls">
-          <div className="qs-orb-dock__services">
-            {GLOBE_FLAGS.map((svc) => (
-              <button
-                key={svc.id}
-                type="button"
-                className={`qs-orb-dock__svc${hoveredId === svc.id ? ' is-active' : ''}`}
-                onMouseEnter={() => {
-                  setHoveredId(svc.id);
-                  configRef.current.focusTargetId = svc.id;
-                }}
-                onMouseLeave={() => setHoveredId((cur) => (cur === svc.id ? null : cur))}
-                onClick={() => onNavigate(svc.id)}
-              >
-                <span
-                  className="qs-orb-pin__flagdot"
-                  style={{ background: svc.flagHex }}
-                  aria-hidden="true"
-                />
-                <span className="qs-orb-dock__key">{svc.keyHint}</span>
-                <span>{svc.title}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="qs-orb-dock__divider" aria-hidden="true" />
-
-          <div className="qs-orb-dock__controls">
+      {/* Under the globe, never over it. The shelf cards below are the way in. */}
+      <div className="qs-orb-dock" role="toolbar" aria-label="Globe appearance">
             <div className="qs-orb-swatches" role="group" aria-label="Atlas finish">
               {(Object.keys(ATLAS_THEMES) as AtlasThemeId[]).map((tid) => (
                 <button
@@ -1417,8 +1372,6 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
               <Icon name="globe" size={12} />
               <span>{autoSpin ? 'Spin On' : 'Spin Off'}</span>
             </button>
-          </div>
-        </div>
       </div>
     </section>
   );
