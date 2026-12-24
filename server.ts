@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { extractTextFromUpload, UnsupportedFormatError } from './server/ingest.ts';
 import {
@@ -31,14 +32,58 @@ import {
   type ImagineMode,
   type StoryMapPayload,
 } from './server/editorialEngine.ts';
+import { FootageUnavailableError, hasPexelsKey, searchClips } from './server/footageService.ts';
+import { researchFeeling, reviseScoutScript, writeScoutScript } from './server/scoutDeskService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const STATIC_DIR = path.join(__dirname, 'static');
+const WEB_DIST_DIR = path.join(__dirname, 'web', 'dist');
+const LEGACY_STATIC_DIR = path.join(__dirname, 'static');
 const FEEDBACK_FILE = path.join(__dirname, 'feedback.jsonl');
 
-const APP_VERSION = '1.0.0';
-const APP_BUILD = process.env.APP_BUILD || '2026.12.20-01';
+function readBuildInfo() {
+  let version = '1.8.0';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')) as {
+      version?: string;
+    };
+    if (pkg.version) version = pkg.version;
+  } catch {
+    /* keep default */
+  }
+
+  let commit = (process.env.QS_BUILD_COMMIT || process.env.APP_BUILD || '').trim();
+  let commitDate: string | null = null;
+  let dirty = false;
+  if (!commit) {
+    try {
+      commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+        cwd: __dirname,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      const status = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], {
+        cwd: __dirname,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      dirty = status.length > 0;
+      commitDate =
+        execFileSync('git', ['log', '-1', '--format=%cI'], {
+          cwd: __dirname,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim() || null;
+    } catch {
+      commit = 'local';
+    }
+  }
+
+  const build = `${version}+${commit}${dirty ? '-dirty' : ''}`;
+  return { version, commit, build, commit_date: commitDate };
+}
+
+const BUILD_INFO = readBuildInfo();
 const PORT = Number(process.env.PORT || 3000);
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 25);
 const MIN_PROMOTE_WORDS = 100;
@@ -81,10 +126,12 @@ app.use('/api', (req, res, next) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
-    version: APP_VERSION,
-    build: APP_BUILD,
     provider: process.env.LLM_PROVIDER || 'local-editorial',
     services: ['format', 'blurb', 'promote', 'storymap', 'scout'],
+    version: BUILD_INFO.version,
+    commit: BUILD_INFO.commit,
+    build: BUILD_INFO.build,
+    commit_date: BUILD_INFO.commit_date,
   });
 });
 
@@ -236,7 +283,7 @@ app.post('/api/blurb', upload.single('file'), async (req, res) => {
   }
 });
 
-/* ── Promote Service ──────────────────────────────────────────────────── */
+/* ── Promote & Video Maker Service ────────────────────────────────────── */
 app.post('/api/promote/extract', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
@@ -255,6 +302,26 @@ app.post('/api/promote/extract', upload.single('file'), async (req, res) => {
   }
 });
 
+app.post('/api/promote/footage', async (req, res) => {
+  const term = String(req.body?.term || '').trim();
+  const orientation = String(req.body?.orientation || '').trim();
+  const page = Number(req.body?.page || 1) || 1;
+  if (!term) {
+    res.status(422).json({ detail: 'Provide a search term for footage clips.' });
+    return;
+  }
+  try {
+    const result = await searchClips(term, orientation, page);
+    res.json(result);
+  } catch (err) {
+    if (err instanceof FootageUnavailableError) {
+      res.status(503).json({ detail: err.message });
+      return;
+    }
+    res.status(503).json({ detail: "Couldn't load clips just now." });
+  }
+});
+
 app.post('/api/promote', (req, res) => {
   const script = String(req.body?.script || '');
   const wordCount = script.trim().split(/\s+/).filter(Boolean).length;
@@ -263,7 +330,9 @@ app.post('/api/promote', (req, res) => {
     return;
   }
   if (wordCount < MIN_PROMOTE_WORDS) {
-    res.status(422).json({ detail: `Script too short — needs at least ${MIN_PROMOTE_WORDS} words (got ${wordCount}).` });
+    res.status(422).json({
+      detail: `Script too short — needs at least ${MIN_PROMOTE_WORDS} words (got ${wordCount}).`,
+    });
     return;
   }
   if (wordCount > MAX_PROMOTE_WORDS) {
@@ -284,6 +353,8 @@ app.post('/api/promote', (req, res) => {
 
 app.post('/api/promote/stream', async (req, res) => {
   const script = String(req.body?.script || '');
+  const orientation = String(req.body?.orientation || '').trim();
+  const prefetchClips = Boolean(req.body?.prefetch_clips) && hasPexelsKey();
   const wordCount = script.trim().split(/\s+/).filter(Boolean).length;
   if (wordCount === 0) {
     res.status(422).json({ detail: 'Script is empty.' });
@@ -320,7 +391,7 @@ app.post('/api/promote/stream', async (req, res) => {
   const mappableWords = chunks.reduce((acc, c) => acc + c.split(/\s+/).filter(Boolean).length, 0);
 
   const send = (payload: unknown) => {
-    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
   };
 
   send({ type: 'meta', total_chunks: total, mappable_words: mappableWords, title: detectedTitle });
@@ -330,7 +401,7 @@ app.post('/api/promote/stream', async (req, res) => {
   let suggestedTitle = detectedTitle;
 
   for (let idx = 0; idx < total; idx++) {
-    await new Promise((r) => setTimeout(r, 180));
+    await new Promise((r) => setTimeout(r, 140));
     if (res.writableEnded) return;
 
     const mapped = mapChunkOffline(chunks[idx], storyMap);
@@ -365,6 +436,25 @@ app.post('/api/promote/stream', async (req, res) => {
       chunks_done: idx + 1,
       total_chunks: total,
     });
+
+    if (prefetchClips) {
+      for (const seg of segmentsOut) {
+        const term = seg.search_terms[0];
+        if (!term || res.writableEnded) continue;
+        try {
+          const found = await searchClips(term, orientation, 1);
+          send({
+            type: 'clips',
+            segment_id: seg.id,
+            term,
+            clips: found.clips,
+            has_more: found.has_more,
+          });
+        } catch {
+          /* non-fatal prefetch */
+        }
+      }
+    }
   }
 
   send({
@@ -454,7 +544,89 @@ app.post('/api/storymap/imagine', upload.single('file'), async (req, res) => {
   }
 });
 
-/* ── Scout Service ────────────────────────────────────────────────────── */
+/* ── Scout Script Desk SSE Endpoints (v1.8.0) ─────────────────────────── */
+function runScoutSse(
+  res: express.Response,
+  job: (onProgress: (msg: string) => void) => Promise<unknown>,
+) {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const send = (payload: unknown) => {
+    if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  job((message) => send({ type: 'progress', message }))
+    .then((result) => {
+      send({ type: 'done', result });
+      if (!res.writableEnded) res.end();
+    })
+    .catch((err) => {
+      send({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Something went wrong on our side. Your work is safe; try again.',
+      });
+      if (!res.writableEnded) res.end();
+    });
+}
+
+app.post('/api/scout/research', (req, res) => {
+  const feeling = String(req.body?.feeling || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!/[a-zA-Z]/.test(feeling)) {
+    res.status(422).json({ detail: 'Give Scout a feeling to look for.' });
+    return;
+  }
+  runScoutSse(res, (onProgress) => researchFeeling(feeling, onProgress));
+});
+
+app.post('/api/scout/script', (req, res) => {
+  const feeling = String(req.body?.feeling || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const evidence = Array.isArray(req.body?.evidence) ? req.body.evidence : [];
+  const avoid = Array.isArray(req.body?.avoid) ? req.body.avoid.map(String) : [];
+  const house_style = String(req.body?.house_style || '');
+  if (!/[a-zA-Z]/.test(feeling)) {
+    res.status(422).json({ detail: 'Give Scout a feeling to look for.' });
+    return;
+  }
+  if (evidence.length === 0) {
+    res.status(422).json({ detail: 'Research a feeling first so Scout has evidence to work from.' });
+    return;
+  }
+  runScoutSse(res, (onProgress) =>
+    writeScoutScript({ feeling, evidence, avoid, house_style }, onProgress),
+  );
+});
+
+app.post('/api/scout/revise', (req, res) => {
+  const feeling = String(req.body?.feeling || 'life').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const before = String(req.body?.before || '');
+  const passage = String(req.body?.passage || '');
+  const after = String(req.body?.after || '');
+  const instruction = String(req.body?.instruction || '').trim();
+  const angle = req.body?.angle && typeof req.body.angle === 'object' ? req.body.angle : {};
+  const evidence = Array.isArray(req.body?.evidence) ? req.body.evidence : [];
+  const house_style = String(req.body?.house_style || '');
+
+  if (!passage.trim()) {
+    res.status(422).json({ detail: 'There is no passage to revise.' });
+    return;
+  }
+  if (instruction.length < 2) {
+    res.status(422).json({ detail: 'Tell Scout how to revise this passage.' });
+    return;
+  }
+  runScoutSse(res, (onProgress) =>
+    reviseScoutScript(
+      { feeling, before, passage, after, instruction, angle, evidence, house_style },
+      onProgress,
+    ),
+  );
+});
+
+/* ── Legacy Scout endpoints (kept for compatibility) ──────────────────── */
 app.post('/api/scout/harvest', async (req, res) => {
   try {
     const seeds = Array.isArray(req.body?.seeds) ? req.body.seeds.map(String) : [];
@@ -484,23 +656,57 @@ app.post('/api/scout/synthesize', (req, res) => {
   res.json(synthesizeScoutOffline(material, prompt));
 });
 
-/* ── Static Frontend Serving ──────────────────────────────────────────── */
-app.use(
-  '/static',
-  express.static(STATIC_DIR, {
-    etag: true,
-    setHeaders: (res) => {
-      res.setHeader('Cache-Control', 'no-cache');
-    },
-  }),
-);
+/* ── Frontend Serving (React Vite build in web/dist, fallback static/) ── */
+if (fs.existsSync(WEB_DIST_DIR)) {
+  app.use(
+    '/assets',
+    express.static(path.join(WEB_DIST_DIR, 'assets'), {
+      maxAge: '1y',
+      immutable: true,
+    }),
+  );
+  app.use(
+    express.static(WEB_DIST_DIR, {
+      index: false,
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'no-cache');
+      },
+    }),
+  );
+}
 
-app.get('/', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(path.join(STATIC_DIR, 'index.html'));
+if (fs.existsSync(LEGACY_STATIC_DIR)) {
+  app.use(
+    '/static',
+    express.static(LEGACY_STATIC_DIR, {
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'no-cache');
+      },
+    }),
+  );
+}
+
+app.get('/{*splat}', (req, res, next) => {
+  if (req.path.startsWith('/api/')) {
+    res.status(404).json({ detail: 'Not found.' });
+    return;
+  }
+  const distIndex = path.join(WEB_DIST_DIR, 'index.html');
+  if (fs.existsSync(distIndex)) {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(distIndex);
+    return;
+  }
+  const legacyIndex = path.join(LEGACY_STATIC_DIR, 'index.html');
+  if (fs.existsSync(legacyIndex)) {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(legacyIndex);
+    return;
+  }
+  next();
 });
 
-/* ── Global Multer / JSON Error Handler ───────────────────────────────── */
+/* ── Global Error Handler ─────────────────────────────────────────────── */
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'LIMIT_FILE_SIZE') {
     res.status(413).json({ detail: `File is larger than the ${MAX_UPLOAD_MB} MB limit.` });
@@ -510,5 +716,5 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Quiet Shelf v${APP_VERSION} (build ${APP_BUILD}) running on http://0.0.0.0:${PORT}`);
+  console.log(`Quiet Shelf v${BUILD_INFO.version} (${BUILD_INFO.build}) running on http://0.0.0.0:${PORT}`);
 });

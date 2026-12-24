@@ -1,13 +1,16 @@
 {
   "name": "quiet-shelf",
-  "version": "1.0.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "web"
+  ],
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "tsc --noEmit",
-    "lint": "tsc --noEmit"
+    "build": "npm --prefix web run build && tsc --noEmit",
+    "lint": "tsc -p web/tsconfig.json --noEmit && tsc --noEmit"
   },
   "dependencies": {
     "express": "^5.1.0",
