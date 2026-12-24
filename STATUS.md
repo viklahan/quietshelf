@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.12.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.12.2). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,17 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.12.1: Scout is patient with a busy Google (built 2026-12-24, not deployed)
+## 1.12.2: Gemini stops overthinking (built 2026-12-24, not deployed)
+
+- We never set a thinking level. `gemini-flash-latest` spent 11,553 thinking tokens
+  and 95 s on an 865-word script; our limit is 90 s. Now "low", except lite models,
+  which don't think unless asked ("low" took lite from 6 s to 14.5 s).
+- Speed and writing quality on "low" are NOT yet measured on `gemini-3.5-flash`: its
+  free tier is 20 calls a day and testing used them up.
+- Every call logs seconds, tokens written and tokens spent thinking:
+  `journalctl -u quietshelf | grep "quietshelf.gemini"`
+
+## 1.12.1: Scout is patient with a busy Google (deployed 2026-12-24)
 
 - Live log 2026-12-24: every refusal of `gemini-3.5-flash` was HTTP 503 (Google short
   of room), plus two timeouts. Not the key, not the quota.

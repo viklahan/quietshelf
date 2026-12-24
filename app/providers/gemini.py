@@ -1,6 +1,9 @@
 """Google Gemini free tier via the google-genai SDK. Native JSON mode."""
 from __future__ import annotations
 
+import logging
+import time
+
 import httpx
 from google import genai
 from google.genai import errors as genai_errors
@@ -15,6 +18,19 @@ from app.providers.base import (
     ProviderTimeout,
 )
 from app.providers.pacing import acquire_slot
+
+logger = logging.getLogger("quietshelf.gemini")
+
+
+def _thinking(model: str) -> genai_types.ThinkingConfig | None:
+    """How much the model may think before it answers. We ask for copy and
+    extraction, not reasoning; left at its default, gemini-flash-latest spent
+    11,553 thinking tokens and 95 s on an 865-word script (2026-12-24)."""
+    if "2.5-flash" in model:
+        return genai_types.ThinkingConfig(thinking_budget=0)  # newer models reject this knob
+    if "lite" in model:
+        return None  # doesn't think unless asked; "low" made it start
+    return genai_types.ThinkingConfig(thinking_level="low")
 
 
 class GeminiProvider(Provider):
@@ -42,25 +58,33 @@ class GeminiProvider(Provider):
             ),
         )
         model = self.model or config.model_name("gemini")
-        # This is structured extraction / short-form copy, not reasoning -
-        # 2.5 Flash's default "thinking" only adds latency, so turn it off
-        # there. thinking_budget is a 2.5-era knob: newer models (including
-        # whatever gemini-flash-latest points at) reject it with HTTP 400.
-        thinking = (
-            genai_types.ThinkingConfig(thinking_budget=0) if "2.5-flash" in model else None
-        )
-        allowance.gemini_called(model)
-        try:
-            response = client.models.generate_content(
+        thinking = _thinking(model)
+
+        def ask(thinking_config):
+            allowance.gemini_called(model)
+            return client.models.generate_content(
                 model=model,
                 contents=user_content,
                 config=genai_types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     response_mime_type="application/json" if json_mode else None,
-                    thinking_config=thinking,
+                    thinking_config=thinking_config,
                 ),
             )
+
+        started = time.monotonic()
+        try:
+            try:
+                response = ask(thinking)
+            except genai_errors.APIError as exc:
+                # "-latest" names move to new models, which may not know this setting.
+                if exc.code != 400 or thinking is None or "thinking" not in str(exc).lower():
+                    raise
+                logger.warning("gemini %s refused our thinking setting; asking without it", model)
+                response = ask(None)
         except genai_errors.APIError as exc:
+            logger.warning("gemini %s HTTP %s after %.1fs: %.200s", model, exc.code,
+                           time.monotonic() - started, getattr(exc, "message", None) or "no message")
             if exc.code == 429:
                 allowance.gemini_refused(model, getattr(exc, "details", None))
                 raise ProviderRateLimited(str(exc)) from exc
@@ -68,4 +92,8 @@ class GeminiProvider(Provider):
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(str(exc)) from exc
         allowance.gemini_answered(model)
+        used = getattr(response, "usage_metadata", None)
+        logger.info("gemini %s answered in %.1fs: %s tokens written, %s thinking", model,
+                    time.monotonic() - started, getattr(used, "candidates_token_count", None),
+                    getattr(used, "thoughts_token_count", None) or 0)
         return response.text or ""

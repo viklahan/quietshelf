@@ -154,7 +154,7 @@ def _capture_gemini_kwargs(monkeypatch):
     return captured
 
 
-def test_gemini_no_thinking_config_on_non_25_models(monkeypatch):
+def test_gemini_never_sends_a_thinking_budget_to_newer_models(monkeypatch):
     """thinking_budget=0 is a Gemini 2.5-era knob; newer models reject it with
     HTTP 400 (confirmed live on gemini-flash-latest 2026-07-26). Only send it
     to 2.5 models."""
@@ -162,7 +162,45 @@ def test_gemini_no_thinking_config_on_non_25_models(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "waterfall")  # default: gemini-flash-latest
     captured = _capture_gemini_kwargs(monkeypatch)
     GeminiProvider().generate(SYSTEM, USER, json_mode=True)
+    assert captured["config"].thinking_config.thinking_budget is None
+    assert captured["config"].thinking_config.thinking_level.value == "LOW"
+
+
+def test_gemini_caps_thinking_on_the_script_writer_but_never_starts_it_on_lite(monkeypatch):
+    captured = _capture_gemini_kwargs(monkeypatch)
+    GeminiProvider("gemini-3.5-flash").generate(SYSTEM, USER)
+    assert captured["config"].thinking_config.thinking_level.value == "LOW"
+    GeminiProvider("gemini-flash-lite-latest").generate(SYSTEM, USER)
     assert captured["config"].thinking_config is None
+
+
+@pytest.mark.parametrize("message,calls", [
+    ("Thinking level is not supported for this model.", 2), ("Unsupported image.", 1)])
+def test_gemini_that_refuses_the_thinking_setting_is_asked_without_it(monkeypatch, message, calls):
+    seen = []
+
+    class _Models:
+        def generate_content(self, **kwargs):
+            seen.append(kwargs["config"].thinking_config)
+            if seen[-1] is not None:
+                raise gemini_mod.genai_errors.APIError(400, {"error": {"message": message}})
+            return _FakeGeminiResponse("{}")
+
+    monkeypatch.setattr(gemini_mod.genai, "Client", lambda **k: type("C", (), {"models": _Models()})())
+    if calls == 2:
+        assert GeminiProvider("gemini-3.5-flash").generate(SYSTEM, USER) == "{}"
+    else:
+        with pytest.raises(ProviderError):
+            GeminiProvider("gemini-3.5-flash").generate(SYSTEM, USER)
+    assert len(seen) == calls
+
+
+def test_gemini_logs_googles_own_words(monkeypatch, caplog):
+    _patch_gemini(monkeypatch, gemini_mod.genai_errors.APIError(
+        503, {"error": {"message": "This model is experiencing high demand", "status": "UNAVAILABLE"}}))
+    with pytest.raises(ProviderError):
+        GeminiProvider("gemini-3.5-flash").generate(SYSTEM, USER)
+    assert "high demand" in caplog.text
 
 
 def test_gemini_keeps_thinking_budget_zero_on_25_flash(monkeypatch):
