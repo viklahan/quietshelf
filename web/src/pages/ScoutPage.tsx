@@ -6,6 +6,7 @@ import {
   MAX_VERSIONS, otherAngles, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
+import { readyScripts, type ReadyScript } from '../api';
 import type { TabId } from '../types';
 
 const FEELINGS = ['Trust', 'Loss', 'Faith', 'Hope', 'Sadness', 'Joy', 'Anger'];
@@ -63,9 +64,16 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const [sendFailed, setSendFailed] = React.useState(false);
   const [copied, copy] = useCopied();
   const [earlier] = React.useState(oldPrompt);
+  const [ready, setReady] = React.useState<ReadyScript[]>([]);
+  React.useEffect(() => {
+    readyScripts().then(setReady).catch(() => {});
+  }, []);
 
   const version = currentVersion(desk);
   const others = otherAngles(desk);
+  // Not offered again once it is among this desk's versions.
+  const unread = ready.filter((r) => !desk.versions.some((v) => v.angle?.contradiction === r.contradiction));
+  const waiting = unread.find((r) => r.feeling === feeling.trim().toLowerCase());
   const words = countWords(desk.script);
   const blocked = finalizeBlock(desk.title, desk.script);
   const [from, to] = wholeLines(desk.script, picked[0], picked[1]);
@@ -136,15 +144,26 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         {FEELINGS.map((f) => (
           <button key={f} type="button" disabled={!!busy} aria-pressed={feeling === f}
             className={`qs-pill${feeling === f ? ' qs-pill--on' : ''}`} onClick={() => setFeeling(f)}>
-            {f}
+            {f}{unread.some((r) => r.feeling === f.toLowerCase()) ? <span className="qs-scout__dot" aria-label=", script ready" /> : null}
           </button>
         ))}
       </div>
+      {unread.length && !waiting && !busy ? <p className="qs-quiethint"><span className="qs-scout__dot" aria-hidden="true" /> A finished script is waiting. Pick a marked feeling to open it.</p> : null}
+      {waiting && !busy ? (
+        <div className="qs-scout__ready">
+          <div>
+            <span className="qs-scout__meta">Written {new Date(waiting.written_at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ready to open</span>
+            <b>{waiting.title}</b>
+            <span>{waiting.contradiction}</span>
+          </div>
+          <Button onClick={() => void store.openReady(feeling.trim())}>Open this script</Button>
+        </div>
+      ) : null}
       <div className="qs-scout__start">
         <input className="qs-input" value={feeling} maxLength={60} disabled={!!busy} aria-label="A feeling"
           placeholder="or type your own" onChange={(e) => setFeeling(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !busy) go(); }} />
-        <Button variant={desk.script ? 'secondary' : 'primary'} disabled={!!busy || !feeling.trim()} onClick={go}>
+        <Button variant={desk.script || waiting ? 'secondary' : 'primary'} disabled={!!busy || !feeling.trim()} onClick={go}>
           Research and write
         </Button>
       </div>

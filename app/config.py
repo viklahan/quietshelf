@@ -128,6 +128,14 @@ def groq_fallback_models() -> list[str]:
     return list(DEFAULT_GROQ_FALLBACKS)
 
 
+def scout_nightly() -> int:
+    """Scripts to write ahead per night, 0 = off. Costs money on a paid Gemini key."""
+    try:
+        return min(7, max(0, int(os.getenv("SCOUT_NIGHTLY", "0").strip() or 0)))
+    except ValueError:
+        return 0
+
+
 def scout_writer_models() -> list[str]:
     """Gemini models that write Scout scripts, in order. Override with a
     comma-separated SCOUT_WRITER_MODELS."""

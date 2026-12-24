@@ -100,6 +100,18 @@ export const start = (feeling: string) =>
     await write(`${feeling}: first draft`);
   });
 
+/** One the best writer finished overnight, with the reading it came from. */
+export const openReady = (feeling: string) =>
+  run('Opening…', async () => {
+    const r = await api.readyScript<Written & { angle: ScoutAngle; research: ScoutResearch }>(feeling.toLowerCase());
+    updateDesk((d) => ({
+      ...addVersion({ ...keepEdits(d), feeling, research: r.research }, {
+        label: `${feeling}: written overnight`, title: r.angle.title, script: r.script, angle: r.angle, problems: r.problems, writer: r.writer,
+      }),
+      used: [...(d.feeling.toLowerCase() === feeling.toLowerCase() ? d.used : []), r.angle.contradiction],
+    }));
+  });
+
 export const differentAngle = () =>
   run('Looking for another way in…', async () => {
     updateDesk(keepEdits);

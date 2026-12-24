@@ -15,20 +15,23 @@ import time
 from collections import Counter
 from typing import Callable
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.deps import client_ip, scout_guard, scout_revise_guard, scout_script_guard
+from app.deps import client_ip, require_access, scout_guard, scout_revise_guard, scout_script_guard
 from app.providers.base import ProviderError
 from app.providers.json_engine import JSONParseError
-from app.services.scout import feelings, research, writer
+from app.services.scout import feelings, nightly, research, writer
 
 logger = logging.getLogger("quietshelf.scout")
 
 # Router-level guard: every Scout endpoint, present and future, gets the access
 # code and the rate limit. Drafting spends the provider quota.
 router = APIRouter(prefix="/api/scout", tags=["scout"], dependencies=[Depends(scout_guard)])
+
+# Reading what was written overnight costs nothing, so it uses up nobody's allowance.
+ready_router = APIRouter(prefix="/api/scout/ready", tags=["scout"], dependencies=[Depends(require_access)])
 
 HEARTBEAT_SECONDS = 10
 GIVE_UP_SECONDS = 540  # two strong writers may each time out once, on two steps
@@ -166,31 +169,45 @@ def _stream(request: Request, job: Callable[[writer.Progress], dict]) -> Streami
 _found: dict[str, tuple[float, dict]] = {}
 
 
+@ready_router.get("")
+def ready_scripts() -> dict:
+    return {"scripts": nightly.ready()}
+
+
+@ready_router.get("/{feeling}")
+def ready_script(feeling: str) -> dict:
+    if not (got := nightly.one(feeling.lower())):
+        raise HTTPException(status_code=404, detail="That script has been put away. Scout can write a new one.")
+    return got
+
+
+def find_evidence(feeling: str, progress: writer.Progress) -> dict:
+    """A week of evidence for a feeling, sorted. Kept a while, so asking twice is free."""
+    key = feeling.lower()
+    hit = _found.get(key)
+    if hit and time.time() - hit[0] < research.CACHE_TTL:
+        return hit[1]
+    phrases = feelings.lived_phrases(feeling)
+    if phrases is None:
+        progress("Working out how people say it\u2026")
+        phrases = writer.expand(feeling)
+    progress("Listening to this week\u2026")
+    found = research.gather(feeling, phrases)
+    progress(f"Reading {len(found['evidence'])} things people wrote\u2026")
+    kept = writer.sift(feeling, found["evidence"])
+    result = {**found, "evidence": kept, "gathered": len(found["evidence"]), "phrases": phrases,
+              "terms": research.key_terms(kept, feeling, phrases)}
+    # Finished work only: a missing source or a skipped sift must not stick.
+    if not found["errors"] and kept is not found["evidence"]:
+        while len(_found) >= research.CACHE_MAX:
+            _found.pop(next(iter(_found)), None)
+        _found[key] = (time.time(), result)
+    return result
+
+
 @router.post("/research")
 def do_research(req: ResearchRequest, request: Request):
-    key = req.feeling.lower()
-
-    def job(progress):
-        hit = _found.get(key)
-        if hit and time.time() - hit[0] < research.CACHE_TTL:
-            return hit[1]
-        phrases = feelings.lived_phrases(req.feeling)
-        if phrases is None:
-            progress("Working out how people say it\u2026")
-            phrases = writer.expand(req.feeling)
-        progress("Listening to this week\u2026")
-        found = research.gather(req.feeling, phrases)
-        progress(f"Reading {len(found['evidence'])} things people wrote\u2026")
-        kept = writer.sift(req.feeling, found["evidence"])
-        result = {**found, "evidence": kept, "gathered": len(found["evidence"]), "phrases": phrases,
-                "terms": research.key_terms(kept, req.feeling, phrases)}
-        # Finished work only: a missing source or a skipped sift must not stick.
-        if not found["errors"] and kept is not found["evidence"]:
-            while len(_found) >= research.CACHE_MAX:
-                _found.pop(next(iter(_found)), None)
-            _found[key] = (time.time(), result)
-        return result
-    return _stream(request, job)
+    return _stream(request, lambda progress: find_evidence(req.feeling, progress))
 
 
 @router.post("/script", dependencies=[Depends(scout_script_guard)])

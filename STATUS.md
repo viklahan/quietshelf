@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.17.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.18.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,17 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.17.0: ready for a feedback freeze (built 2026-12-24, not deployed)
+## 1.18.0: Scout writes ahead overnight (built 2026-12-24, not deployed)
+
+- V's idea: the best writer's free calls expire daily, so spend the leftovers. `nightly.py`:
+  11pm Pacific rewrites the oldest scripts; 12:10am fills feelings that have none.
+- Off unless `SCOUT_NIGHTLY` (1 to 7) is set. **On a paid Gemini key it costs money.**
+- Best writer only, never a stand-in. Kept only at 800 to 1,000 words with at most one
+  style note. Offered for 10 days. Stored in `data/scout/ready/`.
+- Fill the gaps by hand: `python -m app.services.scout.nightly`.
+- NOT yet run against the real writer: its quota was spent when this was built.
+
+## 1.17.0: ready for a feedback freeze (pushed 2026-12-24)
 
 - V: Visits moves below "Got a suggestion", then the build is frozen for a day or so.
 - Under about 980px the menu ran off the edge, and on phones Help and About had no icon

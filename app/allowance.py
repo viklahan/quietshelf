@@ -90,6 +90,13 @@ def gemini_refused(model: str, details: object) -> None:
                 return
 
 
+def used_up(model: str) -> bool:
+    """Has Google said this Gemini model's day is spent? Says nothing until it has."""
+    with _lock:
+        out = _out.get(model)
+    return bool(out and time.time() < out["until"])
+
+
 def _row(key: str, name: str, used_for: str, period: str) -> dict:
     return {"id": key, "name": name, "used_for": used_for, "period": period, "limit": None,
             "left": None, "as_of": None, "calls": None, "resets_at": None}

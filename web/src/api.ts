@@ -518,3 +518,17 @@ export async function feedbackReceived(code: string): Promise<Feedback[]> {
   if (!resp.ok) throw await friendlyError(resp, 'Could not load the feedback just now.');
   return ((await resp.json()) as { feedback: Feedback[] }).feedback;
 }
+
+export interface ReadyScript { feeling: string; title: string; contradiction: string; written_at: number }
+
+export async function readyScripts(): Promise<ReadyScript[]> {
+  const resp = await apiFetch('/api/scout/ready');
+  if (!resp.ok) return []; // a bonus: the page works without it
+  return ((await resp.json()) as { scripts: ReadyScript[] }).scripts;
+}
+
+export async function readyScript<T>(feeling: string): Promise<T> {
+  const resp = await apiFetch(`/api/scout/ready/${encodeURIComponent(feeling)}`);
+  if (!resp.ok) throw await friendlyError(resp, 'Could not open that script just now.');
+  return (await resp.json()) as T;
+}

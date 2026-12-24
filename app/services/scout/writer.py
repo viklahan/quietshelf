@@ -13,7 +13,9 @@ import json
 import logging
 import os
 import re
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
@@ -296,6 +298,19 @@ def _wait_for(error: str) -> float:
     return min(max(int(said.group(1)), 30), 6 * 3600) if said else BENCH_SECONDS
 
 
+_mood = threading.local()
+
+
+@contextmanager
+def best_only():
+    """On this thread, the best writer or nobody: a weaker one must not stand in."""
+    _mood.best_only = True
+    try:
+        yield
+    finally:
+        _mood.best_only = False
+
+
 def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], object]):
     """(usable(answer), model) from the best writer that delivers, else None.
 
@@ -303,7 +318,8 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
     in seconds, so it earns a few tries. Other service failures bench that model."""
     if not config.gemini_api_key():
         return None
-    for rank, model in enumerate(config.scout_writer_models()):
+    strict = getattr(_mood, "best_only", False)
+    for rank, model in enumerate(config.scout_writer_models()[:1 if strict else None]):
         if time.time() < _benched.get(model, 0):
             continue
         waits = BACKUP_BUSY_WAITS if rank else BUSY_WAITS
@@ -336,6 +352,8 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
             # let one visitor's odd instruction downgrade everybody else's script.
             logger.warning("scout writer %s returned nothing usable", model)
             break
+    if strict:
+        raise ProviderError("the best writer is unavailable")
     return None
 
 
@@ -433,7 +451,10 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
         progress("Fixing: " + _public(problems[0]))
         n = checks.count_words(script)
         if n > checks.MAX_WORDS:
-            attempt = _trim(script)
+            try:
+                attempt = _trim(script)
+            except ProviderError:
+                break
             found = checks.check(attempt, texts, voices, *about)
             if _better(attempt, found, script, problems):
                 script, problems = attempt, found
@@ -442,11 +463,15 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
         if n < checks.MIN_WORDS:
             length = (f"\nIt is {n} words; bring it to about 880 by adding roughly {880 - n}. Deepen turns 4 "
                       "and 5 with a second and third concrete situation. Do not pad or repeat.")
-        attempt, by = _generate(system, (
-            f"{brief}\n\nHere is the script so far:\n\n{script}\n\nAn editor found these problems:\n"
-            + "\n".join(f"- {p}" for p in problems) + length
-            + "\n\nReturn the whole script with those fixed and everything else left as it is. "
-              "Only the script."))
+        try:
+            attempt, by = _generate(system, (
+                f"{brief}\n\nHere is the script so far:\n\n{script}\n\nAn editor found these problems:\n"
+                + "\n".join(f"- {p}" for p in problems) + length
+                + "\n\nReturn the whole script with those fixed and everything else left as it is. "
+                  "Only the script."))
+        except ProviderError as exc:
+            logger.warning("scout could not repair: %.200s", exc)
+            break  # the draft we have, with its problems named, beats none
         found = checks.check(attempt, texts, voices, *about)
         if _better(attempt, found, script, problems):
             script, writer, problems = attempt, by, found
