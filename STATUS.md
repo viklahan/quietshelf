@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.13.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.13.2). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,11 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.13.2: the sample is a real button (built 2026-12-24, not deployed)
+
+- "See the sample: 10 people" is now a button beside "Map my story" and at the top of
+  a finished map. It was a faint link at the bottom, and V missed it twice.
 
 ## 1.13.1: plain links are readable in both themes (built 2026-12-24, not deployed)
 

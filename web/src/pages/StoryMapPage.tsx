@@ -1086,6 +1086,16 @@ export function StoryMapPage() {
           >
             List
           </button>
+          {!sample && !imagined ? (
+            <button type="button" className="qs-pill qs-samplebtn" onClick={() => void showSample()}>
+              See the sample: 10 people
+            </button>
+          ) : null}
+          {sample && ownMap ? (
+            <button type="button" className="qs-pill qs-samplebtn" onClick={backToOwnMap}>
+              Back to my map
+            </button>
+          ) : null}
           {view === 'board' && allPins.length ? (
             <button
               type="button"
@@ -1235,20 +1245,10 @@ export function StoryMapPage() {
               onImagine={(mode, nudge) => imagine(mode, nudge, false)}
             />
             <div className="qs-actionrow qs-actionrow--center">
-              {sample && ownMap ? (
-                <button type="button" className="qs-payoff__again" onClick={backToOwnMap}>
-                  Back to my map
-                </button>
-              ) : null}
               <button type="button" className="qs-payoff__again" onClick={reset}>
                 <Icon name="rotate-ccw" size={13} />
                 {sample ? 'Map my own story' : 'Map a different story'}
               </button>
-              {!sample ? (
-                <button type="button" className="qs-payoff__again" onClick={() => void showSample()}>
-                  See a sample story
-                </button>
-              ) : null}
             </div>
           </div>
         )}
@@ -1354,8 +1354,8 @@ export function StoryMapPage() {
           Load a saved map
         </button>
         {text || file ? (
-          <button type="button" className="qs-payoff__again" onClick={() => void showSample()}>
-            See a sample story
+          <button type="button" className="qs-pill qs-samplebtn" onClick={() => void showSample()}>
+            See the sample: 10 people
           </button>
         ) : null}
       </div>

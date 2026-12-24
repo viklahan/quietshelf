@@ -3340,3 +3340,4 @@ button.qs-footage__frame:disabled { cursor: default; }
 /* Plain links: without this the browser's own dark blue shows, unreadable on dark. */
 :where(a){color:var(--ember-500);text-underline-offset:3px}
 :where(a:hover){color:var(--ember-400)}
+.qs-samplebtn{color:var(--ember-500);border-color:var(--ember-500)}
