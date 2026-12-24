@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.20.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.20.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.20.0: one scene, one metaphor, tighter lines (built 2026-12-24, not deployed)
+## 1.20.0: one scene, one metaphor, tighter lines (live 2026-12-24; 1.20.1 updates two starters)
 
 - V's notes on the "strangers" draft, now Scout's rules: 5 to 7 words a line, one scene and
   one metaphor, no idea said twice, no hedging, an ending that echoes the opening.
@@ -35,7 +35,7 @@ that were correct when written and silently outlived their reason.
   share one idea. Worn props (second mug, empty chair) are ruled out in the angle prompt.
 - `app/services/scout/basics/`: seven starter scripts V supplied and asked to seed, one a
   feeling, words unchanged. A fresh overnight script takes a starter's place, and the starter
-  returns when that one ages out. They run 341 to 805 words, under Scout's own 800 for six.
+  returns when that one ages out. They run 341 to 848 words, under Scout's own 800 for six.
 - Landing page: the globe's controls sit in a strip under it, cities show on hover or focus,
   labels step apart, narrow screens fit the whole globe. The quick-switch row is gone (the
   cards are the index); keys 1 to 5 still work.
