@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.12.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.12.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,14 +23,21 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.12.0: a sample story on Story Map (built 2026-12-24, not deployed)
+## 1.12.1: Scout is patient with a busy Google (built 2026-12-24, not deployed)
+
+- Live log 2026-12-24: every refusal of `gemini-3.5-flash` was HTTP 503 (Google short
+  of room), plus two timeouts. Not the key, not the quota.
+- A busy writer is asked four times over about 40 seconds (was twice in 4). If it is
+  still busy it rests 3 minutes, so later steps skip it. Backup writers get two tries.
+
+## 1.12.0: a sample story on Story Map (deployed 2026-12-24)
 
 - "Or use a sample story" opens a full board: ten people, fifteen strings. Story and
   map are in `web/src/sampleStory.ts`, made by hand, so it uses no AI call.
 - The map says only what the story says; `tests/test_web_sample_story.py` checks it.
 - The sample is never kept as the writer's last map, and never touches their draft.
 
-## 1.11.1: the tour lights its focus area (built 2026-12-24, not deployed)
+## 1.11.1: the tour lights its focus area (deployed 2026-12-24)
 
 - The tour dimmed the whole page, focus area included. Now only the outside is
   dimmed, and the frame follows content that loads late. Tests: none, checked by eye.

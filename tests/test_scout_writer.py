@@ -124,7 +124,7 @@ def test_best_writer_first_then_benched_when_it_fails(ai, monkeypatch):
     ai("from the backup")
     monkeypatch.setenv("GEMINI_API_KEY", "x")
     monkeypatch.setenv("SCOUT_WRITER_MODELS", "good,weak")
-    monkeypatch.setattr(writer, "BUSY_WAIT_SECONDS", 0)
+    monkeypatch.setattr(writer, "BUSY_WAITS", (0,))
     asked = []
 
     def gen(provider, system, user, json_mode):
@@ -261,3 +261,48 @@ def test_one_timeout_does_not_bench_a_writer_but_two_do(ai, monkeypatch):
 
 def test_a_copied_voice_line_is_not_quoted_to_the_visitor():
     assert "kettle" not in writer._public('It copies a line from a voice sample: "the kettle is on"')
+
+
+def _busy(monkeypatch, refusals, models="best"):
+    """The best writer answers HTTP 503 `refusals` times, then writes. Returns its calls and the waits."""
+    calls, waits = [], []
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("SCOUT_WRITER_MODELS", models)
+    monkeypatch.setattr(writer.time, "sleep", waits.append)
+
+    def answer(*a):
+        calls.append(1)
+        if len(calls) <= refusals:
+            raise writer.ProviderError("Gemini API error (HTTP 503)")
+        return "hello"
+    monkeypatch.setattr(writer, "_generate_with_deadline", answer)
+    return calls, waits
+
+
+def test_a_busy_writer_is_asked_again_with_growing_waits(ai, monkeypatch):
+    ai("from the backup")
+    calls, waits = _busy(monkeypatch, refusals=3)
+    assert writer._generate("s", "u") == ("hello", "best")
+    assert len(calls) == 4 and waits == sorted(waits) and len(set(waits)) == 3
+    assert sum(waits) <= 45  # the visitor is watching a clock
+    assert writer._benched == {}
+
+
+def test_a_writer_that_stays_busy_is_skipped_by_the_next_steps_then_tried_again(ai, monkeypatch):
+    ai("from the backup", "from the backup")
+    calls, waits = _busy(monkeypatch, refusals=99)
+    assert writer._generate("s", "u")[1] == "backup"
+    tried, waited = len(calls), len(waits)
+    assert writer._generate("s", "u")[1] == "backup"
+    assert (len(calls), len(waits)) == (tried, waited)  # no second round of waiting
+    assert 0 < writer._benched["best"] - writer.time.time() <= 180  # soon, not in ten minutes
+
+
+def test_waiting_for_busy_writers_leaves_most_of_the_time_for_writing(ai, monkeypatch):
+    from app.services.scout import router
+    ai("from the backup")
+    calls, waits = _busy(monkeypatch, refusals=99, models="best,second")
+    writer._generate("s", "u")
+    assert len(calls) == 6 and waits[3:] == [4]
+    # Rested for 180 s, so at most three such rounds fit in one script.
+    assert 3 * sum(waits) < router.GIVE_UP_SECONDS / 2

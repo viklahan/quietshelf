@@ -33,7 +33,11 @@ MAX_REPAIRS = 2
 TRIM_TO = 960
 MAX_SAMPLES = 3
 SAMPLE_WORDS = 1200
-BUSY_WAIT_SECONDS = 4
+# Seconds before asking a busy writer again. Only the best one is worth a long wait:
+# the page gives a whole script router.GIVE_UP_SECONDS, and these waits come out of it.
+BUSY_WAITS = (4, 12, 25)
+BACKUP_BUSY_WAITS = (4,)
+BUSY_REST_SECONDS = 180  # still busy after that: this script's next steps skip it
 BENCH_SECONDS = 600  # leave a writer that failed alone for ten minutes
 LEAK_RUN = 12  # words in a row from a private sample that must never leave the server
 
@@ -249,14 +253,15 @@ def _wait_for(error: str) -> float:
 def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], object]):
     """(usable(answer), model) from the best writer that delivers, else None.
 
-    A busy signal (HTTP 503) is common on Gemini's free tier and usually gone in
-    seconds, so it earns one more try. Other service failures bench that model."""
+    A busy signal (HTTP 503) is Google short of room, not our quota, and often gone
+    in seconds, so it earns a few tries. Other service failures bench that model."""
     if not config.gemini_api_key():
         return None
-    for model in config.scout_writer_models():
+    for rank, model in enumerate(config.scout_writer_models()):
         if time.time() < _benched.get(model, 0):
             continue
-        for attempt in (1, 2):
+        waits = BACKUP_BUSY_WAITS if rank else BUSY_WAITS
+        for attempt in range(1, len(waits) + 2):
             try:
                 raw = _generate_with_deadline(GeminiProvider(model), system, user, json_mode) or ""
                 _timeouts.pop(model, None)
@@ -273,11 +278,11 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
                 break
             except ProviderError as exc:
                 logger.warning("scout writer %s attempt %d: %.200s", model, attempt, exc)
-                if "503" in str(exc) and attempt == 1:
-                    time.sleep(BUSY_WAIT_SECONDS)
+                busy = "503" in str(exc)
+                if busy and attempt <= len(waits):
+                    time.sleep(waits[attempt - 1])
                     continue
-                if "503" not in str(exc):
-                    _benched[model] = time.time() + _wait_for(str(exc))
+                _benched[model] = time.time() + (BUSY_REST_SECONDS if busy else _wait_for(str(exc)))
                 break
             if got:
                 return got, model
