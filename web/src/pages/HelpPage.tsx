@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../components/DesignSystem';
 import { CopyButton } from '../components/SharedUi';
 import type { TabId } from '../types';
@@ -443,8 +444,8 @@ export function HelpPage({
         </div>
       </section>
 
-      {/* Lightbox Modal */}
-      {lightbox && (
+      {/* Outside the page, whose entrance animation would keep it under the menu. */}
+      {lightbox && createPortal(
         <div
           className="qs-lightbox"
           role="dialog"
@@ -467,7 +468,8 @@ export function HelpPage({
               <p>{lightbox.caption}</p>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -976,7 +976,7 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-nav__tab .qs-nav__ico { opacity: 0.8; }
 .qs-nav__ico--compact { display: none; }
 /* Narrower than one row needs: the tabs get a row of their own, so none falls off the edge. */
-@media (max-width: 1020px) {
+@media (max-width: 1100px) {
   .qs-header { flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-5) var(--space-2); }
   .qs-brand { min-height: 32px; align-items: center; }
   .qs-nav { width: 100%; justify-content: space-between; }
@@ -986,10 +986,15 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 @media (max-width: 760px) {
   .qs-header { padding-left: var(--space-2); padding-right: var(--space-2); }
   .qs-brand { padding-left: var(--space-3); }
-  .qs-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .qs-nav { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .qs-nav__tab { flex-direction: column; gap: 4px; padding: 7px 0; }
   .qs-nav__tab > span:not(.qs-flame) { font-family: var(--font-body); font-size: 11px; letter-spacing: 0; text-transform: none; white-space: nowrap; }
   .qs-nav__ico--compact { display: block; }
+}
+/* Eight labels on a phone: each takes only its own width, or the long ones collide. */
+@media (max-width: 480px) {
+  .qs-nav { display: flex; justify-content: space-between; gap: 0; }
+  .qs-nav__tab > span:not(.qs-flame) { font-size: clamp(10px, 2.9vw, 11px); }
 }
 
 .qs-main { flex: 1; }
@@ -1498,59 +1503,6 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
   .qs-theme-toggle {
     padding: 7px;
   }
-}
-
-.qs-home__actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 18px;
-  margin-top: 22px;
-}
-
-.qs-home__tour-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 8px;
-  border: 1px solid rgba(197, 137, 59, 0.45);
-  background: var(--wash-ember);
-  color: var(--text-body);
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
-}
-
-.qs-home__tour-btn:hover {
-  background: rgba(197, 137, 59, 0.22);
-  border-color: var(--ember-400);
-  transform: translateY(-1px);
-}
-
-.qs-home__help-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-family: var(--font-body);
-  font-size: 14px;
-  cursor: pointer;
-  padding: 6px 4px;
-  white-space: nowrap;
-  border-bottom: 1px solid transparent;
-  transition: color 180ms ease, border-color 180ms ease;
-}
-
-.qs-home__help-link:hover {
-  color: var(--text-body);
-  border-bottom-color: var(--ember-400);
 }
 
 /* ── Interactive 3D Library Service Globe ────────────────────────── */
@@ -3325,7 +3277,7 @@ button.qs-footage__frame:disabled { cursor: default; }
 /* Waiting: the lantern and its flame. Spans, so they also fit inside a line. */
 .qs-flame,.qs-flame__inner,.qs-flame__outer{display:block}
 .qs-becoming .qs-lantern{margin-bottom:var(--space-2)}
-@media (max-width:1020px){.qs-busy.qs-busy{top:112px}}
+@media (max-width:1100px){.qs-busy.qs-busy{top:112px}}
 .qs-busy{position:sticky;top:72px;z-index:5;display:flex;align-items:center;gap:var(--space-5);margin-top:var(--space-5);padding:var(--space-4) var(--space-5);background:var(--surface-card);border:var(--border-card);border-radius:var(--radius-md);box-shadow:var(--shadow-card)}
 .qs-busy__lantern{flex:none;zoom:.72}
 .qs-busy__line{margin:0;font-family:var(--font-display);font-style:italic;font-size:1.25rem;color:var(--text-body)}
@@ -3389,20 +3341,37 @@ button.qs-footage__frame:disabled { cursor: default; }
 /* A tip near the right edge must not widen the page, even while it is hidden. */
 .qs-main { overflow-x: clip; }
 
-/* Wide windows leave empty sides: a faint brushed grain and the logo, fading out before
-   the page itself. Behind everything, and never in the way of a click. */
+/* Wide windows leave empty sides: a faint brushed grain at the edges, behind everything. */
 @media (min-width: 1200px) {
-  .qs-app { isolation: isolate; }
-  .qs-app::before, .qs-app::after { content: ""; position: fixed; top: 0; bottom: 0; z-index: -1; width: max(150px, calc((100vw - 760px) / 2)); pointer-events: none;
-    background: url(/assets/logo-mark.svg) no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='420'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .77 0 0 0 0 .54 0 0 0 0 .23 1.6 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='700' height='420' filter='url(%23b)'/%3E%3C/svg%3E");
-    background-size: clamp(150px, 17vw, 340px) auto, 700px 420px; opacity: var(--sides, .085); }
-  .qs-app::before { left: 0; background-position: 12% 78%, 0 0; -webkit-mask-image: linear-gradient(90deg, #000 35%, transparent); mask-image: linear-gradient(90deg, #000 35%, transparent); }
-  .qs-app::after { right: 0; background-position: 88% 34%, 0 0; -webkit-mask-image: linear-gradient(270deg, #000 35%, transparent); mask-image: linear-gradient(270deg, #000 35%, transparent); }
-  /* The mark is drawn for the dark: on paper its pale books need darkening to show. */
-  html[data-theme="light"] { --sides: .1; }
-  html[data-theme="light"] .qs-app::before, html[data-theme="light"] .qs-app::after { filter: brightness(.42); }
+  .qs-app::before, .qs-app::after { content: ""; position: fixed; top: 0; bottom: 0; z-index: -1; width: max(60px, calc(50vw - var(--half) - 20px)); pointer-events: none; opacity: .085;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='420'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .77 0 0 0 0 .54 0 0 0 0 .23 1.6 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='700' height='420' filter='url(%23b)'/%3E%3C/svg%3E") 0 0 / 700px 420px; }
+  .qs-app::before { left: 0; -webkit-mask-image: linear-gradient(90deg, #000 35%, transparent); mask-image: linear-gradient(90deg, #000 35%, transparent); }
+  .qs-app::after { right: 0; -webkit-mask-image: linear-gradient(270deg, #000 35%, transparent); mask-image: linear-gradient(270deg, #000 35%, transparent); }
 }
-/* The wide desks reach further out: grain only, until there is room for the mark. */
-@media (min-width: 1200px) and (max-width: 1799px) {
-  .qs-app:has(.qs-page--desk, .qs-help, .qs-make, .qs-cork, .qs-shelfwrap--cards)::before, .qs-app:has(.qs-page--desk, .qs-help, .qs-make, .qs-cork, .qs-shelfwrap--cards)::after { width: max(60px, calc((100vw - 1180px) / 2)); background-size: 0 0, 700px 420px; }
+/* The logo stands just outside the page, and shrinks with the room there is. --half is
+   half the width of what the page shows. On Home it belongs to the globe instead. */
+.qs-app { isolation: isolate; --half: 356px; --mark: min(230px, calc(50vw - var(--half) - 44px)); --mark-in: calc(50% + var(--half) + 20px); --mark-ink: .17; }
+.qs-app:has(.qs-page--narrow) { --half: 306px; }
+.qs-app:has(.qs-page--desk, .qs-help, .qs-make) { --half: 566px; }
+.qs-app:has(.qs-cork) { --half: 620px; }
+.qs-main::before, .qs-main::after, .qs-globewrap::before, .qs-globewrap::after { content: ""; z-index: -1; width: var(--mark); aspect-ratio: 48 / 42; pointer-events: none; opacity: var(--mark-ink); background: url(/assets/logo-mark.svg) center / contain no-repeat; }
+.qs-main::before, .qs-main::after { position: fixed; top: 38vh; }
+.qs-main::before { right: var(--mark-in); }
+.qs-main::after { left: var(--mark-in); }
+.qs-main:has(.qs-globewrap)::before, .qs-main:has(.qs-globewrap)::after { display: none; }
+.qs-globewrap { position: relative; }
+.qs-globewrap::before, .qs-globewrap::after { position: absolute; top: 50%; translate: 0 -50%; }
+.qs-globewrap::before { right: calc(100% + 20px); }
+.qs-globewrap::after { left: calc(100% + 20px); }
+/* No room beside the globe's box: stand inside it, still either side of the globe. */
+@media (max-width: 979px) {
+  .qs-main::before, .qs-main::after { display: none; }
+  .qs-globewrap::before, .qs-globewrap::after { z-index: 1; width: clamp(56px, 15vw, 130px); }
+  .qs-globewrap::before { right: auto; left: 14px; }
+  .qs-globewrap::after { left: auto; right: 14px; }
 }
+@media (max-width: 699px) { .qs-globewrap::before, .qs-globewrap::after { display: none; } }
+@media (max-width: 1359px) { .qs-main:has(.qs-page--desk, .qs-help, .qs-make)::before, .qs-main:has(.qs-page--desk, .qs-help, .qs-make)::after { display: none; } }
+@media (max-width: 1479px) { .qs-main:has(.qs-cork)::before, .qs-main:has(.qs-cork)::after { display: none; } }
+/* The mark is drawn for the dark: on paper its pale books need darkening to show. */
+html[data-theme="light"] :is(.qs-app, .qs-main, .qs-globewrap)::before, html[data-theme="light"] :is(.qs-app, .qs-main, .qs-globewrap)::after { filter: brightness(.42); }

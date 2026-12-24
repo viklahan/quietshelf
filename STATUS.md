@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.18.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.18.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,16 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.18.0: Scout writes ahead overnight (built 2026-12-24, not deployed)
+## 1.18.1: the logos stand beside the globe (built 2026-12-24, not deployed)
+
+- V: too far out, and gone when the window shrinks. They now sit just outside the page
+  (`--half` in `index.css`), shrink with the gap, and on Home belong to the globe:
+  beside its box from 980px, inside it from 700px, none on phones.
+- "Take the guided tour" is now "Tour" in the top menu, on every page; Home's second
+  help link is gone. The menu takes its own row at 1100px and narrower.
+- Help: an enlarged picture now covers the menu instead of sitting under it.
+
+## 1.18.0: Scout writes ahead overnight (pushed 2026-12-24)
 
 - V's idea: the best writer's free calls expire daily, so spend the leftovers. `nightly.py`:
   11pm Pacific rewrites the oldest scripts; 12:10am fills feelings that have none.
@@ -32,8 +41,7 @@ that were correct when written and silently outlived their reason.
   style note. Offered for 10 days. Stored in `data/scout/ready/`.
 - Fill the gaps by hand: `python -m app.services.scout.nightly`.
 - NOT yet run against the real writer: its quota was spent when this was built.
-- Windows 1200px and wider: faint brushed grain and the logo down the empty sides
-  (V). Wide pages show the grain only, until 1800px. CSS only, end of `index.css`.
+- Windows 1200px and wider: faint brushed grain down the empty sides (V).
 
 ## 1.17.0: ready for a feedback freeze (live 2026-12-24)
 

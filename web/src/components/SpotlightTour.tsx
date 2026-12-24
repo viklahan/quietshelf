@@ -83,7 +83,7 @@ const TOUR_STEPS: TourStep[] = [
     chapter: '08. Help & Showcase',
     title: 'Editorial guide, typefaces, and API reference',
     body: 'Browse full-resolution studio previews, inspect Quiet Shelf’s Newsreader, Source Serif 4, and IBM Plex Mono typography specimens, and copy ready-to-run API cURL commands.',
-    tip: 'You can relaunch this guided tour at any time from the Help page or the Home header.',
+    tip: 'You can relaunch this guided tour at any time: press Tour in the menu at the top.',
   },
 ];
 

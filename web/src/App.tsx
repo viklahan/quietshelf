@@ -119,7 +119,7 @@ export function App() {
 
   let view: React.ReactNode = null;
   if (tab === 'home') {
-    view = <HomePage onNavigate={navigateTo} onStartTour={() => setTourOpen(true)} />;
+    view = <HomePage onNavigate={navigateTo} />;
   } else if (tab === 'format') view = <FormatPage />;
   else if (tab === 'blurb') view = <BlurbPage />;
   else if (tab === 'promote') view = <PromotePage />;
@@ -166,6 +166,10 @@ export function App() {
             </button>
           ))}
           <span className="qs-nav__sep" aria-hidden="true" />
+          <button type="button" className="qs-nav__tab" onClick={() => setTourOpen(true)} title="Take the guided tour" data-tour="start-tour-btn">
+            <Icon name="compass" size={15} className="qs-nav__ico qs-nav__ico--compact" />
+            <span>Tour</span>
+          </button>
           <button
             type="button"
             className={`qs-nav__tab${tab === 'help' ? ' qs-nav__tab--active' : ''}`}

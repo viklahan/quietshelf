@@ -9,13 +9,7 @@ const ON_THE_SHELF = (['format', 'blurb', 'promote', 'storymap', 'scout'] as Tab
   (id) => GLOBE_FLAGS.find((f) => f.id === id)!,
 );
 
-export function HomePage({
-  onNavigate,
-  onStartTour,
-}: {
-  onNavigate: (tab: TabId) => void;
-  onStartTour: () => void;
-}) {
+export function HomePage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   return (
     <div className="qs-page qs-home">
       <div className="qs-home__hero">
@@ -25,29 +19,10 @@ export function HomePage({
           You’ve carried this long enough. Set it down here, and let it become
           something you can hold. Click a flag on the globe, or take a card from the shelf.
         </p>
-        <div className="qs-home__actions">
-          <button
-            type="button"
-            className="qs-home__tour-btn"
-            onClick={onStartTour}
-            data-tour="start-tour-btn"
-          >
-            <Icon name="compass" size={15} />
-            <span>Take the guided tour</span>
-          </button>
-          <button
-            type="button"
-            className="qs-home__help-link"
-            onClick={() => onNavigate('help')}
-          >
-            <span>Read the Help &amp; Studio Guide</span>
-            <Icon name="arrow-right" size={13} />
-          </button>
-        </div>
       </div>
 
       {/* Interactive 360° Antique Parchment & Brass Library Globe with 5 studio flags */}
-      <ServiceGlobe onNavigate={onNavigate} />
+      <div className="qs-globewrap"><ServiceGlobe onNavigate={onNavigate} /></div>
 
       <nav className="qs-shelfwrap qs-shelfwrap--cards" aria-label="Studios on the shelf">
         <p className="qs-shelfcap">Your shelf is waiting</p>
