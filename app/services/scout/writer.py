@@ -104,7 +104,7 @@ class Angle(BaseModel):
 TRIM_PROMPT = """You are cutting a narration script to length. Its lines are numbered, with the
 word count of each in brackets. Choose lines to remove that together come to about %d words.
 Take whole beats that repeat an idea already made, extra examples, and description that only
-sets a scene. What is left must still read as if nothing was removed. Never cut the opening,
+sets a scene. Keep the lines that think about the subject itself. What is left must still read as if nothing was removed. Never cut the opening,
 the central question, or the ending. Change nothing else.
 Reply with JSON only: {"cut": [line numbers]}"""
 
@@ -112,7 +112,9 @@ GROW_PROMPT = """
 
 This narration script is too short. Write ONE new passage of about %d words to go exactly where
 the marker [[NEW PASSAGE]] stands: another concrete moment, somewhere else, with another person
-in it, that shows something the script has not shown yet. Same voice, same short lines. It must
+in it, that shows something the script has not shown yet. Give the moment about half the passage,
+then step out of it and say something new about the subject itself, which the moment brought up.
+Same voice, same short lines. It must
 follow from the line before the marker and lead into the line after it. Do not repeat or reword
 any line already there, do not sum up, and ask no question.
 Return only the new passage."""
@@ -175,7 +177,7 @@ HOW IT SOUNDS
 
 HOW IT MOVES
 1. A concrete moment that ought to feel a certain way. The first paragraph says the feeling
-   out loud, by its own plain name, inside that moment: "You trust him with the keys."
+   out loud, by its own plain name, inside that moment.
 2. The small wrongness: it does not.
 3. The listener turns it on themselves.
 4. It happens again, somewhere different. Here, or in the next turn, come back to the words
@@ -186,16 +188,27 @@ HOW IT MOVES
 7. A new way to see it. No advice, no comfort, no summary. End in the scene, on something a
    camera could film, with one small thing changed.
 
+COMING BACK TO THE SUBJECT
+- The scenes serve the subject: the feeling, and the thought in the title. After each
+  situation, step out of it and stay with the subject for four to eight lines before the
+  next one begins. Do this at least three times across the piece.
+- Each return goes further than the last. Say something about how this feeling works that the
+  listener has not been told yet: what it asks of a person, what it hides behind, what it is
+  mistaken for, why it stays. Name it plainly when you do.
+- Think it through in the same short, plain lines, spoken to the same "you". Reason from what
+  just happened. A return is a thought being worked out, not a verdict on the scene and not a
+  summary of it.
+
 WHAT KEEPS IT ALIVE
 - Build it on one ordinary scene with another person in it. Somebody says something out loud.
 - Include one odd, exact detail nobody would expect.
 
 WHAT IT NEVER DOES
-- Tell the listener what the scene means. If a line could hang on a poster, cut it.
+- Hand over a neat moral. If a line could hang on a poster, cut it.
 - Reach for a stock symbol: a dying plant, a candle, a packed box, a closed door, the light.
 - List errands or habits one after another to fill space.
 - List body symptoms or scenery to fill space: knots in chests, humming fridges, heavy air.
-- Explain the feeling like an article, or keep repeating its name after the opening.
+- Lecture about the feeling in general terms, or drop its name in without saying more about it.
 - Mention research, news, trends, posts, studies, numbers, brands or real people.
 - Tell the listener what to do.
 - Lean on "Not this. Not that." More than a few such lines and it becomes a tic.

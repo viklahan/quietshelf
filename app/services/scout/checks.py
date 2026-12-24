@@ -75,6 +75,18 @@ def returns_to_title(script: str, title: str) -> bool:
     return not stems or bool(re.search(rf"\b(?:{'|'.join(stems)})", later))
 
 
+def keeps_returning(script: str, feeling: str, title: str) -> bool:
+    """The middle of the script, in three parts: two of them must touch the subject again."""
+    stems = [s for s in [_SAID.get(feeling.strip().lower()) or "|".join(_stems(feeling)), *_stems(title)] if s]
+    words = _tokens(script)
+    if not stems or len(words) < MIN_WORDS:
+        return True  # still being lengthened; judging it now would refuse the longer version
+    a, b = len(words) // 4, len(words) * 17 // 20
+    step = (b - a) // 3
+    parts = [" ".join(words[a + i * step:a + (i + 1) * step]) for i in range(3)]
+    return sum(bool(re.search(rf"\b(?:{'|'.join(stems)})", p)) for p in parts) >= 2
+
+
 def check(script: str, evidence_texts: list[str], voice_texts: list[str],
           feeling: str = "", title: str = "") -> list[str]:
     """Problems in plain English, empty when the script is clean."""
@@ -87,6 +99,9 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str],
         problems.append(f"The first paragraph never names the feeling ({feeling.strip().lower()}).")
     if script.strip() and not returns_to_title(script, title):
         problems.append(f'It never comes back to its title, "{title.strip()[:80]}".')
+    elif script.strip() and not keeps_returning(script, feeling, title):
+        problems.append("It stays in its scenes too long. After a situation, come back to the subject "
+                        "and say more about it.")
     if m := _NUMBER.search(script):
         line = next((ln for ln in lines if _NUMBER.search(ln)), m.group())
         problems.append(f'It uses a number or statistic: "{line[:80]}"')

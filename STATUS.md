@@ -29,6 +29,9 @@ that were correct when written and silently outlived their reason.
   tab if you were on another page.
 - Length: aim for about 1,000 words, 900 to 1,100 is fine (V). Promote, Narrate and the
   video maker accept 1,120, which leaves room for the title.
+- V: after a situation, come back to the subject and elaborate. The writer is told to, at
+  least three times, going further each time; `checks.keeps_returning` sends back a draft
+  whose middle stays in its scenes. NOT yet seen from the best writer (no calls left).
 - `writer.lay_out`: a draft with a gap after every line (V's "Loss of hope", 105 gaps in
   106 lines) is brought to the look V liked ("Sadness", 6 in 110). Drafts with turns of
   their own are left alone. Words never change. The font was the same in both.

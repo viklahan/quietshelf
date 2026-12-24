@@ -1,4 +1,6 @@
 """Scout writer: what the AI is shown, what it may change, and when it stops."""
+import re
+
 import pytest
 
 from app.services.scout import checks, writer
@@ -6,8 +8,8 @@ from test_scout_checks import script as plain_script
 
 
 def script(words=850, *a, **k):
-    """A clean draft that also names the feeling these tests use."""
-    return plain_script(words, *a, **k).replace("waaa", "trust", 1)
+    """A clean draft that also names the feeling these tests use, and keeps coming back to it."""
+    return re.sub(r"\bw[a-z][aeimqu]a\b", "trust", plain_script(words, *a, **k))
 
 EVIDENCE = [
     {"id": 1, "source": "bluesky", "text": "I set the table for two again tonight"},
@@ -379,7 +381,7 @@ def test_someone_asking_about_the_layout_gets_it(ai):
 
 def _more(n, tag):
     lines = [" ".join(f"{tag}{chr(97 + i // 26 % 26)}{chr(97 + i % 26)}{chr(97 + k)}" for k in range(6)) for i in range(n // 6)]
-    return "\n".join(lines)
+    return "\n".join(lines).replace(f"{tag}aaa", "trust", 1)  # a passage comes back to the subject
 
 
 def test_a_short_draft_grows_to_length_and_keeps_every_line_it_had(ai):

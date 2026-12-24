@@ -82,3 +82,12 @@ def test_the_script_comes_back_to_its_title():
     assert checks.returns_to_title(script(600) + "\nThe table is still laid.", title)
     assert not checks.returns_to_title("The table is laid.\n" + script(600), title)
     assert "comes back to its title" in checks.check(script(1000), [], [], "", title)[0]
+
+
+def test_the_middle_keeps_coming_back_to_the_subject():
+    scene, title = script(300), "Who Holds the Spare Key"
+    adrift = f"You trust him.\n{scene}\n{scene}\n{scene}\nThe spare key, and trust."
+    held = f"You trust him.\n{scene}\nBecause trust asks for more.\n{scene}\nThe spare key was never the point.\n{scene}\nYou trust him still."
+    assert not checks.keeps_returning(adrift, "trust", title) and checks.keeps_returning(held, "trust", title)
+    assert any("too long" in p and "subject" in p for p in checks.check(adrift, [], [], "trust", title))
+    assert checks.keeps_returning(adrift, "", "") and checks.keeps_returning("Too short to say.", "trust", title)
