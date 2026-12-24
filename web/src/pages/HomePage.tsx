@@ -1,8 +1,13 @@
 import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import { Shelf } from '../components/SharedUi';
-import { ServiceGlobe } from '../components/ServiceGlobe';
+import { GLOBE_FLAGS, ServiceGlobe } from '../components/ServiceGlobe';
 import type { TabId } from '../types';
+
+// The order of the tabs at the top of the page.
+const ON_THE_SHELF = (['format', 'blurb', 'promote', 'storymap', 'scout'] as TabId[]).map(
+  (id) => GLOBE_FLAGS.find((f) => f.id === id)!,
+);
 
 export function HomePage({
   onNavigate,
@@ -18,7 +23,7 @@ export function HomePage({
         <p className="qs-home__tag">Your story, made real.</p>
         <p className="qs-home__intro">
           You’ve carried this long enough. Set it down here, and let it become
-          something you can hold. Turn the globe and click any planted flag to begin.
+          something you can hold. Click a flag on the globe, or take a card from the shelf.
         </p>
         <div className="qs-home__actions">
           <button
@@ -44,16 +49,29 @@ export function HomePage({
       {/* Interactive 360° Antique Parchment & Brass Library Globe with 5 studio flags */}
       <ServiceGlobe onNavigate={onNavigate} />
 
-      <div className="qs-shelfwrap">
+      <nav className="qs-shelfwrap qs-shelfwrap--cards" aria-label="Studios on the shelf">
         <p className="qs-shelfcap">Your shelf is waiting</p>
-        <Shelf />
-        <p
-          className="qs-quiethint"
-          style={{ display: 'block', textAlign: 'center', marginTop: 'var(--space-6)' }}
-        >
-          Format your first manuscript, and it’ll feel like it belongs on a shelf.
-        </p>
-      </div>
+        <Shelf lit>
+          {ON_THE_SHELF.map((s) => (
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              className="qs-shelfcard"
+              style={{ '--spine': s.flagHex } as React.CSSProperties}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let it open in a new tab
+                e.preventDefault();
+                onNavigate(s.id);
+              }}
+            >
+              <Icon name={s.icon} size={20} />
+              <span className="qs-shelfcard__name">{s.title}</span>
+              <span className="qs-shelfcard__line">{s.line}</span>
+              <span className="qs-shelfcard__go">Open <Icon name="arrow-right" size={13} /></span>
+            </a>
+          ))}
+        </Shelf>
+      </nav>
     </div>
   );
 }

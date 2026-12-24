@@ -20,7 +20,7 @@ export interface GlobeServiceFlag {
   lon: number;
 }
 
-const GLOBE_FLAGS: GlobeServiceFlag[] = [
+export const GLOBE_FLAGS: GlobeServiceFlag[] = [
   {
     id: 'format',
     keyHint: '1',
@@ -1206,8 +1206,9 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
 
           nextMap[entry.spec.id] = {
             id: entry.spec.id,
-            x,
-            y,
+            // Keep the whole label inside the box: it hangs above its flag tip.
+            x: THREE.MathUtils.clamp(x, 110, Math.max(110, viewportW - 110)),
+            y: Math.max(y, 44),
             visible: facing > -0.14,
             depthOpacity,
           };

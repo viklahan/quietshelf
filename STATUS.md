@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.15.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.16.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,13 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.15.0: visits on About, with rough places, for the owner only (built 2026-12-24, not deployed)
+## 1.16.0: the five studios stand on the landing page's shelf (built 2026-12-24, not deployed)
+
+- V asked for cards linking to each service on the empty shelf. They reuse the globe's own
+  names, icons, colours and lines, in the order of the tabs. Stacked under 860px.
+- Globe labels no longer get cut off at the edges of the box.
+
+## 1.15.0: visits on About, with rough places, for the owner only (deployed 2026-12-24)
 
 - V asked who else connects, and from where. `app/visits.py`: off unless `OWNER_CODE`
   (12+ characters) is in `.env`. Visitors see one line saying visits are counted.
@@ -33,7 +39,7 @@ that were correct when written and silently outlived their reason.
   (60 MB down, 125 MB on disk; monthly by cron). DB-IP's licence needs its link on the page.
 - The browser holding the owner's code is never counted.
 
-## 1.14.1: Help opens on the studio guides (built 2026-12-24, not deployed)
+## 1.14.1: Help opens on the studio guides (deployed 2026-12-24)
 
 - The Format/Blurb/Scout/Promote/Story Map guide tabs sat under the screenshots, about
   1,000px down on desktop and 2,900px on a phone. They now come right after a short header;
