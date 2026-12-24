@@ -23,6 +23,7 @@ from app import config
 from app.deps import guard
 from app.http_errors import llm_error_to_response
 from app.ingest import UnsupportedFormat, extract_text
+from app.offload import run_ai, run_file
 from app.providers import JSONParseError, ProviderConfigError, ProviderError
 from app.services.storymap.engine import (
     imagine_map,
@@ -56,7 +57,7 @@ async def _read_manuscript(text: str | None, file: UploadFile | None) -> str:
                 detail=f"File is larger than the {config.max_upload_mb()} MB limit.",
             )
         try:
-            return extract_text(raw, Path(file.filename or "upload").suffix.lower())
+            return await run_file(extract_text, raw, Path(file.filename or "upload").suffix.lower())
         except UnsupportedFormat as exc:
             raise HTTPException(status_code=415, detail=str(exc))
     return text or ""
@@ -105,7 +106,7 @@ async def scan(
     words = _validate_caps(manuscript)
     logger.info("storymap_scan_request words=%d provider=%s", words, config.provider_name())
     try:
-        return scan_entities(manuscript)
+        return await run_ai(scan_entities, manuscript)
     except JSONParseError:
         # The loader is best-effort: a flaky scan degrades to no entities (the
         # UI just shows a generic message), it never blocks the real map.
@@ -130,7 +131,7 @@ async def map_endpoint(
     words = _validate_caps(manuscript)
     logger.info("storymap_map_request words=%d provider=%s", words, config.provider_name())
     try:
-        return map_story(manuscript)
+        return await run_ai(map_story, manuscript)
     except JSONParseError:
         # Model output was unreadable even after repair+retry. Clean, honest
         # error with a body - never a bare 502, never a swallowed exception.
@@ -174,10 +175,10 @@ async def imagine(
     existing_names = [n.strip() for n in existing.split(",") if n.strip()]
     try:
         if mode is ImagineMode.prompts:
-            result = imagine_prompts(manuscript, nudge=nudge, reroll=reroll)
+            result = await run_ai(imagine_prompts, manuscript, nudge=nudge, reroll=reroll)
         else:
-            result = imagine_map(
-                manuscript, mode, nudge=nudge, existing=existing_names, reroll=reroll
+            result = await run_ai(
+                imagine_map, manuscript, mode, nudge=nudge, existing=existing_names, reroll=reroll
             )
         # Serialize ourselves so the "with" alias is emitted and unsupported
         # texture fields are omitted, matching the /map endpoint.

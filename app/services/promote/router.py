@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from app import config, deps
 from app.deps import footage_guard, guard
 from app.http_errors import llm_error_to_response
+from app.offload import run_file
 from app.providers import (
     JSONParseError,
     ProviderConfigError,
@@ -118,7 +119,7 @@ async def promote_extract(
             status_code=413,
             detail=f"File is larger than the {config.max_upload_mb()} MB limit.",
         )
-    text = _extract_text_from_file(file.filename or 'upload', content)
+    text = await run_file(_extract_text_from_file, file.filename or 'upload', content)
     text = text.strip()
     word_count = len(text.split())
     return {"text": text, "word_count": word_count}

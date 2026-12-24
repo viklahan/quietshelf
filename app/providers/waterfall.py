@@ -133,7 +133,7 @@ def _dead_reason(name: str) -> str | None:
         return None
     until, reason = entry
     if time.time() >= until:
-        del _dead[name]  # cooldown over - let it prove itself again
+        _dead.pop(name, None)  # cooldown over - let it prove itself again
         return None
     return reason
 

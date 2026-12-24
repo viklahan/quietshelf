@@ -14,6 +14,7 @@ from starlette.background import BackgroundTask
 
 from app import config
 from app.deps import guard
+from app.offload import run_ai, run_file
 from app.services.format.converter import (
     EpubValidationError,
     UnsupportedFormat,
@@ -116,7 +117,9 @@ async def cover_suggestions(
     Returns an empty list when no image APIs are configured — never 500.
     """
     n = max(1, min(12, n))
-    suggestions = get_cover_suggestions(title=title, passage=passage, n=n, exact=exact)
+    suggestions = await run_ai(
+        get_cover_suggestions, title=title, passage=passage, n=n, exact=exact
+    )
     return {"suggestions": suggestions}
 
 
@@ -192,7 +195,8 @@ async def format_manuscript(
     out = workdir / f"{_safe_stem(title)}.epub"
 
     try:
-        convert_to_epub(
+        await run_file(
+            convert_to_epub,
             source=src, out_path=out, title=title, author=author,
             theme=theme, cover_image=cover_bytes,
             cover_style=cover_style, cover_accent=cover_accent,

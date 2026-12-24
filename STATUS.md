@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.9.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.9.2). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,6 +23,15 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
+## 1.9.2: one long request no longer holds up the site (built 2026-12-24, not deployed)
+
+- Story Map, Blurb, Format, cover suggestions and file reading ran on the event
+  loop, so everyone waited for them. They now run in `app/offload.py`'s pools:
+  8 AI jobs and 2 document jobs at a time; extra jobs queue.
+- New slow work inside an `async def` endpoint must go through `run_ai`/`run_file`.
+  `tests/test_site_stays_responsive.py` checks every current one.
+- Fixed a race in the waterfall when a provider's cooldown ends under two threads.
+
 ## 1.9.1: Format treats manuscripts as untrusted (security, deployed and checked live 2026-12-24)
 
 - `app/services/format/untrusted.py`: pandoc reads the upload with `--sandbox`,
@@ -31,7 +40,7 @@ that were correct when written and silently outlived their reason.
 - Also fixes titles ending in a backslash, which made Format fail.
 - Six ordinary books came out identical before and after.
 - After deploying: replace every key in the server's `.env`.
-- Open: blocking work in async endpoints (Story Map and others) can hold up the site.
+- The review also flagged blocking work in async endpoints: fixed in 1.9.2.
 
 ## `main` was overwritten and restored (2026-12-23)
 

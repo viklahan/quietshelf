@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from app import config
 from app.deps import guard
 from app.http_errors import llm_error_to_response
+from app.offload import run_ai, run_file
 from app.providers import JSONParseError, ProviderConfigError, ProviderError
 from app.services.blurb.extract import UnsupportedFormat, extract_text
 from app.services.blurb.generator import generate_blurb
@@ -46,7 +47,7 @@ async def blurb(
         if len(raw) > max_bytes:
             raise HTTPException(status_code=413, detail=f"File is larger than the {config.max_upload_mb()} MB limit.")
         try:
-            manuscript = extract_text(raw, Path(file.filename or "upload").suffix.lower())
+            manuscript = await run_file(extract_text, raw, Path(file.filename or "upload").suffix.lower())
         except UnsupportedFormat as exc:
             return JSONResponse(status_code=415, content={"error": "unsupported_format", "message": str(exc)})
     else:
@@ -63,7 +64,9 @@ async def blurb(
         len(manuscript.split()), tone.value, length.value, bool(cast_context),
     )
     try:
-        return generate_blurb(manuscript, tone=tone, length=length, cast_context=cast_context)
+        return await run_ai(
+            generate_blurb, manuscript, tone=tone, length=length, cast_context=cast_context
+        )
     except (JSONParseError, ProviderConfigError, ProviderError) as exc:
         return llm_error_to_response(
             exc,
