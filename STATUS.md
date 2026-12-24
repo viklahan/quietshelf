@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.11.0: keep working while it works, and see what is left (built 2026-12-24, not deployed)
+## 1.11.0: keep working while it works, and see what is left (deployed 2026-12-24)
 
 - Promote and `#make`: choose clips and change searches while later scenes are still
   arriving. Picks, ticks and typed searches follow their scene (`make/scenes.ts`:
@@ -38,7 +38,7 @@ that were correct when written and silently outlived their reason.
   names a daily quota. Unknown is shown as unknown. Kept in memory: a restart clears it.
 - Tour and Help describe all of this; Help's Promote picture is new.
 
-## 1.10.0: a lit lantern while you wait (built 2026-12-24, not deployed)
+## 1.10.0: a lit lantern while you wait (deployed 2026-12-24)
 
 - `BusyLantern` (SharedUi): Scout shows the About page's lantern, the current step
   and a clock, and it stays in view while scrolling. Scout's menu icon becomes a
@@ -46,7 +46,7 @@ that were correct when written and silently outlived their reason.
 - Blurb, Format and Story Map wait under the same lantern; `#make`, Promote and
   voice recording show the small flame. Reduced-motion settings hold it still.
 
-## 1.9.2: one long request no longer holds up the site (built 2026-12-24, not deployed)
+## 1.9.2: one long request no longer holds up the site (deployed 2026-12-24)
 
 - Story Map, Blurb, Format, cover suggestions and file reading ran on the event
   loop, so everyone waited for them. They now run in `app/offload.py`'s pools:
