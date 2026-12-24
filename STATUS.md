@@ -29,9 +29,9 @@ that were correct when written and silently outlived their reason.
   tab if you were on another page.
 - Length: aim for about 1,000 words, 900 to 1,100 is fine (V). Promote, Narrate and the
   video maker accept 1,120, which leaves room for the title.
-- `writer.lay_out`: every script gets one rhythm (one thought per line, a gap between
-  turns). Writers differed: one put a gap after every line. Words never change. The
-  font itself was the same both times; this is the likely cause of V's report, not proven.
+- `writer.lay_out`: a draft with a gap after every line (V's "Loss of hope", 105 gaps in
+  106 lines) is brought to the look V liked ("Sadness", 6 in 110). Drafts with turns of
+  their own are left alone. Words never change. The font was the same in both.
 
 ## 1.18.1: the logos stand beside the globe (pushed 2026-12-24)
 

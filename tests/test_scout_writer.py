@@ -344,23 +344,29 @@ def said_lines(text):
 
 
 @pytest.mark.parametrize("handed", [
-    "\n\n".join(["You wait."] * 40),                                        # a gap after every line
-    "\n".join(["You wait."] * 40),                                          # one long wall
-    "\n\n\n".join(["\n\n".join(["You wait."] * 5)] * 8),                   # wide gaps are the turns
-    "\n\n".join([" ".join(["You wait for him by the door."] * 5)] * 8),     # paragraphs
+    "\n\n".join(["You wait."] * 100),                                       # a gap after every line
+    "\n".join(["You wait."] * 100),                                         # one long wall
+    "\n\n\n".join(["\n\n".join(["You wait."] * 14)] * 7),                  # wide gaps are the turns
 ])
-def test_every_writer_comes_out_in_the_same_rhythm(handed):
+def test_every_draft_comes_out_in_the_same_rhythm(handed):
     out = writer.lay_out(writer._clean(handed))
     turns = [t.splitlines() for t in out.split("\n\n")]
     assert out.split() == handed.split() and writer.lay_out(out) == out
-    assert len(said_lines(out)) == 40 and all(3 <= len(t) <= 10 for t in turns)
+    assert 5 <= len(turns) <= 8 and all(8 <= len(t) <= 24 for t in turns)
 
 
-def test_a_good_layout_and_a_trailing_pause_are_left_alone():
-    good = "You wait\u2026\nand he comes.\n\nHe says nothing.\nYou pour the tea.\n\nIt goes cold."
+def test_a_good_layout_is_left_alone():
+    """The draft V liked: 110 lines, 6 gaps, some turns 30 lines long."""
+    good = "\n\n".join("\n".join(["You wait\u2026", "and he comes."] * n) for n in (4, 5, 8, 15, 14, 2, 7))
     assert writer.lay_out(good) == good
-    wall = writer.lay_out("\n".join(["You wait\u2026", "and he comes."] * 10))
-    assert not any(t.endswith("\u2026") for t in wall.split("\n\n"))
+
+
+def test_a_gap_falls_where_the_thought_turns():
+    lines = ["You wait."] * 60
+    lines[13] = "And yet you wait."
+    lines[14] = "You wait\u2026"
+    first = writer.lay_out("\n\n".join(lines)).split("\n\n")
+    assert len(first[0].splitlines()) == 13 and first[1].startswith("And yet")
 
 
 def test_someone_asking_about_the_layout_gets_it(ai):

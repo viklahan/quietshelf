@@ -39,7 +39,8 @@ AIM = 1000
 TRIM_TO = 1040
 SPACED_OUT = 0.6  # this share of lines followed by a blank one is double spacing, not turns
 LONG_LINE = 14  # words; past this a line holding several sentences is split between them
-LONG_TURN = 10  # lines without a rest
+LONG_TURN = 24  # lines; only used on a draft with no turns of its own
+_TURNS = re.compile(r"(?:And yet|And then|But|So|Now|Then|Yesterday|Last|Tonight|One|From the outside|Perhaps|Maybe)\b")
 MAX_SAMPLES = 3
 SAMPLE_WORDS = 1200
 # Seconds before asking a busy writer again. Only the best one is worth a long wait:
@@ -163,7 +164,8 @@ HOW IT SOUNDS
 - One thought per line. Lines run about six words; most are under ten, none over twenty.
 - A line ending in "\u2026" is a breath before the next one lands. Use it where a voice would
   really pause, not everywhere.
-- Blank lines separate the turns of thought.
+- Lines sit close together. A blank line comes only where the thought turns, about seven
+  times in the whole piece. Never put a blank line after every line.
 - Plain, exact words. If a simpler word is as true, use it. No metaphors on display.
 - Sentences connect. Each line leans on the one before: "But then…", "Because", "And each
   time", "So you". A stack of separate little statements is the commonest way to fail.
@@ -217,21 +219,23 @@ def _double_spaced(text: str) -> bool:
 
 
 def lay_out(script: str) -> str:
-    """The same rhythm whoever wrote it: one thought per line, a blank line between turns.
+    """The same rhythm every time: lines close together, a gap only where the thought turns.
 
-    Writers differ: one puts a blank line after every line, another hardly any, a third
-    writes paragraphs. The words never change, only where the lines break."""
+    One writer gave V both on 2026-12-24: 6 gaps in 110 lines, which read well, and 105 in
+    106, which didn't. A layout like the first is left alone. The words never change."""
+    text = script.strip()
+    blocks = [text] if _double_spaced(text) else re.split(r"\n[ \t]*\n\s*", text)
+    lines_in = [[ln.strip() for ln in b.splitlines() if ln.strip()] for b in blocks]
     turns: list[list[str]] = []
-    blocks = [script] if _double_spaced(script.strip()) else re.split(r"\n[ \t]*\n\s*", script.strip())
-    for block in blocks:
+    for block in lines_in:
         lines: list[str] = []
-        for ln in filter(None, map(str.strip, block.splitlines())):
+        for ln in block:
             whole = checks.count_words(ln) <= LONG_LINE
             lines += [ln] if whole else re.split(r"(?<=[.?!\u2026])\s+(?=[\"\u201c\u2018]?[A-Z])", ln)
-        while len(lines) > LONG_TURN:
-            # Rest where a sentence ends, never on a trailing "\u2026".
-            ends = [i for i in range(3, 8) if re.search(r"[.?!][\"\u201d\u2019]?$", lines[i - 1])]
-            at = min(ends or [5], key=lambda i: abs(i - 5))
+        # No turns to go by: rest about where one would come, best at a line that turns.
+        while len(blocks) == 1 and len(lines) > LONG_TURN:
+            ends = [i for i in range(10, 21) if re.search(r"[.?!][\"\u201d\u2019]?$", lines[i - 1])]
+            at = min(ends or [15], key=lambda i: (not _TURNS.match(lines[i]), abs(i - 15)))
             turns.append(lines[:at])
             lines = lines[at:]
         if lines:
