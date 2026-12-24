@@ -119,3 +119,22 @@ def test_whole_site_stays_under_the_pexels_allowance(client, pexels, monkeypatch
     post = lambda term: client.post("/api/promote/footage", json={"term": term}).status_code
     assert [post("a"), post("b"), post("a")] == [200, 503, 200]  # cached answers stay free
     assert len(pexels.requests) == 1
+
+
+def test_a_length_limit_is_asked_of_pexels_and_enforced_here(client, pexels):
+    # Pexels honours max_duration on search but only documents it for "popular".
+    pexels.body = {"videos": [_video(1, duration=30), _video(2, duration=31), _video(3, duration=0)]}
+    data = client.post("/api/promote/footage", json={"term": "x", "max_seconds": 30}).json()
+    assert [c["id"] for c in data["clips"]] == [1]
+    assert pexels.requests[0].url.params["max_duration"] == "30"
+
+
+def test_each_length_has_its_own_cached_answer(client, pexels):
+    pexels.body = {"videos": [_video(1, duration=90)]}
+    got = [len(client.post("/api/promote/footage", json={"term": "x", "max_seconds": s}).json()["clips"]) for s in (30, 0, 30)]
+    assert got == [0, 1, 0] and len(pexels.requests) == 2
+    assert "max_duration" not in pexels.requests[1].url.params
+
+
+def test_only_offered_lengths_are_accepted(client, pexels):
+    assert client.post("/api/promote/footage", json={"term": "x", "max_seconds": 7}).status_code == 422

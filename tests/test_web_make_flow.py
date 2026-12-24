@@ -526,3 +526,18 @@ def test_voice_step_record_all_keeps_finished_scenes_on_stop():
     assert "Record the rest" in src and "voiceComplete(" in src
     video = (WEB_SRC / "pages" / "make" / "VideoStep.tsx").read_text(encoding="utf-8")
     assert "voiceComplete(scenes, n)" in video
+
+
+def test_clip_length_starts_at_thirty_seconds_and_survives_a_reload():
+    r = _node("const s = m.flowReducer(m.initialFlow(), {type:'maxClip', seconds:0});"
+              "return [m.initialFlow().maxClip, m.loadFlow(m.saveFlow(s)).maxClip,"
+              "m.loadFlow(JSON.stringify({version:1, state:{script:'saved before this setting'}})).maxClip,"
+              "m.flowReducer(s, {type:'maxClip', seconds:7}).maxClip]")
+    assert r == [30, 0, 30, 0]
+
+
+def test_clip_cache_keeps_lengths_apart():
+    r = _cache("const seen = []; const f = async a => { seen.push(a.max_seconds); return {clips:[], has_more:false}; };"
+               "await c.prefetch('sea', '', f, 30); await c.prefetch('sea', '', f, 0);"
+               "return [seen, !!c.getClips(c.cacheKey('sea','',1,30)), c.cacheKey('sea','',1,30) === c.cacheKey('sea','',1)];")
+    assert r == [[30, 0], True, False]

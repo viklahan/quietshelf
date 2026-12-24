@@ -17,6 +17,7 @@ export interface FlowState {
   selected: number;
   fade: number; // seconds between scenes: one of FADE_CHOICES
   captions: boolean; // words on the video
+  maxClip: number; // longest clip to offer, in seconds: one of CLIP_LENGTHS; 0 = any
 }
 
 export type FlowAction =
@@ -35,6 +36,7 @@ export type FlowAction =
   | { type: 'select'; index: number }
   | { type: 'fade'; seconds: number }
   | { type: 'captions'; on: boolean }
+  | { type: 'maxClip'; seconds: number }
   | { type: 'reset' };
 
 export const MAKE_MIN_WORDS = 100; // server config.MIN_WORDS
@@ -44,6 +46,8 @@ const STEPS: Step[] = ['script', 'scenes', 'voice', 'video'];
 const SHAPES: Shape[] = ['horizontal', 'vertical', 'square'];
 export const FADE_CHOICES = [0, 0.5, 1]; // Cut, Short fade, Long fade (videoOptions FADES)
 const DEFAULT_FADE = 0.5;
+const CLIP_LENGTHS = [30, 0]; // videoOptions CLIP_LENGTHS
+const DEFAULT_MAX_CLIP = 30;
 
 export function initialFlow(): FlowState {
   return {
@@ -60,6 +64,7 @@ export function initialFlow(): FlowState {
     selected: 0,
     fade: DEFAULT_FADE,
     captions: true,
+    maxClip: DEFAULT_MAX_CLIP,
   };
 }
 
@@ -195,6 +200,8 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
       return FADE_CHOICES.includes(a.seconds) ? { ...s, fade: a.seconds } : s;
     case 'captions':
       return { ...s, captions: a.on };
+    case 'maxClip':
+      return CLIP_LENGTHS.includes(a.seconds) ? { ...s, maxClip: a.seconds } : s;
     case 'reset':
       return initialFlow();
   }
@@ -234,6 +241,7 @@ export function loadFlow(raw: string | null): FlowState {
       selected: have && Number.isInteger(st.selected) ? clampSel(st.selected, scenes.length) : base.selected,
       fade: FADE_CHOICES.includes(st.fade) ? st.fade : base.fade,
       captions: typeof st.captions === 'boolean' ? st.captions : base.captions,
+      maxClip: CLIP_LENGTHS.includes(st.maxClip) ? st.maxClip : base.maxClip,
     };
   } catch {
     return base;

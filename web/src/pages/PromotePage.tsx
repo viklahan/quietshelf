@@ -13,6 +13,7 @@ import { NarrateStudio } from './NarrateStudio';
 import { VideoStudio } from './VideoStudio';
 import * as api from '../api';
 import { cleanCastings, safeHttpUrl } from '../safeUrl';
+import { CLIP_LENGTHS } from '../videoOptions';
 import { pexelsOrientation, toCard } from '../make/cards';
 import type { DisplayCard, FootageClip, ShotListCard } from '../types';
 
@@ -147,6 +148,8 @@ export function PromotePage() {
     return r ? r.segs : [];
   });
   const [orientation, setOrientation] = React.useState('both');
+  const [maxClip, setMaxClip] = React.useState(CLIP_LENGTHS[0].s);
+  const [searchAt, setSearchAt] = React.useState<Record<string, number>>({}); // by scene text: which search shows its clips
   const [videoSite, setVideoSite] = React.useState('pexels');
   const [gmap] = React.useState(loadLastMap);
   const [useMap, setUseMap] = React.useState(() => {
@@ -679,6 +682,7 @@ export function PromotePage() {
         title={mapTitle}
         shape={orientation === 'both' ? 'horizontal' : orientation}
         onShape={setOrientation}
+        maxClip={maxClip}
         onPick={pickClip}
         onDurations={applyRealDurations}
         onClose={() => setShowVideo(false)}
@@ -878,6 +882,8 @@ export function PromotePage() {
                 </div>
               );
             }
+            const at = searchAt[s.excerpt] || 0;
+            const search = s.terms[at] ?? s.terms[0];
             return (
               <div className="qs-deal" key={s.index} style={{ animationDelay: `${idx * 60}ms` }}>
                 <ManuscriptCard
@@ -891,6 +897,8 @@ export function PromotePage() {
                   terms={s.terms}
                   termHref={(t) => currentSite.url(t, orientationParam(orientation))}
                   onTermChange={(ti, v) => editTerm(idx, ti, v)}
+                  activeTerm={videoSite === 'pexels' ? at : undefined}
+                  onTermSelect={videoSite === 'pexels' ? (ti) => setSearchAt((m) => ({ ...m, [s.excerpt]: ti })) : undefined}
                   found={!!found[s.index]}
                   onFoundChange={(v) => toggle(s.index, v)}
                 />
@@ -906,9 +914,10 @@ export function PromotePage() {
                   ) : null}
                   {s.terms.length && videoSite === 'pexels' ? (
                     <FootagePicks
-                      term={s.terms[0]}
+                      term={search}
                       orientation={pexelsOrientation(orientation)}
-                      searchUrl={currentSite.url(s.terms[0], orientationParam(orientation))}
+                      maxSeconds={maxClip}
+                      searchUrl={currentSite.url(search, orientationParam(orientation))}
                       selected={s.clip}
                       onPick={isLoading || remapBusy ? undefined : (clip) => pickClip(s.index, clip)}
                     />
@@ -1084,6 +1093,21 @@ export function PromotePage() {
           </button>
         ))}
         <Tooltip text="Filters the video search links to wide (horizontal), tall (vertical), or square footage. Your editable search terms are unaffected." />
+      </div>
+      <div className="qs-groundrow" role="radiogroup" aria-label="Clip length">
+        {CLIP_LENGTHS.map((l) => (
+          <button
+            key={l.s}
+            type="button"
+            role="radio"
+            aria-checked={maxClip === l.s}
+            className={`qs-pill${maxClip === l.s ? ' qs-pill--on' : ''}`}
+            onClick={() => setMaxClip(l.s)}
+          >
+            {l.label}
+          </button>
+        ))}
+        <Tooltip text="How long the Pexels clips under each scene may be. Links to other video sites are not filtered." />
       </div>
       {error ? (
         <p className="qs-note">

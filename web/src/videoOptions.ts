@@ -13,6 +13,11 @@ export const FADES = [
   { s: 1, label: 'Long fade' },
 ];
 
+export const CLIP_LENGTHS = [
+  { s: 30, label: 'Up to 30 sec' },
+  { s: 0, label: 'Any length' },
+];
+
 export type VideoSize = (typeof VIDEO_SHAPES)[number];
 
 /** The output size for a shape; anything unknown is wide. */

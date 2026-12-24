@@ -128,6 +128,7 @@ class FootageRequest(BaseModel):
     term: str = Field(..., max_length=100, pattern=r"\S")
     orientation: Literal["", "landscape", "portrait", "square"] = ""
     page: int = Field(1, ge=1, le=100)
+    max_seconds: Literal[0, 30] = 0  # 0: any length
 
 
 @router.post("/promote/footage")
@@ -135,7 +136,7 @@ def promote_footage(body: FootageRequest, _: None = Depends(footage_guard)):
     """One page of Pexels clips for a scene's search term. POST because terms
     come from the manuscript, and access logs record query strings."""
     try:
-        return search_clips(body.term, body.orientation, body.page)
+        return search_clips(body.term, body.orientation, body.page, body.max_seconds)
     except FootageUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
@@ -327,7 +328,7 @@ def promote_stream(body: PromoteRequest, request: Request, _: None = Depends(gua
                     return
                 prefetch_state["queued"] += 1
                 term = seg["search_terms"][0]
-                fut = _clips_pool.submit(footage.search_clips, term, body.orientation, 1)
+                fut = _clips_pool.submit(footage.search_clips, term, body.orientation, 1, body.max_seconds)
                 pending[fut] = (seg["id"], term)
 
         def ready_clips(done: set[Future]) -> list[str]:

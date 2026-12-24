@@ -5,6 +5,7 @@ import * as api from '../../api';
 import { countWords, MAKE_MAX_WORDS, MAKE_MIN_WORDS, type Shape } from '../../make/flowState';
 import { readTime } from '../../make/scenes';
 import type { StoryMapData } from '../../types';
+import { CLIP_LENGTHS } from '../../videoOptions';
 
 const SHAPES: Array<{ id: Shape; label: string }> = [
   { id: 'horizontal', label: 'Wide 16:9' },
@@ -19,6 +20,8 @@ export function ScriptStep({
   onScript,
   shape,
   onShape,
+  maxClip,
+  onMaxClip,
   grounded,
   onGrounded,
   storyMap,
@@ -28,6 +31,8 @@ export function ScriptStep({
   onScript: (text: string) => void; // MakePage guards edits once scenes exist
   shape: Shape;
   onShape: (s: Shape) => void;
+  maxClip: number;
+  onMaxClip: (seconds: number) => void;
   grounded: boolean;
   onGrounded: (on: boolean) => void;
   storyMap: StoryMapData | null;
@@ -135,6 +140,21 @@ export function ScriptStep({
               onClick={() => onShape(o.id)}
             >
               {o.label}
+            </button>
+          ))}
+        </div>
+        <p className="qs-make__label">Clip length</p>
+        <div className="qs-groundrow" role="radiogroup" aria-label="Clip length">
+          {CLIP_LENGTHS.map((l) => (
+            <button
+              key={l.s}
+              type="button"
+              role="radio"
+              aria-checked={maxClip === l.s}
+              className={`qs-pill${maxClip === l.s ? ' qs-pill--on' : ''}`}
+              onClick={() => onMaxClip(l.s)}
+            >
+              {l.label}
             </button>
           ))}
         </div>

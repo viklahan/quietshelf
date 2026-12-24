@@ -151,6 +151,7 @@ export async function promoteFootage(params: {
   term: string;
   orientation: string;
   page: number;
+  max_seconds: number;
 }): Promise<{ clips: FootageClip[]; has_more: boolean }> {
   const resp = await apiFetch('/api/promote/footage', {
     method: 'POST',
@@ -202,7 +203,7 @@ export function promoteStream(
   orientation: '' | 'landscape' | 'portrait' | 'square' = '',
   /** prefetchClips: ask the server to search each scene's first clips (the #make
    * flow only; it spends the visitor's footage allowance). Off by default. */
-  opts: { prefetchClips?: boolean } = {},
+  opts: { prefetchClips?: boolean; maxSeconds?: number } = {},
 ): () => void {
   let aborted = false;
   let completed = false;
@@ -214,7 +215,7 @@ export function promoteStream(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script, story_map: storyMap || null, orientation, prefetch_clips: !!opts.prefetchClips }),
+      body: JSON.stringify({ script, story_map: storyMap || null, orientation, prefetch_clips: !!opts.prefetchClips, max_seconds: opts.maxSeconds || 0 }),
       signal: ctrl.signal,
     },
   )
