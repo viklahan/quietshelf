@@ -274,3 +274,58 @@ def test_label_slides_along_its_string_off_a_card():
     clear = _node("return m.labelOnString({x:0,y:300},{x:500,y:300},{x:1000,y:300}, [], "
                   f"{json.dumps(CARD)}, {{w:80,h:22}})")
     assert clear == {"x": 500, "y": 300}
+
+
+# ── places and objects ─────────────────────────────────────────────────────
+
+PIN = {"w": 142, "h": 60}
+
+
+def _pins(cast: list) -> list:
+    return _node(f"return m.buildPins({json.dumps(cast)})")
+
+
+def _belongings(cid, name, importance, places="", objects="", rels=None):
+    return {**_ch(cid, name, importance, "supporting", rels or []),
+            "texture": {"associated_places": places, "notable_objects": objects}}
+
+
+def test_pins_say_only_what_the_map_read_and_a_shared_place_is_one_pin():
+    pins = _pins([_belongings("a", "Ann", 5, "the harbour, and a cafe.", "a brass key"),
+                  _belongings("b", "Bob", 3, "The Harbour", "none"), _ch("c", "Cy", 3, "supporting", [])])
+    assert [(p["kind"], p["text"], p["owners"]) for p in pins] == [
+        ("place", "the harbour", ["a", "b"]), ("object", "a brass key", ["a"]), ("place", "a cafe", ["a"])]
+
+
+def _pin_layout(cast, saved=None):
+    return _node(
+        f"const c = {json.dumps(cast)}, B = {json.dumps(BOARD)}, C = {json.dumps(CARD)}, w = (l) => l.length * 7 + 18;"
+        f"const saved = {json.dumps(saved) if saved else 'undefined'};"
+        "const cards = m.layoutCork(c, m.buildThreads(c), B, C, saved);"
+        "const s = m.drawStrings(m.buildThreads(c), cards, C, w);"
+        f"return {{cards, labels: s.map((x) => ({{x: x.mid.x - w(x.t.label) / 2, y: x.mid.y - 11, w: w(x.t.label), h: 22}})),"
+        f" pins: m.layoutPins(m.buildPins(c), cards, s, w, B, C, {json.dumps(PIN)}, saved)}}")
+
+
+@pytest.mark.parametrize("n", [1, 2, 5, 10, 20])
+def test_pins_never_cover_a_card_a_label_or_each_other(n):
+    cast = [{**c, "texture": {"associated_places": f"place {i}, yard {i}", "notable_objects": f"key {i}"}}
+            for i, c in enumerate(_cast(n))]
+    got = _pin_layout(cast)
+    pins = [{**p, **PIN} for p in got["pins"].values()]
+    assert len(pins) <= 16 and (n > 5 or len(pins) >= min(3 * n, 5))
+    solid = [{**c, **CARD} for c in got["cards"].values()] + got["labels"]
+    for i, p in enumerate(pins):
+        assert 0 <= p["x"] <= BOARD["w"] - PIN["w"] and 0 <= p["y"] <= BOARD["h"] - PIN["h"]
+        for q in solid + pins[i + 1:]:
+            assert (p["x"] + p["w"] <= q["x"] or q["x"] + q["w"] <= p["x"]
+                    or p["y"] + p["h"] <= q["y"] or q["y"] + q["h"] <= p["y"]), (p, q)
+
+
+def test_a_dragged_pin_stays_where_it_was_put():
+    cast = [_belongings("a", "Ann", 5, "the harbour", "a key")]
+    assert _pin_layout(cast, {"pin:place:harbour": {"x": 33, "y": 44}})["pins"]["pin:place:harbour"] == {"x": 33, "y": 44}
+
+
+def test_a_map_without_texture_has_no_pins():
+    assert _pins(_cast(4)) == []

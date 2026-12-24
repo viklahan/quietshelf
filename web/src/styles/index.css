@@ -3331,3 +3331,9 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-sample{margin:0 0 var(--space-6)}
 .qs-sample summary{cursor:pointer;color:var(--ember-500);font-size:var(--fs-small)}
 .qs-sample p{max-width:62ch;margin:var(--space-3) 0 0;color:var(--text-body);line-height:var(--lh-body)}
+.qs-pintie{stroke:var(--text-faint);stroke-width:1.2;stroke-dasharray:3 5;opacity:0.75}
+.qs-storypin{position:absolute;box-sizing:border-box;padding:7px 10px;border:1px dashed var(--edge-strong);border-radius:var(--radius-xs);background:var(--surface-card);cursor:grab;touch-action:none;user-select:none;overflow:hidden}
+.qs-storypin--place{border-style:solid;border-left:3px solid var(--ember-500)}
+.qs-storypin:hover,.qs-storypin:focus-visible{border-color:var(--ember-400);outline:none}
+.qs-storypin__kind{display:block;font-family:var(--font-mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-faint);line-height:1.2}
+.qs-storypin__text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.25;color:var(--text-body)}

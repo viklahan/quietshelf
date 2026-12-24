@@ -143,7 +143,7 @@ const STUDIO_GUIDES: Array<{
     outputs: 'Draggable corkboard, Notion copy format, reusable JSON, and Imagine prompt seeds',
     steps: [
       'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.',
-      'Drag cards across the corkboard, click a string to see what is between two people, and click a card to read or edit its profile.',
+      'Drag cards across the corkboard, click a string to see what is between two people, and click a card to read or edit its profile. Small notes show the places and objects tied to each person.',
       'Save the Story Map JSON to carry your cast cleanly into Blurb and Promote.',
     ],
   },

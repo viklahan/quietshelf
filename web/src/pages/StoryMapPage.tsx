@@ -9,8 +9,8 @@ import {
 } from '../components/SharedUi';
 import * as api from '../api';
 import { SAMPLE_MAP, SAMPLE_STORY, SAMPLE_TITLE } from '../sampleStory';
-import { anchor, buildThreads, charId, labelOnString, layoutCork, notePosition, placeLabels } from '../corkboard';
-import type { Box, Thread } from '../corkboard';
+import { buildPins, buildThreads, charId, drawStrings, layoutCork, layoutPins, notePosition, placeLabels } from '../corkboard';
+import type { Box, StoryPin } from '../corkboard';
 import { cleanCastings } from '../safeUrl';
 import type {
   Character,
@@ -102,8 +102,21 @@ function qsRelStroke(label: string): string {
   return '#a89b82';
 }
 
+const QS_PIN: Box = { w: 142, h: 60 };
+
+/** Positions hold cards and pins; strings and labels only care about cards. */
+function onlyCast(cast: Character[], positions: Record<string, CorkPosition>): Record<string, CorkPosition> {
+  const out: Record<string, CorkPosition> = {};
+  cast.forEach((c, i) => {
+    const id = charId(c, i);
+    if (positions[id]) out[id] = positions[id];
+  });
+  return out;
+}
+
 function CorkBoard({
   cast,
+  pins,
   positions,
   onChange,
   onCommit,
@@ -111,6 +124,7 @@ function CorkBoard({
   onSelect,
 }: {
   cast: Character[];
+  pins: StoryPin[];
   positions: Record<string, CorkPosition>;
   onChange: (next: Record<string, CorkPosition>) => void;
   onCommit: () => void;
@@ -126,26 +140,10 @@ function CorkBoard({
   const names: Record<string, string> = {};
   cast.forEach((c, i) => (names[charId(c, i)] = c.name));
 
-  const drawn = React.useMemo(() => {
-    const cardSpots = Object.values(positions);
-    return (
-      threads
-        .map((t) => {
-          const pa = positions[t.a];
-          const pb = positions[t.b];
-          if (!pa || !pb) return null;
-          const s1 = anchor(pa, pb, QS_CARD);
-          const s2 = anchor(pb, pa, QS_CARD);
-          // A gentle sag, like a string pinned at both ends.
-          const mx = (s1.x + s2.x) / 2;
-          const my = (s1.y + s2.y) / 2 + Math.min(24, Math.hypot(s2.x - s1.x, s2.y - s1.y) / 12);
-          // Off any card the string passes behind, so the label never covers one.
-          const mid = labelOnString(s1, { x: mx, y: my }, s2, cardSpots, QS_CARD, { w: pillWidth(t.label), h: 22 });
-          return { t, d: `M ${s1.x} ${s1.y} Q ${mx} ${my} ${s2.x} ${s2.y}`, mid };
-        })
-        .filter((x): x is { t: Thread; d: string; mid: { x: number; y: number } } => !!x)
-    );
-  }, [threads, positions]);
+  const drawn = React.useMemo(
+    () => drawStrings(threads, onlyCast(cast, positions), QS_CARD, pillWidth),
+    [cast, threads, positions]
+  );
   const labelAt = React.useMemo(
     () =>
       placeLabels(
@@ -170,6 +168,8 @@ function CorkBoard({
     return () => window.removeEventListener('resize', fit);
   }, []);
 
+  const pinned = new Set(pins.map((x) => x.id));
+
   function down(id: string, e: React.PointerEvent<HTMLDivElement>) {
     e.preventDefault();
     if (!canvasRef.current) return;
@@ -192,11 +192,12 @@ function CorkBoard({
     const d = dragRef.current;
     if (!d || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
+    const size = pinned.has(d.id) ? QS_PIN : QS_CARD;
     const x = Math.round(
-      Math.max(4, Math.min(QS_CORK_W - QS_CARD_W - 4, (e.clientX - rect.left) / scale - d.dx))
+      Math.max(4, Math.min(QS_CORK_W - size.w - 4, (e.clientX - rect.left) / scale - d.dx))
     );
     const y = Math.round(
-      Math.max(10, Math.min(QS_CORK_H - QS_CARD_H - 4, (e.clientY - rect.top) / scale - d.dy))
+      Math.max(10, Math.min(QS_CORK_H - size.h - 4, (e.clientY - rect.top) / scale - d.dy))
     );
     const cur = positions[d.id];
     if (!d.moved && cur && Math.abs(x - cur.x) < 4 && Math.abs(y - cur.y) < 4) return;
@@ -209,7 +210,10 @@ function CorkBoard({
     dragRef.current = null;
     if (!d) return;
     if (d.moved) onCommit();
-    else onSelect(d.id);
+    else {
+      const pin = pins.find((x) => x.id === d.id);
+      onSelect(pin ? pin.owners[0] : d.id);
+    }
   }
 
   return (
@@ -226,6 +230,22 @@ function CorkBoard({
         }}
       >
         <svg className="qs-cork__svg">
+          {pins.map((x) =>
+            x.owners.map((o) => {
+              const at = positions[x.id];
+              const to = positions[o];
+              return at && to ? (
+                <line
+                  key={`${x.id}|${o}`}
+                  className="qs-pintie"
+                  x1={at.x + QS_PIN.w / 2}
+                  y1={at.y + QS_PIN.h / 2}
+                  x2={to.x + QS_CARD.w / 2}
+                  y2={to.y + QS_CARD.h / 2}
+                />
+              ) : null;
+            })
+          )}
           {drawn.map(({ t, d }) => {
             const col = qsRelStroke(t.type);
             const open = openThread === t.key;
@@ -287,6 +307,33 @@ function CorkBoard({
                 <Importance n={c.importance} />
               </div>
               {texLine ? <p className="qs-pincard__tex">{texLine}</p> : null}
+            </div>
+          );
+        })}
+        {pins.map((x) => {
+          const p = positions[x.id];
+          if (!p) return null;
+          return (
+            <div
+              key={x.id}
+              className={`qs-storypin qs-storypin--${x.kind}`}
+              style={{ left: `${p.x}px`, top: `${p.y}px`, width: `${QS_PIN.w}px`, height: `${QS_PIN.h}px` }}
+              title={x.text}
+              role="button"
+              tabIndex={0}
+              aria-label={`${x.kind === 'place' ? 'Place' : 'Object'}: ${x.text}, ${x.owners.map((o) => names[o]).join(' and ')}`}
+              onPointerDown={(e) => down(x.id, e)}
+              onPointerMove={move}
+              onPointerUp={up}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelect(x.owners[0]);
+                }
+              }}
+            >
+              <span className="qs-storypin__kind">{x.kind}</span>
+              <span className="qs-storypin__text">{x.text}</span>
             </div>
           );
         })}
@@ -606,6 +653,8 @@ export function StoryMapPage() {
   const [imagining, setImagining] = React.useState(false);
   const [lastImagine, setLastImagine] = React.useState<{ mode: string; nudge: string } | null>(null);
   const [view, setView] = React.useState<'board' | 'list'>('board');
+  // On a phone the whole board shrinks to fit; small notes would only be clutter.
+  const [showPins, setShowPins] = React.useState(() => window.innerWidth >= 700);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [editingChar, setEditingChar] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
@@ -831,6 +880,15 @@ export function StoryMapPage() {
     const c = mapCast || [];
     return layoutCork(c, buildThreads(c), QS_BOARD, QS_CARD, mapPositions);
   }, [mapCast, mapPositions]);
+  const allPins = React.useMemo(() => buildPins(mapCast || []), [mapCast]);
+  const draggingRef = React.useRef(false); // mid-drag, no pin may appear in a gap that just opened
+  const pinPositions = React.useMemo(() => {
+    if (!showPins) return {};
+    const strings = drawStrings(buildThreads(mapCast || []), boardPositions, QS_CARD, pillWidth);
+    const pins = draggingRef.current ? allPins.filter((x) => mapPositions && mapPositions[x.id]) : allPins;
+    return layoutPins(pins, boardPositions, strings, pillWidth, QS_BOARD, QS_CARD, QS_PIN, mapPositions);
+  }, [showPins, allPins, mapCast, boardPositions, mapPositions]);
+  const pinsShown = allPins.filter((x) => pinPositions[x.id]);
 
   if (phase === 'becoming') {
     const lines = scanNames.length
@@ -1028,20 +1086,35 @@ export function StoryMapPage() {
           >
             List
           </button>
+          {view === 'board' && allPins.length ? (
+            <button
+              type="button"
+              className={`qs-pill${showPins ? ' qs-pill--on' : ''}`}
+              onClick={() => setShowPins((v) => !v)}
+              aria-pressed={showPins}
+            >
+              Places & objects
+            </button>
+          ) : null}
         </div>
 
         {view === 'board' ? (
           <>
             <CorkBoard
               cast={cast}
-              positions={boardPositions}
-              onChange={(p) => setMap((prev) => (prev ? { ...prev, positions: p } : prev))}
-              onCommit={() =>
+              pins={pinsShown}
+              positions={{ ...boardPositions, ...pinPositions }}
+              onChange={(p) => {
+                draggingRef.current = true;
+                setMap((prev) => (prev ? { ...prev, positions: { ...prev.positions, ...p } } : prev));
+              }}
+              onCommit={() => {
+                draggingRef.current = false;
                 setMap((prev) => {
                   if (prev && (prev.characters || []).length) keepMap(prev);
                   return prev;
-                })
-              }
+                });
+              }}
               selectedId={selectedId}
               onSelect={(id) => {
                 setEditingChar(false);
@@ -1052,6 +1125,9 @@ export function StoryMapPage() {
               {sample
                 ? 'Drag a card to rearrange it. Click a card for the full profile, or a string to see what’s between two people.'
                 : 'Drag a card to rearrange — your layout saves with the map. Click a card for the full profile, or a string to see what’s between two people.'}
+              {showPins && allPins.length > pinsShown.length
+                ? ` ${allPins.length - pinsShown.length} more ${allPins.length - pinsShown.length === 1 ? 'place or object is' : 'places and objects are'} in the profiles.`
+                : ''}
             </p>
             {selectedChar && selectedId ? (
               <aside

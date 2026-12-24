@@ -391,3 +391,175 @@ export function labelOnString(s1: Pt, ctrl: Pt, s2: Pt, cards: Pt[], card: Box, 
   }
   return at(0.5);
 }
+
+export interface DrawnString {
+  t: Thread;
+  d: string;
+  mid: Pt;
+}
+
+/** The strings between cards, each with a spot for its label that no card covers. */
+export function drawStrings(
+  threads: Thread[],
+  cards: Record<string, CorkPosition>,
+  card: Box,
+  pillWidth: (label: string) => number
+): DrawnString[] {
+  const spots = Object.values(cards);
+  const out: DrawnString[] = [];
+  threads.forEach((t) => {
+    const pa = cards[t.a];
+    const pb = cards[t.b];
+    if (!pa || !pb) return;
+    const s1 = anchor(pa, pb, card);
+    const s2 = anchor(pb, pa, card);
+    // A gentle sag, like a string pinned at both ends.
+    const mx = (s1.x + s2.x) / 2;
+    const my = (s1.y + s2.y) / 2 + Math.min(24, Math.hypot(s2.x - s1.x, s2.y - s1.y) / 12);
+    const mid = labelOnString(s1, { x: mx, y: my }, s2, spots, card, { w: pillWidth(t.label), h: 22 });
+    out.push({ t, d: `M ${s1.x} ${s1.y} Q ${mx} ${my} ${s2.x} ${s2.y}`, mid });
+  });
+  return out;
+}
+
+// --- places and objects --------------------------------------------------------
+
+/** A place or object the story names, tied to everyone it belongs to. */
+export interface StoryPin {
+  id: string;
+  kind: 'place' | 'object';
+  text: string;
+  owners: string[];
+}
+
+const MAX_PINS = 16;
+
+/**
+ * Pins come only from what the map already read off the page. Lists are split on
+ * commas; the same place under two people is one pin. Main characters go first,
+ * one pin each per round, so nobody's belongings crowd out everyone else's.
+ */
+export function buildPins(cast: Character[]): StoryPin[] {
+  const rank = centrality(cast);
+  const people = cast
+    .map((c, i) => {
+      const items = (['associated_places', 'notable_objects'] as const).map((field) =>
+        String((c.texture && c.texture[field]) || '')
+          .split(/[,;\n]+/)
+          .map((x) => x.trim().replace(/^and\s+/i, '').replace(/[.\s]+$/, ''))
+          .filter((x) => x && !/^(none|unknown|n\/a|not (stated|mentioned|specified))$/i.test(x))
+          .map((text) => ({ text, kind: (field === 'associated_places' ? 'place' : 'object') as StoryPin['kind'] }))
+      );
+      const mixed: Array<{ text: string; kind: StoryPin['kind'] }> = [];
+      for (let k = 0; k < Math.max(items[0].length, items[1].length); k++) {
+        items.forEach((list) => list[k] && mixed.push(list[k]));
+      }
+      return { id: charId(c, i), items: mixed };
+    })
+    .sort((a, b) => rank[b.id] - rank[a.id]);
+  const byId = new Map<string, StoryPin>();
+  const rounds = Math.max(0, ...people.map((x) => x.items.length));
+  for (let k = 0; k < rounds; k++) {
+    people.forEach((who) => {
+      const item = who.items[k];
+      if (!item) return;
+      const bare = item.text.toLowerCase().replace(/^(the|a|an|his|her|their|its|my|our)\s+/, '');
+      const id = `pin:${item.kind}:${bare}`;
+      const known = byId.get(id);
+      if (!known) byId.set(id, { id, kind: item.kind, text: item.text, owners: [who.id] });
+      else if (!known.owners.includes(who.id)) known.owners.push(who.id);
+    });
+  }
+  return Array.from(byId.values());
+}
+
+/** Does the segment p-q pass through the box at `b`, grown by `pad`? */
+function crosses(p: Pt, q: Pt, b: Pt, size: Box, pad: number): boolean {
+  let lo = 0;
+  let hi = 1;
+  for (const [from, d, min, max] of [
+    [p.x, q.x - p.x, b.x - pad, b.x + size.w + pad],
+    [p.y, q.y - p.y, b.y - pad, b.y + size.h + pad],
+  ]) {
+    if (d === 0) {
+      if (from < min || from > max) return false;
+      continue;
+    }
+    const a = (min - from) / d;
+    const z = (max - from) / d;
+    lo = Math.max(lo, Math.min(a, z));
+    hi = Math.min(hi, Math.max(a, z));
+  }
+  return lo <= hi;
+}
+
+/**
+ * Where each pin sits: near its owners, clear of cards, labels, strings and other
+ * pins, with a string of its own that runs behind no one else. A pin with no such
+ * spot is left out; the profile still lists it. Saved positions are kept as-is.
+ */
+export function layoutPins(
+  pins: StoryPin[],
+  cards: Record<string, CorkPosition>,
+  strings: DrawnString[],
+  pillWidth: (label: string) => number,
+  board: Box,
+  card: Box,
+  pin: Box,
+  saved?: Record<string, CorkPosition>
+): Record<string, CorkPosition> {
+  const out: Record<string, CorkPosition> = {};
+  const middle = (p: Pt, b: Box): Pt => ({ x: p.x + b.w / 2, y: p.y + b.h / 2 });
+  const apart = (p: Pt, a: Box, q: Pt, b: Box, gap: number) =>
+    p.x + a.w + gap <= q.x || q.x + b.w + gap <= p.x || p.y + a.h + gap <= q.y || q.y + b.h + gap <= p.y;
+  const spots = Object.entries(cards);
+  const labels = strings
+    .filter((s) => s.t.label)
+    .map((s) => {
+      const size = { w: pillWidth(s.t.label), h: 24 };
+      return { at: { x: s.mid.x - size.w / 2, y: s.mid.y - size.h / 2 }, size };
+    });
+  const lines = strings.map((s) => [middle(cards[s.t.a], card), middle(cards[s.t.b], card)]);
+  const ties: Array<[Pt, Pt]> = [];
+  pins.forEach((x) => {
+    if (saved && saved[x.id]) out[x.id] = { x: saved[x.id].x, y: saved[x.id].y };
+  });
+  const want = card.w / 2 + pin.w / 2 + 40;
+  for (const x of pins) {
+    if (out[x.id]) continue;
+    if (Object.keys(out).length >= MAX_PINS) break;
+    const owners = x.owners.filter((o) => cards[o]);
+    if (!owners.length) continue;
+    const homes = owners.map((o) => middle(cards[o], card));
+    let best: Pt | null = null;
+    let bestCost = Infinity;
+    for (let y = 20; y <= board.h - pin.h - 14; y += 12) {
+      for (let px = 16; px <= board.w - pin.w - 16; px += 12) {
+        const p = { x: px, y };
+        const c = middle(p, pin);
+        const far = homes.map((h) => Math.hypot(c.x - h.x, c.y - h.y));
+        if (owners.length === 1 && far[0] > 340) continue;
+        const cost = far.reduce((sum, d) => sum + Math.abs(d - want), 0);
+        if (cost >= bestCost) continue;
+        if (!spots.every(([, q]) => apart(p, pin, q, card, 18))) continue;
+        if (!Object.values(out).every((q) => apart(p, pin, q, pin, 16))) continue;
+        if (!labels.every((l) => apart(p, pin, l.at, l.size, 8))) continue;
+        if (lines.some(([a, b]) => crosses(a, b, p, pin, 12))) continue;
+        if (ties.some(([a, b]) => crosses(a, b, p, pin, 4))) continue;
+        const blocked = homes.some(
+          (h, i) =>
+            spots.some(([id, q]) => id !== owners[i] && crosses(c, h, q, card, 6)) ||
+            Object.values(out).some((q) => crosses(c, h, q, pin, 4)) ||
+            labels.some((l) => crosses(c, h, l.at, l.size, 2))
+        );
+        if (blocked) continue;
+        best = p;
+        bestCost = cost;
+      }
+    }
+    if (!best) continue;
+    out[x.id] = best;
+    homes.forEach((h) => ties.push([middle(best as Pt, pin), h]));
+  }
+  return out;
+}

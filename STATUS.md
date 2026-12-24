@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.12.4). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.13.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,15 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.12.4: small casts look right (built 2026-12-24, not deployed)
+## 1.13.0: places and objects on the corkboard (built 2026-12-24, not deployed)
+
+- Each place or object the map read off the page is a small note tied to its owner;
+  one shared by two people is one note with two strings. No extra AI call.
+- A note only goes where it covers nothing (at most 16); the rest stay in the
+  profiles and the page says how many. "Places & objects" switches them off; off by
+  default on phones. Code: `buildPins`, `layoutPins` in `web/src/corkboard.ts`.
+
+## 1.12.4: small casts look right (deployed 2026-12-24)
 
 - Two to five people get a set, balanced layout; the force pass jammed them against
   the board's edges. Layouts the writer has dragged are still kept as they are.
