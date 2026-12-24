@@ -28,6 +28,7 @@ that were correct when written and silently outlived their reason.
 - The tour dimmed the whole page, focus area included. Now only the outside is
   dimmed, and the frame follows content that loads late. Tests: none, checked by eye.
 - The voice download no longer shows 100% before it starts counting.
+- Scout no longer tells the visitor when a backup wrote the script (V: nobody needs to know).
 - Scout's wait says "five minutes or so": measured 5:06 on the live site.
 
 ## 1.11.0: keep working while it works, and see what is left (deployed 2026-12-24)

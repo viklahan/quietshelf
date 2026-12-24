@@ -178,9 +178,6 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                     {words} words{words && words < SCOUT_MIN ? ` · under ${SCOUT_MIN}` : ''}
                   </span>
                   {hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
-                  {version?.writer === 'backup' && !hasEdits(desk) ? (
-                    <span className="qs-scout__count qs-scout__count--off">the best writer was unavailable; a backup wrote this</span>
-                  ) : null}
                 </div>
                 {version?.problems.length ? (
                   <>
