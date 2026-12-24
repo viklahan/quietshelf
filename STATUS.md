@@ -32,8 +32,10 @@ that were correct when written and silently outlived their reason.
   style note. Offered for 10 days. Stored in `data/scout/ready/`.
 - Fill the gaps by hand: `python -m app.services.scout.nightly`.
 - NOT yet run against the real writer: its quota was spent when this was built.
+- Windows 1200px and wider: faint brushed grain and the logo down the empty sides
+  (V). Wide pages show the grain only, until 1800px. CSS only, end of `index.css`.
 
-## 1.17.0: ready for a feedback freeze (pushed 2026-12-24)
+## 1.17.0: ready for a feedback freeze (live 2026-12-24)
 
 - V: Visits moves below "Got a suggestion", then the build is frozen for a day or so.
 - Under about 980px the menu ran off the edge, and on phones Help and About had no icon

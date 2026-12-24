@@ -3388,3 +3388,21 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-samplebtn{color:var(--ember-500);border-color:var(--ember-500)}
 /* A tip near the right edge must not widen the page, even while it is hidden. */
 .qs-main { overflow-x: clip; }
+
+/* Wide windows leave empty sides: a faint brushed grain and the logo, fading out before
+   the page itself. Behind everything, and never in the way of a click. */
+@media (min-width: 1200px) {
+  .qs-app { isolation: isolate; }
+  .qs-app::before, .qs-app::after { content: ""; position: fixed; top: 0; bottom: 0; z-index: -1; width: max(150px, calc((100vw - 760px) / 2)); pointer-events: none;
+    background: url(/assets/logo-mark.svg) no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='420'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .77 0 0 0 0 .54 0 0 0 0 .23 1.6 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='700' height='420' filter='url(%23b)'/%3E%3C/svg%3E");
+    background-size: clamp(150px, 17vw, 340px) auto, 700px 420px; opacity: var(--sides, .085); }
+  .qs-app::before { left: 0; background-position: 12% 78%, 0 0; -webkit-mask-image: linear-gradient(90deg, #000 35%, transparent); mask-image: linear-gradient(90deg, #000 35%, transparent); }
+  .qs-app::after { right: 0; background-position: 88% 34%, 0 0; -webkit-mask-image: linear-gradient(270deg, #000 35%, transparent); mask-image: linear-gradient(270deg, #000 35%, transparent); }
+  /* The mark is drawn for the dark: on paper its pale books need darkening to show. */
+  html[data-theme="light"] { --sides: .1; }
+  html[data-theme="light"] .qs-app::before, html[data-theme="light"] .qs-app::after { filter: brightness(.42); }
+}
+/* The wide desks reach further out: grain only, until there is room for the mark. */
+@media (min-width: 1200px) and (max-width: 1799px) {
+  .qs-app:has(.qs-page--desk, .qs-help, .qs-make, .qs-cork, .qs-shelfwrap--cards)::before, .qs-app:has(.qs-page--desk, .qs-help, .qs-make, .qs-cork, .qs-shelfwrap--cards)::after { width: max(60px, calc((100vw - 1180px) / 2)); background-size: 0 0, 700px 420px; }
+}
