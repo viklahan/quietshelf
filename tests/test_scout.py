@@ -368,3 +368,12 @@ def test_revisions_have_a_daily_limit_of_their_own(scout, monkeypatch):
     monkeypatch.setattr(deps, "_scout_revise_limiter", RateLimiter(limit=1, window_seconds=86400))
     body = {"feeling": "loss", "passage": "old", "instruction": "colder"}
     assert [client.post("/api/scout/revise", json=body).status_code for _ in range(2)] == [200, 429]
+
+
+def test_a_chosen_angle_is_written_without_picking_again(scout, monkeypatch):
+    client, r = scout
+    monkeypatch.setattr(r.writer, "pick_angle", lambda *a: pytest.fail("picked again"))
+    monkeypatch.setattr(r.writer, "draft", lambda f, angle, *a: {"script": angle["title"], "problems": [], "writer": "w"})
+    done = _events(client.post("/api/scout/script", json={"feeling": "loss", "evidence": EV, "angle": {
+        "title": "Mine", "contradiction": "You wait, and yet", "moment": "m", "question": "q"}}))[-1]
+    assert done["result"]["script"] == "Mine"

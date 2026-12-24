@@ -3,7 +3,7 @@
 import * as api from './api';
 import { busyTitle } from './busyTitle';
 import {
-  addVersion, currentVersion, DESK_KEY, hasEdits, keepEdits, loadDesk, mergeVersions, saveDesk,
+  addVersion, currentVersion, DESK_KEY, hasEdits, keepEdits, loadDesk, mergeVersions, otherAngles, saveDesk,
   type ScoutAngle, type ScoutDesk, type ScoutResearch,
 } from './scoutDesk';
 
@@ -73,14 +73,20 @@ interface Written {
   writer: string;
 }
 
-async function write(label: string) {
+async function write(label: string, chosen?: ScoutAngle) {
   const { feeling, research, used, houseStyle } = state.desk;
   const evidence = (research?.evidence || []).map(({ id, source, text }) => ({ id, source, text }));
   const r = await api.scoutStream<Written & { angle: ScoutAngle }>(
-    'script', { feeling, evidence, avoid: used.slice(-20), house_style: houseStyle }, progress);
+    'script', {
+      feeling, evidence, house_style: houseStyle,
+      avoid: [...used, ...otherAngles(state.desk).map((a) => a.contradiction)].slice(-20),
+      ...(chosen ? { angle: { title: chosen.title, contradiction: chosen.contradiction, moment: chosen.moment, question: chosen.question } } : {}),
+    }, progress);
+  // A chosen angle keeps its own reasons, and the ones it was offered beside.
+  const angle = chosen ? { ...chosen, others: currentVersion(state.desk)?.angle?.others } : r.angle;
   updateDesk((d) => ({
-    ...addVersion(d, { label, title: r.angle.title, script: r.script, angle: r.angle, problems: r.problems, writer: r.writer }),
-    used: [...d.used, r.angle.contradiction],
+    ...addVersion(d, { label, title: angle.title, script: r.script, angle, problems: r.problems, writer: r.writer }),
+    used: [...d.used, angle.contradiction],
   }));
 }
 
@@ -100,6 +106,12 @@ export const differentAngle = () =>
     await write('Different angle');
   });
 
+export const writeAngle = (angle: ScoutAngle) =>
+  run('Writing…', async () => {
+    updateDesk(keepEdits);
+    await write(angle.title || 'Another angle', angle);
+  });
+
 export const revise = (instruction: string, from: number, to: number) =>
   run('Rewriting…', async () => {
     updateDesk(keepEdits);
@@ -111,7 +123,7 @@ export const revise = (instruction: string, from: number, to: number) =>
       before: whole ? '' : script.slice(0, from),
       passage: whole ? script : script.slice(from, to),
       after: whole ? '' : script.slice(to),
-      angle: angle ? { contradiction: angle.contradiction, moment: angle.moment, question: angle.question } : {},
+      angle: angle ? { title, contradiction: angle.contradiction, moment: angle.moment, question: angle.question } : {},
       evidence: (research?.evidence || []).map(({ id, source, text }) => ({ id, source, text })),
     }, progress);
     updateDesk((d) => addVersion(d, { label: instruction, title, script: r.script, problems: r.problems, writer: r.writer }));

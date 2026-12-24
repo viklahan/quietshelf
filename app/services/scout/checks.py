@@ -42,7 +42,41 @@ def _shared_run(script: list[str], others: list[str], n: int) -> str | None:
     return None
 
 
-def check(script: str, evidence_texts: list[str], voice_texts: list[str]) -> list[str]:
+# How each offered feeling is said aloud. Any other feeling is matched on its own stem.
+_SAID = {"trust": "trust", "loss": "loss|lost|los(?:e|es|ing)", "faith": "faith", "hope": "hop(?:e|es|ed|ing|eful|eless)",
+         "sadness": "sad", "joy": "joy", "anger": "ang(?:er|ry)"}
+_SMALL = set("about after again always because been being from have into just like more never only over some than "
+             "that their them then there they this what when where which while with without would your youre".split())
+
+
+def _stems(text: str) -> list[str]:
+    words = [w for w in _tokens(text) if len(w) > 2 and w not in _SMALL]
+    return [re.escape(w[:max(4, len(w) - 2)]) for w in words]
+
+
+def _opening(script: str) -> str:
+    """The first paragraph; a lone short line (a title, a hook) takes the next one with it."""
+    blocks = [b for b in re.split(r"\n\s*\n", script.strip()) if b.strip()]
+    if not blocks:
+        return ""
+    first = blocks[0] if count_words(blocks[0]) >= 12 else "\n".join(blocks[:2])
+    return "\n".join(first.splitlines()[:12])
+
+
+def names_feeling(script: str, feeling: str) -> bool:
+    stems = _SAID.get(feeling.strip().lower()) or "|".join(_stems(feeling))
+    return not stems or bool(re.search(rf"\b(?:{stems})", _opening(script), re.I))
+
+
+def returns_to_title(script: str, title: str) -> bool:
+    """Some word that matters in the title is said again after the first third."""
+    stems = _stems(title)
+    later = " ".join(_tokens(script)[count_words(script) // 3:])
+    return not stems or bool(re.search(rf"\b(?:{'|'.join(stems)})", later))
+
+
+def check(script: str, evidence_texts: list[str], voice_texts: list[str],
+          feeling: str = "", title: str = "") -> list[str]:
     """Problems in plain English, empty when the script is clean."""
     problems: list[str] = []
     lines = [ln.strip() for ln in script.splitlines() if ln.strip()]
@@ -51,6 +85,10 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str]) -> lis
         problems.append(f"It is {n} words. It needs at least {MIN_WORDS}.")
     elif n > MAX_WORDS:
         problems.append(f"It is {n} words. The limit is {MAX_WORDS}.")
+    if script.strip() and not names_feeling(script, feeling):
+        problems.append(f"The first paragraph never names the feeling ({feeling.strip().lower()}).")
+    if script.strip() and not returns_to_title(script, title):
+        problems.append(f'It never comes back to its title, "{title.strip()[:80]}".')
     if m := _NUMBER.search(script):
         line = next((ln for ln in lines if _NUMBER.search(ln)), m.group())
         problems.append(f'It uses a number or statistic: "{line[:80]}"')

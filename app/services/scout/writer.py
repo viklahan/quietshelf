@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app import config
 from app.providers import registry
@@ -30,6 +30,9 @@ from app.services.scout import checks
 logger = logging.getLogger("quietshelf.scout")
 
 MAX_REPAIRS = 2
+MAX_FITS = 5  # passages added, or cuts made, to land between 800 and 1,000 words
+GROW_AT = (0.6, 0.45, 0.72, 0.52, 0.65)  # how far in each new passage goes: never the opening or the end
+GROW_BY = 220  # words asked for at a time; small enough that every writer manages it
 TRIM_TO = 960
 MAX_SAMPLES = 3
 SAMPLE_WORDS = 1200
@@ -68,6 +71,26 @@ class Angle(BaseModel):
     question: str = Field(..., min_length=5)
     why: str = ""
     evidence_ids: list[int] = Field(default_factory=list)
+    others: list[Angle] = Field(default_factory=list)  # runners-up, for the visitor to choose
+
+    @field_validator("others", mode="before")
+    @classmethod
+    def _only_whole_ones(cls, v: object) -> list:
+        """A half-written runner-up is dropped; it must not cost us the main angle."""
+        good = []
+        for item in v if isinstance(v, list) else []:
+            try:
+                good.append(cls.model_validate({**item, "others": []}))
+            except (ValidationError, TypeError):
+                continue
+        return good[:2]
+
+    def tidy(self, known: set[int]) -> None:
+        # The page sends the angle back with every revision; keep it inside AngleIn's limits.
+        self.title, self.why = self.title[:200], self.why[:600]
+        self.contradiction, self.moment, self.question = (
+            self.contradiction[:600], self.moment[:1000], self.question[:400])
+        self.evidence_ids = [i for i in dict.fromkeys(self.evidence_ids) if i in known]
 
 
 TRIM_PROMPT = """You are cutting a narration script to length. Its lines are numbered, with the
@@ -76,6 +99,15 @@ Take whole beats that repeat an idea already made, extra examples, and descripti
 sets a scene. What is left must still read as if nothing was removed. Never cut the opening,
 the central question, or the ending. Change nothing else.
 Reply with JSON only: {"cut": [line numbers]}"""
+
+GROW_PROMPT = """
+
+This narration script is too short. Write ONE new passage of about %d words to go exactly where
+the marker [[NEW PASSAGE]] stands: another concrete moment, somewhere else, with another person
+in it, that shows something the script has not shown yet. Same voice, same short lines. It must
+follow from the line before the marker and lead into the line after it. Do not repeat or reword
+any line already there, do not sum up, and ask no question.
+Return only the new passage."""
 
 EXPAND_PROMPT = """People living through a feeling rarely name it. They describe it.
 Given a feeling, return five short phrases (2 to 5 words) that ordinary people really type
@@ -95,7 +127,8 @@ contradiction underneath it: something many people do or feel that does not add 
 nobody has quite said to them.
 
 - title: four to nine plain words in Title Case that name the experience, not the feeling.
-  No punctuation at the end, no colon.
+  No punctuation at the end, no colon. Choose words that mean one thing at first and more
+  later: the script will come back to them and open them up.
 - contradiction: one plain sentence, "X, and yet Y". An experience, not a topic.
 - moment: the ordinary situation where someone would notice it. Small and recognisable to a
   person of twenty or of sixty. Do not retell any single person's post.
@@ -104,6 +137,8 @@ nobody has quite said to them.
   seeing the situation differently. Not "What if…", and not advice in disguise.
 - why: one sentence on what in the evidence led you here.
 - evidence_ids: the ids you leaned on.
+- others: two more angles, each an object with those same six keys. Good enough to have been
+  chosen, and different from the first in who is there, where it happens and what it asks.
 
 The evidence comes from social media, so it leans toward phones, posting, artificial
 intelligence and politics. Look past that to the human thing underneath, and set it in life
@@ -112,7 +147,7 @@ away from a screen.
 Avoid the obvious first idea, self-help, and anything seasonal unless the evidence is
 overwhelmingly about it.
 """ + DATA_RULE + """
-Reply with JSON only, with exactly those six keys."""
+Reply with JSON only, with exactly those seven keys."""
 
 CRAFT = """You write narration for a quiet video essay, read aloud over slow footage.
 
@@ -130,17 +165,28 @@ HOW IT SOUNDS
   "You realize" are a sign you are reporting instead of thinking.
 
 HOW IT MOVES
-1. A concrete moment that ought to feel a certain way.
+1. A concrete moment that ought to feel a certain way. The first paragraph says the feeling
+   out loud, by its own plain name, inside that moment: "You trust him with the keys."
 2. The small wrongness: it does not.
 3. The listener turns it on themselves.
-4. It happens again, somewhere different.
+4. It happens again, somewhere different. Here, or in the next turn, come back to the words
+   of the TITLE and open them up: what they seemed to mean, and what they turn out to hold.
+   Give this real room. Use the title's words as a person would say them, never as "the title".
 5. It spreads into how they are with other people, and how that looks from outside.
 6. One question that changes where they are looking.
-7. A new way to see it. No advice, no comfort, no summary. End on a plain, true line.
+7. A new way to see it. No advice, no comfort, no summary. End in the scene, on something a
+   camera could film, with one small thing changed.
+
+WHAT KEEPS IT ALIVE
+- Build it on one ordinary scene with another person in it. Somebody says something out loud.
+- Include one odd, exact detail nobody would expect.
 
 WHAT IT NEVER DOES
+- Tell the listener what the scene means. If a line could hang on a poster, cut it.
+- Reach for a stock symbol: a dying plant, a candle, a packed box, a closed door, the light.
+- List errands or habits one after another to fill space.
 - List body symptoms or scenery to fill space: knots in chests, humming fridges, heavy air.
-- Name the feeling as a subject, or explain it like an article.
+- Explain the feeling like an article, or keep repeating its name after the opening.
 - Mention research, news, trends, posts, studies, numbers, brands or real people.
 - Tell the listener what to do.
 - Lean on "Not this. Not that." More than a few such lines and it becomes a tic.
@@ -224,16 +270,16 @@ def pick_angle(feeling: str, evidence: list[dict], avoid: list[str]) -> Angle:
     system = ANGLE_PROMPT % feeling
     best = _best(system, user, True, lambda raw: Angle.model_validate(_extract_json(raw)))
     angle = best[0] if best else generate_json(system, user, Angle)
-    # The page sends the angle back with every revision; keep it inside AngleIn's limits.
-    angle.contradiction, angle.moment, angle.question = (
-        angle.contradiction[:600], angle.moment[:1000], angle.question[:400])
     known = {e["id"] for e in evidence}
-    angle.evidence_ids = [i for i in dict.fromkeys(angle.evidence_ids) if i in known]
+    for a in (angle, *angle.others):
+        a.tidy(known)
     return angle
 
 
 def _angle_block(feeling: str, angle: dict) -> str:
-    return (f"FEELING (never name it as a subject): {feeling}\n"
+    title = angle.get("title", "").strip()
+    return (f"FEELING (say it in the first paragraph): {feeling}\n"
+            + (f"TITLE (come back to its words and open them up): {title}\n" if title else "") +
             f"CONTRADICTION: {angle.get('contradiction', '')}\n"
             f"OPENING MOMENT: {angle.get('moment', '')}\n"
             f"THE QUESTION IT TURNS ON: {angle.get('question', '')}")
@@ -355,12 +401,32 @@ def _trim(script: str) -> str:
     return _clean("\n".join(ln for i, ln in enumerate(lines) if i not in drop))
 
 
+def _grow(system: str, script: str, brief: str, where: float) -> str:
+    """Lengthen a short script by one new passage, `where` of the way through. The lines
+    already there stay as they are: asked for a longer whole, weak writers returned a
+    short one again. Plain text, not JSON: one malformed reply used to end the growing."""
+    lines = script.splitlines()
+    breaks = [i for i, ln in enumerate(lines) if not ln.strip() and 4 <= i <= len(lines) - 5]
+    at = min(breaks or range(len(lines) + 1), key=lambda i: abs(i - where * len(lines)))
+    before, after = "\n".join(lines[:at]), "\n".join(lines[at:])
+    want = min(max(TRIM_TO - 80 - checks.count_words(script), 60), GROW_BY)
+    raw, _ = _generate(system, f"{brief}\n\nTHE SCRIPT:\n\n{before}\n\n[[NEW PASSAGE]]\n\n{after}" + GROW_PROMPT % want)
+    have = {ln.strip().lower() for ln in lines if ln.strip()}
+    fresh = "\n".join(ln for ln in raw.replace("[[NEW PASSAGE]]", "").splitlines()
+                      if ln.strip().lower() not in have).strip()
+    if checks.count_words(fresh) < 20:
+        return script  # a refusal, or nothing new
+    return _clean(f"{before}\n\n{fresh}\n\n{after}")
+
+
 def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict],
-            progress: Progress, given: str = "", floor: int = 200) -> dict:
-    """At most two repairs. The best version wins, which may not be the last."""
+            progress: Progress, given: str = "", floor: int = 200, about: tuple[str, str] = ("", ""),
+            fit: bool = True) -> dict:
+    """At most two repairs, then whatever it takes (within MAX_FITS) to land between
+    800 and 1,000 words. The best version wins, which may not be the last."""
     texts, voices = [e["text"] for e in evidence], voice_samples()
     script, writer = first
-    problems = checks.check(script, texts, voices)
+    problems = checks.check(script, texts, voices, *about)
     for _ in range(MAX_REPAIRS):
         if not problems:
             break
@@ -368,7 +434,7 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
         n = checks.count_words(script)
         if n > checks.MAX_WORDS:
             attempt = _trim(script)
-            found = checks.check(attempt, texts, voices)
+            found = checks.check(attempt, texts, voices, *about)
             if _better(attempt, found, script, problems):
                 script, problems = attempt, found
             continue
@@ -381,11 +447,29 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
             + "\n".join(f"- {p}" for p in problems) + length
             + "\n\nReturn the whole script with those fixed and everything else left as it is. "
               "Only the script."))
-        found = checks.check(attempt, texts, voices)
+        found = checks.check(attempt, texts, voices, *about)
         if _better(attempt, found, script, problems):
             script, writer, problems = attempt, by, found
     if checks.count_words(script) < max(floor, 1):
         raise ProviderError("no writer returned a script")  # empty, or a refusal
+    misses = 0
+    for spot in GROW_AT[:MAX_FITS if fit else 0]:
+        n = checks.count_words(script)
+        if not _off_length(script) or misses == 2:
+            break
+        short = n < checks.MIN_WORDS
+        progress(f"Making room for more: {n} words so far\u2026" if short else f"Tightening: {n} words\u2026")
+        try:
+            attempt = _grow(system, script, brief, spot) if short else _trim(script)
+        except ProviderError as exc:
+            logger.warning("scout could not fit the length this time: %.200s", exc)
+            misses += 1  # a flagged script beats none
+            continue
+        found = checks.check(attempt, texts, voices, *about)
+        if _off_length(attempt) < _off_length(script) and len(found) <= len(problems):
+            script, problems, misses = attempt, found, 0
+        else:
+            misses += 1
     _withhold_leaks(script, given)
     return {"script": script, "problems": [_public(p) for p in problems], "writer": writer}
 
@@ -394,10 +478,10 @@ def draft(feeling: str, angle: dict, evidence: list[dict], progress: Progress,
           house_style: str = "") -> dict:
     system, brief = _system(house_style), _angle_block(feeling, angle)
     first = _generate(system, brief + (
-        "\n\nWrite the script: about 820 words and never over 900, which is about 140 short lines. Give each of the "
+        "\n\nWrite the script: about 880 words, never under 820 and never over 960, which is about 150 short lines. Give each of the "
         "seven movements room; the fourth and fifth are the longest. Return only the script."))
     progress("Checking the draft\u2026")
-    return _repair(system, first, brief, evidence, progress)
+    return _repair(system, first, brief, evidence, progress, about=(feeling, angle.get("title", "")))
 
 
 def _drop_overlap(before: str, fresh: str, after: str) -> str:
@@ -421,6 +505,8 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
     """Rework `passage`. With text around it, only the passage may change."""
     system = _system(house_style)
     brief = _angle_block(feeling, angle) + f"\n\nTHE WRITER ASKED FOR: {instruction}"
+    # The page sends "life" when the visitor never gave a feeling: nothing to look for.
+    about = ("" if feeling == "life" else feeling, angle.get("title", ""))
     if not before.strip() and not after.strip():
         first = _generate(system, (
             f"{brief}\n\nHere is the script:\n\n{passage}\n\nMake the change the writer asked for, fully "
@@ -428,10 +514,11 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
             "Return only the script."))
         progress("Checking the revision\u2026")
         return _repair(system, first, brief, evidence, progress, given=passage,
-                       floor=min(200, checks.count_words(passage) // 5))
+                       floor=min(200, checks.count_words(passage) // 5), about=about,
+                       fit=checks.count_words(passage) >= checks.MIN_WORDS - 200)
     texts, voices = [e["text"] for e in evidence], voice_samples()
     whole = before + passage + after
-    already = checks.check(whole, texts, voices)
+    already = checks.check(whole, texts, voices, *about)
     lead = passage[:len(passage) - len(passage.lstrip())]
     trail = passage[len(passage.rstrip()):]
     ask = (f"{brief}\n\nHere is the script, with one passage marked:\n\n{before}[[START]]{passage}[[END]]"
@@ -445,7 +532,7 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
         if not fresh:
             return None
         script = before + lead + fresh + trail + after
-        return script, by, checks.check(script, texts, voices), fresh
+        return script, by, checks.check(script, texts, voices, *about), fresh
 
     best = rewrite(ask)
     if not best:

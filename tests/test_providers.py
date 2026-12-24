@@ -166,11 +166,10 @@ def test_gemini_never_sends_a_thinking_budget_to_newer_models(monkeypatch):
     assert captured["config"].thinking_config.thinking_level.value == "LOW"
 
 
-def test_gemini_caps_thinking_on_the_script_writer_but_never_starts_it_on_lite(monkeypatch):
+@pytest.mark.parametrize("model", ["gemini-3.5-flash", "gemini-flash-lite-latest"])
+def test_scouts_writer_thinks_as_it_likes_and_lite_is_never_started(monkeypatch, model):
     captured = _capture_gemini_kwargs(monkeypatch)
-    GeminiProvider("gemini-3.5-flash").generate(SYSTEM, USER)
-    assert captured["config"].thinking_config.thinking_level.value == "LOW"
-    GeminiProvider("gemini-flash-lite-latest").generate(SYSTEM, USER)
+    GeminiProvider(model).generate(SYSTEM, USER)
     assert captured["config"].thinking_config is None
 
 
@@ -188,10 +187,10 @@ def test_gemini_that_refuses_the_thinking_setting_is_asked_without_it(monkeypatc
 
     monkeypatch.setattr(gemini_mod.genai, "Client", lambda **k: type("C", (), {"models": _Models()})())
     if calls == 2:
-        assert GeminiProvider("gemini-3.5-flash").generate(SYSTEM, USER) == "{}"
+        assert GeminiProvider("gemini-flash-latest").generate(SYSTEM, USER) == "{}"
     else:
         with pytest.raises(ProviderError):
-            GeminiProvider("gemini-3.5-flash").generate(SYSTEM, USER)
+            GeminiProvider("gemini-flash-latest").generate(SYSTEM, USER)
     assert len(seen) == calls
 
 

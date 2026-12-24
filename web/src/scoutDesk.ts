@@ -29,6 +29,7 @@ export interface ScoutAngle {
   question: string;
   why: string;
   evidence_ids: number[];
+  others?: ScoutAngle[]; // the runners-up Scout found in the same reading
 }
 export interface ScoutVersion {
   id: number;
@@ -65,6 +66,12 @@ export function countWords(text: string): number {
 
 export function currentVersion(d: ScoutDesk): ScoutVersion | undefined {
   return d.versions.find((v) => v.id === d.current);
+}
+
+/** Runners-up from the current draft's reading that have not been written yet. */
+export function otherAngles(d: ScoutDesk): ScoutAngle[] {
+  const others = currentVersion(d)?.angle?.others;
+  return (Array.isArray(others) ? others : []).filter((a) => a?.contradiction && !d.used.includes(a.contradiction));
 }
 
 export function hasEdits(d: ScoutDesk): boolean {

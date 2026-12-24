@@ -120,3 +120,10 @@ def test_editing_never_hides_known_problems():
 def test_a_selection_grows_to_whole_lines(picked, lines):
     text = "line one\nline two\nline three"
     assert _node(f"const s = {json.dumps(text)}; const [a, b] = m.wholeLines(s, {picked}); return s.slice(a, b)") == lines
+
+
+def test_runners_up_are_offered_until_written_and_old_saves_still_open():
+    r = _node("const a = (t) => ({title: t, contradiction: t, moment: '', question: '', why: '', evidence_ids: []});"
+              "const x = m.addVersion(d, {title: 'A', script: 's', label: 'l', angle: {...a('A'), others: [a('B'), a('C')]}});"
+              "return [m.otherAngles(x), m.otherAngles({...x, used: ['B']}), m.otherAngles(d)].map((l) => l.map((o) => o.title))")
+    assert r == [["B", "C"], ["C"], []]

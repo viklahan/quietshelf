@@ -2,7 +2,12 @@
 import pytest
 
 from app.services.scout import checks, writer
-from test_scout_checks import script
+from test_scout_checks import script as plain_script
+
+
+def script(words=850, *a, **k):
+    """A clean draft that also names the feeling these tests use."""
+    return plain_script(words, *a, **k).replace("waaa", "trust", 1)
 
 EVIDENCE = [
     {"id": 1, "source": "bluesky", "text": "I set the table for two again tonight"},
@@ -76,7 +81,7 @@ def test_draft_never_sees_the_evidence(ai):
 def test_two_repairs_at_most_and_the_best_attempt_wins(ai):
     fake = ai(script(500), script(790), script(300))
     out = writer.draft("trust", ANGLE, EVIDENCE, quiet)
-    assert len(fake.calls) == 3
+    assert sum("An editor found" in user for _, user in fake.calls) == 2
     assert checks.count_words(out["script"]) == 790 and "790 words" in out["problems"][0]
 
 
@@ -306,3 +311,75 @@ def test_waiting_for_busy_writers_leaves_most_of_the_time_for_writing(ai, monkey
     assert len(calls) == 6 and waits[3:] == [4]
     # Rested for 180 s, so at most three such rounds fit in one script.
     assert 3 * sum(waits) < router.GIVE_UP_SECONDS / 2
+
+
+def test_the_draft_is_told_the_feeling_and_the_title(ai):
+    fake = ai(script(850) + "\nThe spare key again.")
+    out = writer.draft("trust", {**ANGLE, "title": "Who Holds the Spare Key"}, EVIDENCE, quiet)
+    system, user = fake.calls[0]
+    assert out["problems"] == [] and "first paragraph): trust" in user and "Who Holds the Spare Key" in user
+    assert "first paragraph says the feeling" in system and "words\n   of the TITLE" in system
+
+
+def test_a_draft_that_hides_the_feeling_is_sent_back(ai):
+    fake = ai(plain_script(850), script(850))
+    out = writer.draft("trust", ANGLE, [], quiet)
+    assert out["problems"] == [] and "never names the feeling (trust)" in fake.calls[1][1]
+
+
+def test_runners_up_come_with_the_angle_and_a_broken_one_costs_nothing(ai):
+    one = '{"title":"%s","contradiction":"You wait, and yet %s","moment":"a set table","question":"For whom?","evidence_ids":[1,9]}'
+    ai(one[:-1] % ("A", "a") + ',"others":[' + one % ("B", "b") + ',{"title":"broken"},"junk",' + one % ("C", "c") + "," + one % ("D", "d") + "]}")
+    got = writer.pick_angle("trust", EVIDENCE, [])
+    assert got.title == "A" and [o.title for o in got.others] == ["B", "C"] and got.others[0].evidence_ids == [1]
+
+
+def test_a_revision_without_a_feeling_is_not_nagged_about_one(ai):
+    ai(plain_script(850))
+    assert writer.revise("", "old words here", "", "warmer", ANGLE, "life", [], quiet)["problems"] == []
+
+
+def _more(n, tag):
+    lines = [" ".join(f"{tag}{chr(97 + i // 26 % 26)}{chr(97 + i % 26)}{chr(97 + k)}" for k in range(6)) for i in range(n // 6)]
+    return "\n".join(lines)
+
+
+def test_a_short_draft_grows_to_length_and_keeps_every_line_it_had(ai):
+    """What lite did on 2026-12-24: 358 words, and again when asked for more."""
+    short = script(358)
+    ai(short, short, short, _more(222, "p"), _more(222, "q"), _more(60, "r"))
+    said = []
+    out = writer.draft("trust", ANGLE, [], said.append)
+    lines = out["script"].splitlines()
+    assert 800 <= checks.count_words(out["script"]) <= 1000 and out["problems"] == []
+    assert [ln for ln in lines if ln in short.splitlines()] == short.splitlines()
+    assert lines[:4] == short.splitlines()[:4] and lines[-4:] == short.splitlines()[-4:]
+    assert any("358 words so far" in x for x in said)
+
+
+def test_growing_stops_when_the_writer_has_nothing_new(ai):
+    short = script(700)
+    fake = ai(short)  # it can only hand the same script back
+    out = writer.draft("trust", ANGLE, [], quiet)
+    assert out["script"] == short and "700 words" in out["problems"][0] and len(fake.calls) == 5
+
+
+def test_a_draft_still_too_long_after_repairs_is_cut_again(ai):
+    long = script(1200)
+    ai(long, '{"cut": [50]}', '{"cut": [51]}', '{"cut": [%s]}' % ",".join(map(str, range(52, 100))))
+    out = writer.draft("trust", ANGLE, [], quiet)
+    assert 800 <= checks.count_words(out["script"]) <= 1000 and out["problems"] == []
+
+
+def test_one_failed_reply_does_not_stop_the_growing(ai, monkeypatch):
+    short = script(700)
+    ai(short)
+    replies = iter([(short, "w")] * 3 + [writer.ProviderError("bad reply"), (_more(150, "p"), "w")])
+
+    def generate(system, user):
+        got = next(replies)
+        if isinstance(got, Exception):
+            raise got
+        return got
+    monkeypatch.setattr(writer, "_generate", generate)
+    assert checks.count_words(writer.draft("trust", ANGLE, [], quiet)["script"]) == 850

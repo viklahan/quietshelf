@@ -30,6 +30,8 @@ def _thinking(model: str) -> genai_types.ThinkingConfig | None:
         return genai_types.ThinkingConfig(thinking_budget=0)  # newer models reject this knob
     if "lite" in model:
         return None  # doesn't think unless asked; "low" made it start
+    if "-latest" not in model:
+        return None  # named on purpose (Scout's writer): quality first, so its own default
     return genai_types.ThinkingConfig(thinking_level="low")
 
 

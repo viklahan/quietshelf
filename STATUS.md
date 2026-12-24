@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.13.2). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.14.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,17 +23,32 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.13.2: the sample is a real button (built 2026-12-24, not deployed)
+## 1.14.0: Scout names the feeling, returns to its title, offers three angles (built 2026-12-24, not deployed)
+
+- V's rules: the first paragraph says the feeling; the script comes back to its title
+  and opens it up. Both are written into the prompt and checked in code.
+- Length is worked at until it fits 800 to 1,000: a short draft gets one new passage at
+  a time, slotted in with its own lines untouched; a long one loses whole lines.
+- One reading now finds three angles. Scout writes the best; the others wait on the page.
+- V saw quality drop on 2026-12-24. Cause seen live: `gemini-3.5-flash` had 0 of its 20
+  free calls left (Claude's testing used the same key), so lite wrote everything. Now
+  `gemini-flash-latest` stands between them, with its own quota. "low" thinking is off
+  for the best writer. **Do not test on the live site's Gemini key.**
+- Measured on Groq alone, made-up evidence, six feelings: 832 to 871 words, 9 to 11 s each.
+  Five of the six still carried a style note (repeated openings, too many questions).
+- NOT yet judged on a real script: the new prompt has never met the best writer.
+
+## 1.13.2: the sample is a real button (deployed 2026-12-24)
 
 - "See the sample: 10 people" is now a button beside "Map my story" and at the top of
   a finished map. It was a faint link at the bottom, and V missed it twice.
 
-## 1.13.1: plain links are readable in both themes (built 2026-12-24, not deployed)
+## 1.13.1: plain links are readable in both themes (deployed 2026-12-24)
 
 - Links without a class had no colour of ours, so the browser's dark blue showed
   (Scout's Wikipedia link). One site-wide rule now; styled links are unaffected.
 
-## 1.13.0: places and objects on the corkboard (built 2026-12-24, not deployed)
+## 1.13.0: places and objects on the corkboard (deployed 2026-12-24)
 
 - Each place or object the map read off the page is a small note tied to its owner;
   one shared by two people is one note with two strings. No extra AI call.

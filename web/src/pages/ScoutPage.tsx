@@ -3,7 +3,7 @@ import { Button, Icon } from '../components/DesignSystem';
 import { BusyLantern, useCopied } from '../components/SharedUi';
 import {
   addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
-  MAX_VERSIONS, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
+  MAX_VERSIONS, otherAngles, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
 import type { TabId } from '../types';
@@ -65,6 +65,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const [earlier] = React.useState(oldPrompt);
 
   const version = currentVersion(desk);
+  const others = otherAngles(desk);
   const words = countWords(desk.script);
   const blocked = finalizeBlock(desk.title, desk.script);
   const [from, to] = wholeLines(desk.script, picked[0], picked[1]);
@@ -167,6 +168,20 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             {desk.versions.length ? (
               <>
                 {version?.angle ? <p className="qs-scout__angle">The angle: {version.angle.contradiction}{version.angle.why ? <span className="qs-scout__meta">Why: {version.angle.why}</span> : null}</p> : null}
+                {others.length ? (
+                  <details className="qs-scout__others">
+                    <summary>{others.length === 1 ? 'Another way in' : `${others.length} other ways in`}</summary>
+                    {others.map((a) => (
+                      <div key={a.contradiction} className="qs-scout__other">
+                        <div>
+                          <b>{a.title}</b>
+                          <span>{a.contradiction}</span>
+                        </div>
+                        <button type="button" className="qs-pill" disabled={!!busy} onClick={() => void store.writeAngle(a)}>Write this one</button>
+                      </div>
+                    ))}
+                  </details>
+                ) : null}
                 <input className="qs-input qs-scout__title" value={desk.title} readOnly={!!busy} aria-label="Title" placeholder="Title"
                   onChange={(e) => store.updateDesk((d) => ({ ...d, title: e.target.value, final: false }))} />
                 <textarea className={`qs-input qs-scout__script${desk.final ? ' qs-scout__script--final' : ''}`} value={desk.script}

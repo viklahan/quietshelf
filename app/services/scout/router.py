@@ -31,7 +31,7 @@ logger = logging.getLogger("quietshelf.scout")
 router = APIRouter(prefix="/api/scout", tags=["scout"], dependencies=[Depends(scout_guard)])
 
 HEARTBEAT_SECONDS = 10
-GIVE_UP_SECONDS = 420
+GIVE_UP_SECONDS = 540  # two strong writers may each time out once, on two steps
 MAX_JOBS = 8         # at once, everyone together
 MAX_JOBS_PER_IP = 2
 MAX_EVIDENCE = research.MAX_POSTS + research.MAX_SUGGESTIONS
@@ -44,6 +44,7 @@ class Evidence(BaseModel):
 
 
 class AngleIn(BaseModel):
+    title: str = Field("", max_length=300)
     contradiction: str = Field("", max_length=600)
     moment: str = Field("", max_length=1000)
     question: str = Field("", max_length=400)
@@ -64,6 +65,7 @@ class ResearchRequest(BaseModel):
 class ScriptRequest(ResearchRequest):
     evidence: list[Evidence] = Field(..., min_length=1, max_length=MAX_EVIDENCE)
     avoid: list[str] = Field(default_factory=list, max_length=20)
+    angle: AngleIn | None = None  # one the visitor chose; none = Scout picks
     house_style: str = Field("", max_length=6000)
 
 
@@ -195,8 +197,11 @@ def do_research(req: ResearchRequest, request: Request):
 def do_script(req: ScriptRequest, request: Request):
     def job(progress):
         evidence = [e.model_dump() for e in req.evidence]
-        progress("Looking for what doesn\u2019t add up\u2026")
-        angle = writer.pick_angle(req.feeling, evidence, [a[:600] for a in req.avoid]).model_dump()
+        if req.angle and req.angle.contradiction.strip():
+            angle = req.angle.model_dump()
+        else:
+            progress("Looking for what doesn\u2019t add up\u2026")
+            angle = writer.pick_angle(req.feeling, evidence, [a[:600] for a in req.avoid]).model_dump()
         progress("Writing\u2026")
         return {"angle": angle, **writer.draft(req.feeling, angle, evidence, progress, req.house_style)}
     return _stream(request, job)

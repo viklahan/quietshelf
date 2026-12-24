@@ -60,7 +60,9 @@ SCOUT_SCRIPTS_PER_DAY = 15  # new drafts per IP; each costs several calls of a s
 # last resort. Compared on one brief 2026-12-23: gemini-3.5-flash wrote 852
 # connected words that passed every check, gpt-oss-120b wrote fragments and
 # stopped at 686.
-DEFAULT_SCOUT_WRITERS = ["gemini-3.5-flash", "gemini-flash-lite-latest"]
+# Free Gemini quotas are per model, so the second strong writer has its own. Groq's
+# models were tried here 2026-12-24: chore lists and one-word lines. Lite is last.
+DEFAULT_SCOUT_WRITERS = ["gemini-3.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]
 DEFAULT_MAX_UPLOAD_MB = 25
 LLM_TIMEOUT_SECONDS = 120.0
 

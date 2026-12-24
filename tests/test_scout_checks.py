@@ -60,3 +60,24 @@ SAMPLES = Path(__file__).resolve().parents[1] / "data" / "scout" / "voice"
 def test_the_writers_own_scripts_pass():
     for f in SAMPLES.glob("*.txt"):
         assert checks.check(f.read_text(encoding="utf-8"), [], []) == [], f.name
+
+
+@pytest.mark.parametrize("feeling,line,ok", [
+    ("trust", "You trusted him with the keys.", True), ("loss", "You lost her in March.", True),
+    ("anger", "You are angry at a kettle.", True), ("anger", "There is danger here.", False),
+    ("sadness", "It makes you sad.", True), ("being left out", "You are left out again.", True),
+    ("lonely", "It is a long, slow day.", False), ("joy", "You sit down to eat.", False)])
+def test_the_first_paragraph_names_the_feeling(feeling, line, ok):
+    later = f"\n\n{script(850)}\n\nJoy, anger, loneliness, trust."
+    assert checks.names_feeling(f"{line} You put the bag down and the others go on talking.{later}", feeling) is ok
+
+
+def test_a_lone_first_line_does_not_count_as_the_whole_paragraph():
+    assert checks.names_feeling("The kettle clicks.\n\nYou hope he calls.\n\nMore.", "hope")
+
+
+def test_the_script_comes_back_to_its_title():
+    title = "Setting the Table for Two"
+    assert checks.returns_to_title(script(600) + "\nThe table is still laid.", title)
+    assert not checks.returns_to_title("The table is laid.\n" + script(600), title)
+    assert "comes back to its title" in checks.check(script(850), [], [], "", title)[0]
