@@ -119,3 +119,14 @@ def test_visitors_read_them_free_and_old_or_broken_ones_are_put_away(night, clie
 def test_it_is_off_unless_asked_for(monkeypatch, raw, n):
     monkeypatch.setenv("SCOUT_NIGHTLY", raw)
     assert config.scout_nightly() == n
+
+
+def test_each_script_is_told_what_the_others_are_about(night):
+    told = []
+
+    def pick(feeling, evidence, avoid):
+        told.append(list(avoid))
+        return writer.Angle(title=f"On {feeling}", contradiction="You wait, and yet you go", moment=f"the {feeling} coat", question="For whom?")
+    night.setattr(writer, "pick_angle", pick)
+    nightly.run(3, only_missing=True)
+    assert told == [[], ["On trust: the trust coat"], ["On trust: the trust coat", "On loss: the loss coat"]]

@@ -31,6 +31,8 @@ that were correct when written and silently outlived their reason.
   takes up to 1,100). An average line over 7.5 words is sent back.
 - The emotion, not a thesis about it: one specific friction between two people, felt before
   it is explained. `writer.PULLS` gives each of the seven feelings its own inner conflict.
+- Overnight, each script is told what the others on the shelf are about, so the seven don't
+  share one idea. Worn props (second mug, empty chair) are ruled out in the angle prompt.
 - A second metaphor can't be checked for; only the writer's instructions hold it.
 
 ## 1.19.0: Scout says when it's done (live 2026-12-24)

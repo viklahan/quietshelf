@@ -143,7 +143,8 @@ nobody has quite said to them.
 - contradiction: one plain sentence, "X, and yet Y". An experience, not a topic.
 - moment: one sharp, specific friction in ordinary life: a small thing two people keep doing
   around each other and have never spoken about, with the object or gesture it happens over.
-  Name it exactly. Recognisable to a person of twenty or of sixty. Do not retell any single person's post.
+  Name it exactly. The two are not always a couple: a parent and a grown child, two brothers,
+  an old friend, a neighbour. Recognisable to a person of twenty or of sixty. Do not retell any single person's post.
 - question: the one question the script should turn on, near its end. Under fifteen words,
   plain enough to say out loud. It should move the listener from "what is wrong with me" to
   seeing the situation differently. Not "What if…", and not advice in disguise.
@@ -155,6 +156,10 @@ nobody has quite said to them.
 The evidence comes from social media, so it leans toward phones, posting, artificial
 intelligence and politics. Look past that to the human thing underneath, and set it in life
 away from a screen.
+
+The friction must belong to THIS feeling: with another feeling in its place, it should stop
+working. Never use the worn ones: an extra cup, a second mug, an extra plate, an empty chair, a
+place set at the table for somebody absent. If your first idea happens at a table, leave the room.
 
 Avoid the obvious first idea, self-help, and anything seasonal unless the evidence is
 overwhelmingly about it.
@@ -341,7 +346,7 @@ def sift(feeling: str, evidence: list[dict]) -> list[dict]:
 def pick_angle(feeling: str, evidence: list[dict], avoid: list[str]) -> Angle:
     user = f"{_pull(feeling)}\n\n{_evidence_block(evidence)}".strip()
     if avoid:
-        user += ("\n\nALREADY USED, find something genuinely different:\n"
+        user += ("\n\nALREADY USED. Find something genuinely different, in another place, over another object:\n"
                  + "\n".join(f"- {a}" for a in avoid))
     system = ANGLE_PROMPT % feeling
     best = _best(system, user, True, lambda raw: Angle.model_validate(_extract_json(raw)))

@@ -48,6 +48,12 @@ def one(feeling: str) -> dict | None:
     return _load(feeling) if feeling in FEELINGS else None
 
 
+def _used(old: dict | None) -> list[str]:
+    """What the scripts on the shelf are about, so the seven don't turn into one."""
+    shelf = [got["angle"] for f in FEELINGS if (got := _load(f))]
+    return ([old["angle"]["contradiction"]] if old else []) + [f"{a['title']}: {a['moment']}"[:300] for a in shelf]
+
+
 def _good(made: dict) -> bool:
     return (made["writer"] == config.scout_writer_models()[0] and not writer._off_length(made["script"])
             and len(made["problems"]) <= 1)
@@ -62,7 +68,7 @@ def write_one(feeling: str) -> bool:
     found = find_evidence(feeling, quiet)
     evidence = [{"id": e["id"], "source": e["source"], "text": e["text"][:500]} for e in found["evidence"]]
     with writer.best_only():
-        angle = writer.pick_angle(feeling, evidence, [old["angle"]["contradiction"]] if old else []).model_dump()
+        angle = writer.pick_angle(feeling, evidence, _used(old)).model_dump()
         made = writer.draft(feeling, angle, evidence, quiet)
     if not _good(made):
         logger.warning("%s: not kept, %s", feeling, made["problems"])
