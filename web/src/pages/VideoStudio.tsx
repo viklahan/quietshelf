@@ -1,6 +1,7 @@
 import React from 'react';
 import { FootagePicks } from '../components/FootagePicks';
 import { Icon } from '../components/DesignSystem';
+import { previewUrlsFor, useVideoPreview, VideoTimeline } from '../components/VideoPreview';
 import {
   QS_NARRATE_MAX,
   QS_NARRATE_VOICES,
@@ -14,42 +15,8 @@ import {
 } from '../narration';
 import { safeHttpUrl } from '../safeUrl';
 import type { FootageClip, ShotListCard } from '../types';
-import { drawFrame, type Picture } from '../videoDraw';
-import { TAIL_SECONDS, buildCaptions, buildPlan, clipTimeAt, clock, type PlanScene } from '../videoPlan';
-
-const SHAPES = [
-  { id: 'horizontal', label: 'Wide 16:9', w: 1280, h: 720 },
-  { id: 'vertical', label: 'Tall 9:16', w: 720, h: 1280 },
-  { id: 'square', label: 'Square', w: 720, h: 720 },
-];
-const FADES = [
-  { s: 0, label: 'Cut' },
-  { s: 0.5, label: 'Short fade' },
-  { s: 1, label: 'Long fade' },
-];
-const PX_PER_SECOND = 26;
-const LOOKAHEAD_SECONDS = 3;
-
-function Wave({ audio, width }: { audio: Float32Array; width: number }) {
-  const ref = React.useRef<HTMLCanvasElement | null>(null);
-  React.useEffect(() => {
-    const c = ref.current;
-    const ctx = c?.getContext('2d');
-    if (!c || !ctx) return;
-    ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = getComputedStyle(c).color;
-    const step = audio.length / c.width;
-    for (let x = 0; x < c.width; x += 2) {
-      let peak = 0;
-      for (let i = Math.floor(x * step); i < (x + 2) * step && i < audio.length; i += 8) {
-        peak = Math.max(peak, Math.abs(audio[i]));
-      }
-      const h = Math.max(1, peak * c.height);
-      ctx.fillRect(x, (c.height - h) / 2, 1, h);
-    }
-  }, [audio, width]);
-  return <canvas ref={ref} width={Math.max(1, Math.round(width))} height={36} aria-hidden="true" />;
-}
+import { TAIL_SECONDS, buildCaptions, buildPlan, clock, type PlanScene } from '../videoPlan';
+import { FADES, VIDEO_SHAPES, videoSize } from '../videoOptions';
 
 function save(blob: Blob, name: string) {
   const a = document.createElement('a');
@@ -90,11 +57,7 @@ export function VideoStudio({
   const [progress, setProgress] = React.useState(-1); // -1: not exporting
   const [savingClip, setSavingClip] = React.useState(false);
 
-  const size = SHAPES.find((s) => s.id === shape) || SHAPES[0];
-  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const audioRef = React.useRef<HTMLAudioElement | null>(null);
-  const laneRef = React.useRef<HTMLDivElement | null>(null);
-  const videosRef = React.useRef(new Map<number, HTMLVideoElement>());
+  const size = videoSize(shape);
   const cancelVoiceRef = React.useRef(false);
   const exportRef = React.useRef<AbortController | null>(null);
 
@@ -128,101 +91,32 @@ export function VideoStudio({
   }, [track, narration]);
 
   // --- preview -------------------------------------------------------------
-  const drawRef = React.useRef<(t: number, running: boolean) => void>(() => {});
-  drawRef.current = (t, running) => {
-    const ctx = canvasRef.current?.getContext('2d');
-    if (!ctx) return;
-    const videos = videosRef.current;
-    const live = new Set<number>();
-    const videoFor = (scene: PlanScene): HTMLVideoElement | null => {
-      const src = safeHttpUrl(cards.get(scene.index)?.clip?.preview_url);
-      if (!src) return null;
-      live.add(scene.index);
-      let v = videos.get(scene.index);
-      if (!v || v.src !== src) {
-        v?.pause();
-        v = document.createElement('video');
-        v.muted = true;
-        v.playsInline = true;
-        v.loop = true;
-        v.preload = 'auto';
-        v.src = src;
-        const redraw = () => {
-          if (audioRef.current?.paused !== false) drawRef.current(audioRef.current?.currentTime || 0, false);
-        };
-        v.addEventListener('loadeddata', redraw);
-        v.addEventListener('seeked', redraw);
-        videos.set(scene.index, v);
-      }
-      return v;
-    };
-    plan.scenes.forEach((s) => {
-      if (s.from > t && s.from < t + LOOKAHEAD_SECONDS) videoFor(s);
-    });
-    drawFrame(ctx, size.w / 2, size.h / 2, plan, t, captions, (scene): Picture | null => {
-      const v = videoFor(scene);
-      if (!v || v.readyState < 1) return null;
-      const want = clipTimeAt(scene, t, v.duration);
-      const off = Math.abs(v.currentTime - want);
-      const drift = Math.min(off, Math.abs(v.duration - off)); // either side of a loop
-      if (drift > (running ? 0.4 : 0.04) && !v.seeking) v.currentTime = want;
-      if (running && v.paused) void v.play().catch(() => {});
-      if (!running && !v.paused) v.pause();
-      return v.readyState >= 2 ? { image: v, width: v.videoWidth, height: v.videoHeight } : null;
-    });
-    videos.forEach((v, index) => {
-      const visible = plan.scenes.some((s) => s.index === index && t >= s.from && t < s.to);
-      if (!live.has(index)) {
-        v.pause();
-        v.removeAttribute('src');
-        v.load();
-        videos.delete(index);
-      } else if (!visible && !v.paused) v.pause();
-    });
-  };
+  const previewUrls = React.useMemo(() => previewUrlsFor(cards), [cards]);
+  const { canvasRef, audioRef, redraw } = useVideoPreview({
+    plan,
+    captions,
+    previewUrls,
+    width: size.w,
+    height: size.h,
+    playing,
+    audioUrl,
+    onTime: setNow,
+  });
 
-  React.useEffect(() => {
-    if (!playing) {
-      drawRef.current(audioRef.current?.currentTime || 0, false);
-      return undefined;
-    }
-    let raf = 0;
-    const tick = () => {
-      const t = audioRef.current?.currentTime || 0;
-      drawRef.current(t, true);
-      setNow(t);
-      raf = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, [playing, plan, captions, cards, size, audioUrl]);
-
-  React.useEffect(() => {
-    const lane = laneRef.current;
-    if (!lane || !playing) return;
-    const x = now * PX_PER_SECOND;
-    if (x < lane.scrollLeft || x > lane.scrollLeft + lane.clientWidth - 40) lane.scrollLeft = Math.max(0, x - 40);
-  }, [now, playing]);
-
-  React.useEffect(() => {
-    const videos = videosRef.current;
-    return () => {
+  React.useEffect(
+    () => () => {
       cancelVoiceRef.current = true;
       exportRef.current?.abort();
-      videos.forEach((v) => {
-        v.pause();
-        v.removeAttribute('src');
-      });
-      videos.clear();
-    };
-  }, []);
+    },
+    []
+  );
 
   function seek(t: number) {
     const a = audioRef.current;
     if (!a || !narration) return;
     a.currentTime = Math.max(0, Math.min(plan.duration - 0.05, t));
     setNow(a.currentTime);
-    drawRef.current(a.currentTime, !a.paused);
+    redraw(a.currentTime, !a.paused);
   }
 
   function choose(scene: PlanScene) {
@@ -311,11 +205,6 @@ export function VideoStudio({
   }
 
   const card = cards.get(selected);
-  const width = plan.duration * PX_PER_SECOND;
-  const at = (from: number, to: number): React.CSSProperties => ({
-    left: from * PX_PER_SECOND,
-    width: Math.max(2, (to - from) * PX_PER_SECOND),
-  });
   const pills = (
     label: string,
     items: Array<{ key: string; label: string; on: boolean; pick: () => void }>
@@ -355,7 +244,7 @@ export function VideoStudio({
         on: voice === v.id,
         pick: () => (narration ? void speak(v.id) : setVoice(v.id)),
       })))}
-      {pills('Video shape', SHAPES.map((s) => ({ key: s.id, label: s.label, on: size.id === s.id, pick: () => onShape(s.id) })))}
+      {pills('Video shape', VIDEO_SHAPES.map((s) => ({ key: s.id, label: s.label, on: size.id === s.id, pick: () => onShape(s.id) })))}
       {pills('Between scenes', FADES.map((f) => ({ key: f.label, label: f.label, on: fade === f.s, pick: () => setFade(f.s) })))}
 
       {error ? (
@@ -449,72 +338,18 @@ export function VideoStudio({
         </p>
       ) : null}
 
-      <div className="qs-tl">
-        <div className="qs-tl__names" aria-hidden="true">
-          <span />
-          <span>Video</span>
-          <span>Voice</span>
-          <span>Text</span>
-        </div>
-        <div className="qs-tl__scroll" ref={laneRef}>
-          <div
-            className="qs-tl__inner"
-            style={{ width }}
-            onClick={(e) => seek((e.clientX - e.currentTarget.getBoundingClientRect().left) / PX_PER_SECOND)}
-          >
-            <div className="qs-tl__ruler" aria-hidden="true">
-              {Array.from({ length: Math.floor(plan.duration / 5) + 1 }, (_, i) => (
-                <span key={i} style={{ left: i * 5 * PX_PER_SECOND }}>
-                  {clock(i * 5)}
-                </span>
-              ))}
-            </div>
-            <div className="qs-tl__lane qs-tl__lane--video">
-              {plan.scenes.map((s) => {
-                const clip = cards.get(s.index)?.clip;
-                const thumb = safeHttpUrl(clip?.thumb_url);
-                return (
-                  <button
-                    key={s.index}
-                    type="button"
-                    className={`qs-tl__scene${selected === s.index ? ' qs-tl__scene--on' : ''}`}
-                    style={{ ...at(s.from, s.to), backgroundImage: thumb ? `url("${encodeURI(thumb)}")` : undefined }}
-                    aria-label={`Scene ${s.index}, ${clip ? clip.title || 'clip chosen' : 'no clip yet'}`}
-                    aria-pressed={selected === s.index}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      choose(s);
-                    }}
-                  >
-                    <span>{String(s.index).padStart(2, '0')}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="qs-tl__lane">
-              {plan.scenes.map((s) => {
-                const seg = narration?.segments.find((n) => n.index === s.index);
-                return (
-                  <span key={s.index} className="qs-tl__voice" style={at(s.start, s.end)}>
-                    {seg ? <Wave audio={seg.audio} width={(s.end - s.start) * PX_PER_SECOND} /> : null}
-                  </span>
-                );
-              })}
-            </div>
-            <div className={`qs-tl__lane${showText ? '' : ' qs-tl__lane--off'}`}>
-              {(allCaptions.length
-                ? allCaptions
-                : plan.scenes.map((s) => ({ text: cards.get(s.index)?.excerpt || '', start: s.start, end: s.end }))
-              ).map((c, i) => (
-                <span key={i} className="qs-tl__text" style={at(c.start, c.end)} title={c.text}>
-                  {c.text}
-                </span>
-              ))}
-            </div>
-            {narration ? <span className="qs-tl__head" style={{ left: now * PX_PER_SECOND }} /> : null}
-          </div>
-        </div>
-      </div>
+      <VideoTimeline
+        plan={plan}
+        cards={cards}
+        narration={narration}
+        captions={allCaptions}
+        showText={showText}
+        now={now}
+        playing={playing}
+        selected={selected}
+        onChoose={choose}
+        onSeek={seek}
+      />
 
       {card ? (
         <section className="qs-video__scene" aria-label={`Scene ${card.index}`}>

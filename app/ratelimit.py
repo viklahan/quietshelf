@@ -34,3 +34,14 @@ class RateLimiter:
             if not hits:
                 return 0
             return max(0, int(self.window - (time.monotonic() - hits[0])) + 1)
+
+    def remaining(self, key: str) -> int:
+        """Hits still allowed inside the current window (does not consume one)."""
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits.get(key)
+            if not hits:
+                return self.limit
+            while hits and now - hits[0] > self.window:
+                hits.popleft()
+            return max(0, self.limit - len(hits))

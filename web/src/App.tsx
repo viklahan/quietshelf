@@ -6,6 +6,7 @@ import { HomePage } from './pages/HomePage';
 import { FormatPage } from './pages/FormatPage';
 import { BlurbPage } from './pages/BlurbPage';
 import { PromotePage } from './pages/PromotePage';
+import { MakePage } from './pages/make/MakePage';
 import { StoryMapPage } from './pages/StoryMapPage';
 import { ScoutPage } from './pages/ScoutPage';
 import { HelpPage } from './pages/HelpPage';
@@ -26,6 +27,7 @@ const QS_VALID_TABS: TabId[] = [
   'format',
   'blurb',
   'promote',
+  'make', // the new video flow: reachable by URL only until the swap
   'storymap',
   'scout',
   'help',
@@ -104,6 +106,7 @@ export function App() {
   } else if (tab === 'format') view = <FormatPage />;
   else if (tab === 'blurb') view = <BlurbPage />;
   else if (tab === 'promote') view = <PromotePage />;
+  else if (tab === 'make') view = <MakePage />;
   else if (tab === 'storymap') view = <StoryMapPage />;
   else if (tab === 'scout') view = <ScoutPage onNavigate={navigateTo} />;
   else if (tab === 'help') {

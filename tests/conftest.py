@@ -12,6 +12,9 @@ os.environ.setdefault("RATE_LIMIT", "1000")  # don't trip the limiter in tests
 os.environ.setdefault("GEMINI_RPM", "0")  # no client-side pacing in tests
 os.environ.pop("ACCESS_CODE", None)
 os.environ.pop("MODEL_NAME", None)
+# Empty (not popped): load_dotenv() never overrides a variable already set, so
+# this keeps .env's real Pexels key out of tests. Tests that need one setenv it.
+os.environ["PEXELS_API_KEY"] = ""
 
 VALID_SCRIPT = ("the quick brown fox jumps over the lazy dog again and again " * 15).strip()
 
@@ -30,6 +33,16 @@ VALID_SHOT_LIST = {
         }
     ],
 }
+
+
+@pytest.fixture(autouse=True)
+def _fresh_footage_limiter(monkeypatch):
+    """The per-IP footage allowance is process-wide; don't let one test's
+    prefetches spend another's."""
+    from app import config, deps
+    from app.ratelimit import RateLimiter
+
+    monkeypatch.setattr(deps, "_footage_limiter", RateLimiter(limit=config.FOOTAGE_RATE_LIMIT))
 
 
 @pytest.fixture()

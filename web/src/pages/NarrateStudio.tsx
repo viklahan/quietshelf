@@ -1,7 +1,8 @@
 import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import type { ShotListCard } from '../types';
-import { wordAt, type TimedWord } from '../readAlong';
+import type { TimedWord } from '../readAlong';
+import { ReadAlongSegment, useReadAlong } from '../components/ReadAlong';
 import {
   QS_NARRATE_MAX,
   QS_NARRATE_VOICES,
@@ -48,25 +49,8 @@ export function NarrateStudio({
   const audioElsRef = React.useRef<Array<HTMLAudioElement | null>>([]);
   const urlsRef = React.useRef<string[]>([]);
   const [timeline, setTimeline] = React.useState<TimedWord[]>([]);
-  const [active, setActive] = React.useState(-1);
-  const rafRef = React.useRef(0);
-  const wordElsRef = React.useRef<Array<HTMLSpanElement | null>>([]);
-
-  // Follow whichever player is playing, every frame: 'timeupdate' fires only
-  // ~4x a second, too coarse to land on a word.
-  function follow(el: HTMLAudioElement, offset: number) {
-    cancelAnimationFrame(rafRef.current);
-    const tick = () => {
-      setActive(wordAt(timeline, el.currentTime + offset));
-      if (!el.paused && !el.ended) rafRef.current = requestAnimationFrame(tick);
-    };
-    tick();
-  }
-
-  React.useEffect(() => {
-    if (active < 0) return;
-    wordElsRef.current[active]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [active]);
+  // Follow whichever player is playing.
+  const { active, setActive, follow } = useReadAlong(timeline);
 
   function soloPlay(e: React.SyntheticEvent<HTMLAudioElement>) {
     audioElsRef.current.forEach((el) => {
@@ -82,7 +66,6 @@ export function NarrateStudio({
 
   React.useEffect(() => {
     return () => {
-      cancelAnimationFrame(rafRef.current);
       urlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       urlsRef.current = [];
       // The worker singleton intentionally survives unmount.
@@ -227,29 +210,9 @@ export function NarrateStudio({
 
       <div className="qs-readalong" aria-label="Your story">
         {timeline.length
-          ? segments.map((seg) => {
-              const words = timeline
-                .map((w, i) => ({ w, i }))
-                .filter(({ w }) => w.segment === seg.index);
-              if (!words.length) return null;
-              return (
-                <p key={seg.index} className="qs-readalong__seg">
-                  <span className="qs-readalong__num">{String(seg.index).padStart(2, '0')}</span>
-                  {words.map(({ w, i }) => (
-                    <React.Fragment key={i}>
-                      <span
-                        ref={(el) => {
-                          wordElsRef.current[i] = el;
-                        }}
-                        className={`qs-readalong__w${i === active ? ' qs-readalong__w--on' : ''}`}
-                      >
-                        {w.word}
-                      </span>{' '}
-                    </React.Fragment>
-                  ))}
-                </p>
-              );
-            })
+          ? segments.map((seg) => (
+              <ReadAlongSegment key={seg.index} index={seg.index} timeline={timeline} active={active} />
+            ))
           : segments
               .filter((seg) => (seg.excerpt || '').trim())
               .map((seg) => (

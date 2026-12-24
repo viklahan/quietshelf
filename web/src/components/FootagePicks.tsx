@@ -1,6 +1,7 @@
 import React from 'react';
 import * as api from '../api';
 import { safeHttpUrl } from '../safeUrl';
+import { cacheKey, getClips, putClips, whenReady } from '../make/footageCache';
 import type { FootageClip } from '../types';
 import { Icon } from './DesignSystem';
 
@@ -53,10 +54,22 @@ export function FootagePicks({
 
   async function load(nextPage: number, have: FootageClip[]) {
     const id = ++requestRef.current;
-    setBusy(true);
+    const key = cacheKey(query, orientation, nextPage);
     setError('');
     try {
-      const res = await api.promoteFootage({ term: query, orientation, page: nextPage });
+      // A prefetch for this page may already be on its way: ride it, don't search twice.
+      const pending = whenReady(key);
+      if (pending) {
+        setBusy(true);
+        await pending;
+        if (id !== requestRef.current) return;
+      }
+      let res = getClips(key);
+      if (!res) {
+        setBusy(true);
+        res = await api.promoteFootage({ term: query, orientation, page: nextPage });
+        putClips(key, res);
+      }
       if (id !== requestRef.current) return;
       const seen = new Set(have.map((c) => c.id));
       const fresh = res.clips.filter((c) => !seen.has(c.id));
@@ -87,7 +100,9 @@ export function FootagePicks({
       return undefined;
     }
     setBusy(true);
-    const wait = firstRef.current ? 0 : TYPING_PAUSE_MS;
+    const k1 = cacheKey(query, orientation, 1);
+    const cached = !!getClips(k1) || !!whenReady(k1);
+    const wait = firstRef.current || cached ? 0 : TYPING_PAUSE_MS;
     const timer = setTimeout(() => {
       firstRef.current = false;
       void load(1, []);
@@ -131,11 +146,11 @@ export function FootagePicks({
         </p>
       ) : null}
       {busy || shown.length ? (
-        <div className="qs-footage__grid" aria-busy={busy}>
+        <div className="qs-footage__grid" aria-busy={busy ? 'true' : 'false'}>
           {busy
             ? Array.from({ length: SHOWN }, (_, i) => (
                 <span key={i} className="qs-footage__card qs-footage__card--wait" aria-hidden="true">
-                  <span className="qs-footage__frame" />
+                  <span className="qs-footage__frame qs-clipshimmer" />
                 </span>
               ))
             : shown.map((c) => (

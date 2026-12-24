@@ -163,16 +163,6 @@ def test_short_script_rejected(client):
     assert "100 words" in response.json()["detail"]
 
 
-def test_long_script_rejected(client, monkeypatch):
-    # MAX_WORDS is deliberately uncapped in prod (999999); verify the cap
-    # mechanism still fires by lowering it for this test only.
-    from app import config
-    monkeypatch.setattr(config, "MAX_WORDS", 5000)
-    response = client.post("/api/promote", json={"script": "word " * 5001})
-    assert response.status_code == 422
-    assert "too long" in response.json()["detail"].lower()
-
-
 # ── Regression: pasted prose must chunk (2026-08-20) ─────────────────────────
 def test_pasted_prose_without_line_breaks_still_chunks():
     """A stranger pastes an essay out of a Google Doc: one paragraph, no line
@@ -575,3 +565,209 @@ def test_a_term_made_only_of_framing_words_survives():
                            context="The lighthouse beam swung across the water.")
     for t in got:
         assert len(t.split()) >= 2, f"term was reduced to nothing: {t!r}"
+
+
+# ── Promote video flow: 1,000-word cap, clips streamed with scenes ───────────
+def _sse_events(raw: str) -> list[dict]:
+    events = []
+    for line in raw.splitlines():
+        if line.startswith("data:"):
+            payload = line[5:].strip()
+            if payload:
+                events.append(json.loads(payload))
+    return events
+
+
+def _stream_events(client, script: str, **extra) -> list[dict]:
+    with client.stream("POST", "/api/promote/stream", json={"script": script, **extra}) as r:
+        assert r.status_code == 200
+        raw = "".join(part for part in r.iter_text())
+    return _sse_events(raw)
+
+
+@pytest.mark.parametrize("path", ["/api/promote", "/api/promote/stream"])
+def test_promote_refuses_over_1000_words(client, path):
+    response = client.post(path, json={"script": "word " * 1001})
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "1,000 words" in detail
+    assert "1001" in detail
+
+
+def test_promote_accepts_exactly_1000_words(client, monkeypatch):
+    from app.services.promote import mapper
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    response = client.post("/api/promote", json={"script": "word " * 1000})
+    assert response.status_code == 200
+
+
+def test_promote_stream_accepts_exactly_1000_words(client, monkeypatch):
+    from app.services.promote import mapper
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    events = _stream_events(client, "word " * 1000)
+    assert any(e.get("type") == "done" for e in events)
+
+
+def test_stream_sends_clips_after_each_scene(client, monkeypatch):
+    from app.services.promote import footage, mapper
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    monkeypatch.setattr(footage, "budget_left", lambda: 100)
+    monkeypatch.setattr(
+        footage, "search_clips",
+        lambda term, orientation="", page=1: {"clips": [{"id": 1}], "has_more": True},
+    )
+    events = _stream_events(client, "A quiet morning by the still water. " * 120, prefetch_clips=True)
+
+    seen_chunk_ids: set[int] = set()
+    terms: dict[int, str] = {}
+    clips_events = [e for e in events if e.get("type") == "clips"]
+    for e in events:
+        if e.get("type") == "chunk":
+            for seg in e["segments"]:
+                seen_chunk_ids.add(seg["id"])
+                terms[seg["id"]] = seg["search_terms"][0]
+        elif e.get("type") == "clips":
+            assert e["segment_id"] in seen_chunk_ids, "clips arrived before their chunk"
+            assert e["term"] == terms[e["segment_id"]]
+            assert e["clips"] == [{"id": 1}]
+            assert e["has_more"] is True
+    assert len(seen_chunk_ids) > 1
+    assert sorted(e["segment_id"] for e in clips_events) == sorted(seen_chunk_ids)
+    assert events[-1]["type"] == "done"
+
+
+def test_stream_survives_footage_failure(client, monkeypatch):
+    from app.services.promote import footage, mapper
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    monkeypatch.setattr(footage, "budget_left", lambda: 100)
+
+    def down(term, orientation="", page=1):
+        raise footage.FootageUnavailable("nope")
+    monkeypatch.setattr(footage, "search_clips", down)
+
+    events = _stream_events(client, "A quiet morning. " * 40, prefetch_clips=True)
+    assert events[-1]["type"] == "done"
+    assert not [e for e in events if e.get("type") in ("clips", "error")]
+
+
+def test_stream_skips_clips_when_budget_low(client, monkeypatch):
+    from app.services.promote import footage, mapper
+    from app.services.promote.models import ChunkResult, ChunkSegment
+
+    six = ChunkResult(
+        video_title_suggestion="T",
+        segments=[
+            ChunkSegment(script_text=f"scene number {i} unfolds.",
+                         search_terms=["a thing", "another thing", "third thing"],
+                         clip_duration_seconds=5, mood="calm")
+            for i in range(6)
+        ],
+    )
+    calls = []
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: six)
+    monkeypatch.setattr(footage, "budget_left", lambda: 5)
+    monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
+
+    events = _stream_events(client, "A quiet morning. " * 40, prefetch_clips=True)
+    assert sum(len(e["segments"]) for e in events if e.get("type") == "chunk") >= 6
+    assert not [e for e in events if e.get("type") == "clips"]
+    assert calls == []
+
+
+def test_stream_passes_orientation_to_clip_search(client, monkeypatch):
+    from app.services.promote import footage, mapper
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    monkeypatch.setattr(footage, "budget_left", lambda: 100)
+    seen = []
+    monkeypatch.setattr(
+        footage, "search_clips",
+        lambda term, orientation="", page=1: seen.append((orientation, page)) or {"clips": [], "has_more": False},
+    )
+    _stream_events(client, "A quiet morning. " * 40, orientation="portrait", prefetch_clips=True)
+    assert seen and all(o == "portrait" and p == 1 for o, p in seen)
+
+
+def test_promote_request_rejects_unknown_orientation(client):
+    response = client.post("/api/promote/stream", json={"script": "word " * 150, "orientation": "diagonal"})
+    assert response.status_code == 422
+
+
+def test_ratelimiter_remaining_counts_window():
+    from app.ratelimit import RateLimiter
+    rl = RateLimiter(limit=3)
+    assert rl.remaining("k") == 3
+    rl.allow("k"); rl.allow("k")
+    assert rl.remaining("k") == 1
+    rl.allow("k"); rl.allow("k")
+    assert rl.remaining("k") == 0
+
+
+def test_tests_never_hold_a_real_pexels_key():
+    """An unmocked stream test must not reach live Pexels via prefetch."""
+    from app import config
+    assert config.pexels_api_key() == ""
+
+
+def test_stream_prefetch_respects_per_ip_footage_limiter(client, monkeypatch):
+    from app import deps
+    from app.ratelimit import RateLimiter
+    from app.services.promote import footage, mapper
+    calls = []
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    monkeypatch.setattr(footage, "budget_left", lambda: 1000)
+    monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
+    monkeypatch.setattr(deps, "_footage_limiter", RateLimiter(limit=0))
+    events = _stream_events(client, "A quiet morning. " * 40, prefetch_clips=True)
+    assert events[-1]["type"] == "done"
+    assert not [e for e in events if e.get("type") == "clips"]
+    assert calls == []
+
+
+def test_stream_prefetch_counts_its_own_queued_searches_against_reserve(client, monkeypatch):
+    from app.services.promote import footage, mapper
+    calls = []
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    # The limiter's count never moves here, so only the request's own queued
+    # tally can stop later chunks: 24 leaves room for ~4 searches, not all.
+    monkeypatch.setattr(footage, "budget_left", lambda: 24)
+    monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [], "has_more": False})
+    events = _stream_events(client, "A quiet morning by the still water. " * 120, prefetch_clips=True)
+    segments = sum(len(e["segments"]) for e in events if e.get("type") == "chunk")
+    assert segments > 6
+    assert 1 <= len(calls) <= 4 < segments
+
+
+def test_stream_without_prefetch_flag_searches_no_clips(client, monkeypatch):
+    """The old Promote page never asks for clips; it must not pay for them."""
+    from app.services.promote import footage, mapper
+    calls = []
+    monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
+    monkeypatch.setattr(footage, "budget_left", lambda: 1000)
+    monkeypatch.setattr(footage, "search_clips", lambda *a, **k: calls.append(a) or {"clips": [{"id": 1}], "has_more": False})
+    events = _stream_events(client, "A quiet morning by the still water. " * 120, orientation="portrait")
+    assert events[-1]["type"] == "done"
+    assert not [e for e in events if e.get("type") == "clips"]
+    assert calls == []
+
+
+def test_search_clips_truncates_long_terms(monkeypatch):
+    from app.services.promote import footage
+    monkeypatch.setenv("PEXELS_API_KEY", "k")
+    monkeypatch.setattr(footage, "_cache", footage.OrderedDict())
+    seen = {}
+
+    class _Resp:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self): return {"videos": []}
+
+    class _Client:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def get(self, url, params, headers):
+            seen.update(params)
+            return _Resp()
+
+    monkeypatch.setattr(footage, "_client", lambda: _Client())
+    footage.search_clips("x" * 500)
+    assert len(seen["query"]) == 100

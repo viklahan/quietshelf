@@ -210,3 +210,18 @@ must stay honest about all three.
 
 File and component names, the state container, exact copy beyond what is quoted above,
 the IndexedDB wrapper, the thumbnail-frame picker details, and drawer styling.
+
+## Clips that don't sit empty (V, 2026-12-23: "slow, scenes sit empty while clips load")
+
+- **Clips arrive with the scenes.** As `/api/promote/stream` sends each chunk of scenes,
+  the server searches Pexels for each scene's first search term (concurrently, through
+  the existing 6h cache and site-wide budget) and streams a `clips` event right behind
+  it, so a scene's first three clips are already there when the writer opens it.
+- If the site-wide Pexels budget is nearly spent, the server skips the up-front search
+  and the scene loads its clips on select, as today. A failed search never fails the
+  stream.
+- The Scenes step prefetches the next two scenes' clip pages ahead of the writer.
+- While loading: clip-shaped shimmer placeholders, never a blank box.
+- Cost, accepted: one Pexels call per scene up front (~10-25 for a 1,000-word script).
+- Measure before/after: seconds from "Find my scenes" until every scene shows clips,
+  on a 1,000-word script.

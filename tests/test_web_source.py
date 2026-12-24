@@ -88,7 +88,7 @@ def test_blurb_grounding_reads_uploaded_file_text():
 def _narration_source() -> str:
     # The studio and the voice engine it shares with the video studio.
     return "\n".join((WEB / "src" / f).read_text(encoding="utf-8")
-                     for f in ("pages/NarrateStudio.tsx", "narration.ts"))
+                     for f in ("pages/NarrateStudio.tsx", "narration.ts", "components/ReadAlong.tsx"))
 
 
 def test_narrate_speaks_instead_of_faking_audio():
