@@ -381,10 +381,14 @@ def test_a_trickling_provider_is_cut_off_by_the_wall_clock_deadline(monkeypatch)
     the waterfall never fell through, and the promote stream starved.
 
     A leg must not be able to outlive the whole stream's budget."""
+    import threading
     import time as _time
 
     from app.providers.base import ProviderTimeout
     from app.providers.waterfall import PROVIDER_DEADLINE_SECONDS, WaterfallProvider
+
+    # Released at the end: Python waits for this thread before it can exit.
+    test_over = threading.Event()
 
     class _Trickler:
         """Never raises. Never returns in time. Exactly like a slow-loris body."""
@@ -393,7 +397,7 @@ def test_a_trickling_provider_is_cut_off_by_the_wall_clock_deadline(monkeypatch)
 
         def generate(self, system_prompt, user_content, json_mode=True):
             self.calls += 1
-            _time.sleep(PROVIDER_DEADLINE_SECONDS + 30)
+            test_over.wait(PROVIDER_DEADLINE_SECONDS + 30)
             return "{}"
 
     slow, fast = _Trickler(), _AlwaysWorks()
@@ -402,8 +406,11 @@ def test_a_trickling_provider_is_cut_off_by_the_wall_clock_deadline(monkeypatch)
     monkeypatch.setattr("app.providers.waterfall.PROVIDER_DEADLINE_SECONDS", 1.0)
 
     t0 = _time.time()
-    assert WaterfallProvider().generate(SYSTEM, USER) == "{}"
-    elapsed = _time.time() - t0
+    try:
+        assert WaterfallProvider().generate(SYSTEM, USER) == "{}"
+        elapsed = _time.time() - t0
+    finally:
+        test_over.set()
 
     # It must give up on the trickler and serve from the healthy leg promptly.
     assert elapsed < 10, f"waterfall waited {elapsed:.1f}s on a trickling leg"
