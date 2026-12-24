@@ -614,7 +614,7 @@ def test_stream_sends_clips_after_each_scene(client, monkeypatch):
     monkeypatch.setattr(footage, "budget_left", lambda: 100)
     monkeypatch.setattr(
         footage, "search_clips",
-        lambda term, orientation="", page=1: {"clips": [{"id": 1}], "has_more": True},
+        lambda term, orientation="", page=1, max_seconds=0: {"clips": [{"id": 1}], "has_more": True},
     )
     events = _stream_events(client, "A quiet morning by the still water. " * 120, prefetch_clips=True)
 
@@ -641,7 +641,7 @@ def test_stream_survives_footage_failure(client, monkeypatch):
     monkeypatch.setattr(mapper, "generate_json", lambda s, u, m: _valid_chunk_result())
     monkeypatch.setattr(footage, "budget_left", lambda: 100)
 
-    def down(term, orientation="", page=1):
+    def down(term, orientation="", page=1, max_seconds=0):
         raise footage.FootageUnavailable("nope")
     monkeypatch.setattr(footage, "search_clips", down)
 
@@ -681,7 +681,7 @@ def test_stream_passes_orientation_to_clip_search(client, monkeypatch):
     seen = []
     monkeypatch.setattr(
         footage, "search_clips",
-        lambda term, orientation="", page=1: seen.append((orientation, page)) or {"clips": [], "has_more": False},
+        lambda term, orientation="", page=1, max_seconds=0: seen.append((orientation, page)) or {"clips": [], "has_more": False},
     )
     _stream_events(client, "A quiet morning. " * 40, orientation="portrait", prefetch_clips=True)
     assert seen and all(o == "portrait" and p == 1 for o, p in seen)
@@ -771,3 +771,14 @@ def test_search_clips_truncates_long_terms(monkeypatch):
     monkeypatch.setattr(footage, "_client", lambda: _Client())
     footage.search_clips("x" * 500)
     assert len(seen["query"]) == 100
+
+
+def test_stream_searches_first_clips_at_the_chosen_length(client, monkeypatch):
+    from app.services.promote import footage
+    seen = []
+    monkeypatch.setenv("PEXELS_API_KEY", "k")
+    monkeypatch.setattr(
+        footage, "search_clips",
+        lambda term, orientation="", page=1, max_seconds=0: seen.append(max_seconds) or {"clips": [], "has_more": False})
+    _stream_events(client, "A quiet morning. " * 40, prefetch_clips=True, max_seconds=30)
+    assert seen and set(seen) == {30}

@@ -154,6 +154,7 @@ export function MakePage() {
     dispatch({ type: 'mapStart' });
     setRun({ started: Date.now(), done: 0, total: 0, pending: 0 });
     const shape = orientation;
+    const maxClip = s.maxClip;
     streamRef.current = api.promoteStream(
       s.script,
       grounding,
@@ -162,7 +163,7 @@ export function MakePage() {
           setRun((r) => (r ? { ...r, total: evt.total_chunks, pending: evt.total_chunks } : r));
         },
         onClips(evt) {
-          putClips(cacheKey(evt.term, shape, 1), { clips: evt.clips, has_more: evt.has_more });
+          putClips(cacheKey(evt.term, shape, 1, maxClip), { clips: evt.clips, has_more: evt.has_more });
         },
         onChunk(segs, done, total, chunkIndex) {
           const first = Object.keys(bufferRef.current).length === 0;
@@ -192,7 +193,7 @@ export function MakePage() {
         },
       },
       shape,
-      { prefetchClips: true }
+      { prefetchClips: true, maxSeconds: maxClip }
     );
   }
 
@@ -355,6 +356,8 @@ export function MakePage() {
             onScript={editScript}
             shape={s.shape}
             onShape={(shape) => dispatch({ type: 'shape', shape })}
+            maxClip={s.maxClip}
+            onMaxClip={(seconds) => dispatch({ type: 'maxClip', seconds })}
             grounded={s.grounded}
             onGrounded={(on) => dispatch({ type: 'grounded', on })}
             storyMap={storyMap}
@@ -366,6 +369,7 @@ export function MakePage() {
             selected={s.selected}
             mapping={s.mapping}
             orientation={orientation}
+            maxClip={s.maxClip}
             dispatch={dispatch}
             castings={castings}
             onCastings={saveCastings}

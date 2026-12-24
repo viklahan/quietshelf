@@ -1,6 +1,6 @@
 import React from 'react';
 import { FootagePicks } from '../components/FootagePicks';
-import { Icon } from '../components/DesignSystem';
+import { Icon, SearchChip } from '../components/DesignSystem';
 import { previewUrlsFor, useVideoPreview, VideoTimeline } from '../components/VideoPreview';
 import {
   QS_NARRATE_MAX,
@@ -33,6 +33,7 @@ export function VideoStudio({
   title,
   shape,
   onShape,
+  maxClip,
   onPick,
   onDurations,
   onClose,
@@ -41,6 +42,7 @@ export function VideoStudio({
   title: string;
   shape: string;
   onShape: (shape: string) => void;
+  maxClip: number;
   onPick: (index: number, clip: FootageClip | null) => void;
   onDurations: (durs: Array<{ index: number; seconds: number }>) => void;
   onClose: () => void;
@@ -51,6 +53,7 @@ export function VideoStudio({
   const [fade, setFade] = React.useState(0.5);
   const [showText, setShowText] = React.useState(true);
   const [selected, setSelected] = React.useState(segments[0]?.index ?? 0);
+  const [searchAt, setSearchAt] = React.useState<Record<number, number>>({}); // by scene: which search shows its clips
   const [playing, setPlaying] = React.useState(false);
   const [now, setNow] = React.useState(0);
   const [error, setError] = React.useState('');
@@ -205,6 +208,7 @@ export function VideoStudio({
   }
 
   const card = cards.get(selected);
+  const search = card?.terms[searchAt[card.index] || 0] ?? card?.terms[0] ?? '';
   const pills = (
     label: string,
     items: Array<{ key: string; label: string; on: boolean; pick: () => void }>
@@ -357,11 +361,23 @@ export function VideoStudio({
             <span className="qs-readalong__num">{String(card.index).padStart(2, '0')}</span>
             {card.excerpt}
           </p>
+          <div className="qs-mcard__terms">
+            {card.terms.map((t, i) => (
+              <SearchChip
+                key={i}
+                term={t}
+                best={i === 0}
+                active={i === (searchAt[card.index] || 0)}
+                onSelect={() => setSearchAt((m) => ({ ...m, [card.index]: i }))}
+              />
+            ))}
+          </div>
           <FootagePicks
             key={card.index}
-            term={card.terms[0] || ''}
+            term={search}
+            maxSeconds={maxClip}
             orientation={{ horizontal: 'landscape', vertical: 'portrait', square: 'square' }[size.id] || ''}
-            searchUrl={`https://www.pexels.com/search/videos/${encodeURIComponent(card.terms[0] || '')}/`}
+            searchUrl={`https://www.pexels.com/search/videos/${encodeURIComponent(search)}/`}
             selected={card.clip}
             onPick={busy ? undefined : (clip) => onPick(card.index, clip)}
           />

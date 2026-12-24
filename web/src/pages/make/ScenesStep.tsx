@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon, Stamp } from '../../components/DesignSystem';
+import { Icon, SearchChip, Stamp } from '../../components/DesignSystem';
 import { FootagePicks } from '../../components/FootagePicks';
 import * as api from '../../api';
 import { toCard } from '../../make/cards';
@@ -21,6 +21,7 @@ export function ScenesStep({
   selected,
   mapping,
   orientation,
+  maxClip,
   dispatch,
   castings,
   onCastings,
@@ -29,6 +30,7 @@ export function ScenesStep({
   selected: number;
   mapping: boolean;
   orientation: string; // Pexels orientation, '' = any
+  maxClip: number; // seconds, 0 = any length
   dispatch: React.Dispatch<FlowAction>;
   castings: Castings;
   onCastings: (next: Castings) => void;
@@ -36,6 +38,7 @@ export function ScenesStep({
   const scene = scenes[selected];
   const [remapBusy, setRemapBusy] = React.useState(false);
   const [note, setNote] = React.useState('');
+  const [searchAt, setSearchAt] = React.useState<Record<string, number>>({}); // by scene text: which search shows its clips
   const scenesRef = React.useRef(scenes);
   scenesRef.current = scenes;
   const remapStopRef = React.useRef<(() => void) | null>(null);
@@ -45,9 +48,9 @@ export function ScenesStep({
   React.useEffect(() => {
     for (let i = selected + 1; i <= selected + PREFETCH_AHEAD && i < scenes.length; i++) {
       const term = scenes[i].terms[0];
-      if (term) void prefetch(term, orientation, api.promoteFootage);
+      if (term) void prefetch(term, orientation, api.promoteFootage, maxClip);
     }
-  }, [selected, scenes.length, orientation]);
+  }, [selected, scenes.length, orientation, maxClip]);
 
   const withClip = scenes.filter((c) => c.clip).length;
   const remap = mapping ? null : remapSpans(scenes, MAKE_MIN_WORDS);
@@ -61,11 +64,11 @@ export function ScenesStep({
     }
   }
 
-  function editTerm(value: string) {
+  function editTerm(at: number, value: string) {
     if (!scene) return;
     dispatch({
       type: 'scenes',
-      cards: scenes.map((c) => (c.index === scene.index ? { ...c, terms: [value, ...c.terms.slice(1)] } : c)),
+      cards: scenes.map((c) => (c.index === scene.index ? { ...c, terms: c.terms.length ? c.terms.map((t, i) => (i === at ? value : t)) : [value] } : c)),
     });
   }
 
@@ -123,7 +126,9 @@ export function ScenesStep({
     );
   }
 
-  const term = scene.terms[0] || '';
+  const terms = scene.terms.length ? scene.terms : [''];
+  const at = Math.min(searchAt[scene.excerpt] || 0, terms.length - 1);
+  const term = terms[at];
   const clip = scene.clip;
   const offers = castingOffers(scene, scenes, castings);
 
@@ -199,19 +204,26 @@ export function ScenesStep({
         </p>
       ))}
 
-      <label className="qs-make__term">
+      <div className="qs-make__term" role="group" aria-label="Searches for this scene">
         <span className="qs-make__label">Search Pexels for</span>
-        <input
-          className="qs-input"
-          value={term}
-          onChange={(e) => editTerm(e.target.value)}
-          disabled={mapping}
-          aria-label="Search term for this scene's clips"
-        />
-      </label>
+        <div className="qs-mcard__terms">
+          {terms.map((t, i) => (
+            <SearchChip
+              key={i}
+              term={t}
+              best={i === 0}
+              active={i === at}
+              disabled={mapping}
+              onSelect={() => setSearchAt((m) => ({ ...m, [scene.excerpt]: i }))}
+              onTermChange={(v) => editTerm(i, v)}
+            />
+          ))}
+        </div>
+      </div>
       <FootagePicks
         term={term}
         orientation={orientation}
+        maxSeconds={maxClip}
         searchUrl={pexelsSearch(term, orientation)}
         selected={clip}
         onPick={remapBusy ? undefined : (c) => pick(scene, c)}

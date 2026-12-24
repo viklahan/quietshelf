@@ -65,10 +65,10 @@ def test_sending_opens_the_video_maker_on_the_new_script():
 def test_sending_replaces_the_old_piece_but_keeps_the_writers_settings():
     card = "{index:1,excerpt:'old scene',terms:[],cast:[]}"
     had, ok, flow = _sent("f.saveFlow({...f.initialFlow(), script:'old', title:'Old', scenes:[" + card + "], partial:true,"
-                          "grounded:true, step:'video', voiceKey:'k', voice:'v', shape:'vertical', fade:1, captions:false})")
+                          "grounded:true, step:'video', voiceKey:'k', voice:'v', shape:'vertical', fade:1, captions:false, maxClip:0})")
     assert (had, ok) == (True, True)
     assert [flow[k] for k in ("title", "scenes", "partial", "grounded", "step", "voiceKey")] == ["", [], False, False, "script", ""]
-    assert [flow[k] for k in ("voice", "shape", "fade", "captions")] == ["v", "vertical", 1, False]
+    assert [flow[k] for k in ("voice", "shape", "fade", "captions", "maxClip")] == ["v", "vertical", 1, False, 0]
 
 
 @pytest.mark.parametrize("old", ["'{bad'", "'null'", "'[]'", "'{\"version\":1,\"state\":null}'"])

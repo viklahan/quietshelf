@@ -165,11 +165,11 @@ export function makeHasWork(storage: Store): boolean {
   return (typeof script === 'string' && !!script.trim()) || (Array.isArray(scenes) && scenes.length > 0);
 }
 
-/** A new piece in the video maker, keeping the writer's shape, voice, fade and captions. */
+/** A new piece in the video maker, keeping the writer's shape, voice, fade, captions and clip length. */
 export function sendToMake(title: string, script: string, storage: Store): boolean {
-  const { shape, voice, fade, captions } = makeState(storage);
+  const { shape, voice, fade, captions, maxClip } = makeState(storage);
   try {
-    storage.setItem(MAKE_FLOW, JSON.stringify({ version: 1, state: { shape, voice, fade, captions, script: forPromote(title, script) } }));
+    storage.setItem(MAKE_FLOW, JSON.stringify({ version: 1, state: { shape, voice, fade, captions, maxClip, script: forPromote(title, script) } }));
     return true;
   } catch {
     return false;

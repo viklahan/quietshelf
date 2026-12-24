@@ -12,9 +12,10 @@ class PromoteRequest(BaseModel):
     # router validates it against the StoryMap contract; dict here keeps the
     # wire format decoupled from the storymap module.
     story_map: dict | None = None
-    # Shape the writer will cut for. Only used to warm the clip cache under the
+    # Shape and clip length the writer chose. Only used to warm the clip cache under the
     # same key the clip picker later reads.
     orientation: Literal["", "landscape", "portrait", "square"] = ""
+    max_seconds: Literal[0, 30] = 0  # 0: any length
     # Only the #make flow uses the first-page clips streamed beside each scene.
     # Every other caller (the old Promote page, remaps) leaves this off so it
     # never spends the visitor's footage allowance or the site's Pexels budget

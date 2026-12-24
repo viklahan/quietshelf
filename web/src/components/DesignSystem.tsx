@@ -214,6 +214,9 @@ export function SearchChip({
   href,
   onClick,
   onTermChange,
+  onSelect,
+  active = false,
+  disabled = false,
   style,
   className,
 }: {
@@ -222,30 +225,55 @@ export function SearchChip({
   href?: string;
   onClick?: React.MouseEventHandler<HTMLAnchorElement>;
   onTermChange?: (next: string) => void;
+  onSelect?: () => void; // show this search's clips here, instead of linking out
+  active?: boolean; // its clips are the ones showing
+  disabled?: boolean;
   style?: React.CSSProperties;
   className?: string;
 }) {
   const url = href || `https://www.pexels.com/search/videos/${encodeURIComponent(term)}/`;
+  const look = `${best ? ' qs-chip--best' : ''}${active ? ' qs-chip--on' : ''}${className ? ' ' + className : ''}`;
+  if (onSelect && !onTermChange) {
+    return (
+      <button type="button" className={`qs-chip${look}`} style={style} aria-pressed={active} disabled={disabled} onClick={onSelect}>
+        <Icon name="search" size={13} className="qs-chip__icon" />
+        <span>{term}</span>
+        {best ? <span className="qs-chip__best-tag">best bet</span> : null}
+      </button>
+    );
+  }
   if (onTermChange) {
     return (
-      <span className={`qs-chip qs-chip--edit${best ? ' qs-chip--best' : ''}${className ? ' ' + className : ''}`} style={style}>
-        <a
-          className="qs-chip__go"
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={onClick}
-          aria-label={`Search stock footage for ${term}`}
-        >
-          <Icon name="search" size={13} className="qs-chip__icon" />
-        </a>
+      // A click anywhere on the box selects it. Tabbing through does not: each
+      // selection can cost a search from an allowance every visitor shares.
+      <span className={`qs-chip qs-chip--edit${look}`} style={style} onClick={disabled ? undefined : onSelect}>
+        {onSelect ? (
+          <button type="button" className="qs-chip__go" aria-pressed={active} aria-label={`Show clips for ${term}`} disabled={disabled}>
+            <Icon name="search" size={13} className="qs-chip__icon" />
+          </button>
+        ) : (
+          <a
+            className="qs-chip__go"
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onClick}
+            aria-label={`Search stock footage for ${term}`}
+          >
+            <Icon name="search" size={13} className="qs-chip__icon" />
+          </a>
+        )}
         <input
           className="qs-chip__input"
           type="text"
           value={term}
           spellCheck={false}
           size={Math.max(4, (term || '').length)}
-          onChange={(e) => onTermChange(e.target.value)}
+          disabled={disabled}
+          onChange={(e) => {
+            onSelect?.();
+            onTermChange(e.target.value);
+          }}
           aria-label="Edit search term"
         />
         {best ? <span className="qs-chip__best-tag">best bet</span> : null}
@@ -303,6 +331,8 @@ export function ManuscriptCard({
   terms = [],
   onTermChange,
   termHref,
+  activeTerm,
+  onTermSelect,
   found = false,
   onFoundChange,
   style,
@@ -318,6 +348,8 @@ export function ManuscriptCard({
   terms?: string[];
   onTermChange?: (termIdx: number, value: string) => void;
   termHref?: (term: string) => string;
+  activeTerm?: number;
+  onTermSelect?: (termIdx: number) => void;
   found?: boolean;
   onFoundChange?: (next: boolean) => void;
   style?: React.CSSProperties;
@@ -347,6 +379,8 @@ export function ManuscriptCard({
             best={i === 0}
             href={termHref ? termHref(term) : undefined}
             onTermChange={onTermChange ? (v) => onTermChange(i, v) : undefined}
+            active={i === activeTerm}
+            onSelect={onTermSelect ? () => onTermSelect(i) : undefined}
           />
         ))}
       </div>

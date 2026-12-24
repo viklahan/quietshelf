@@ -18,12 +18,14 @@ function clipLength(s: number): string {
 export function FootagePicks({
   term,
   orientation,
+  maxSeconds,
   searchUrl,
   selected,
   onPick,
 }: {
   term: string;
   orientation: string;
+  maxSeconds: number; // 0: any length
   searchUrl: string;
   selected?: FootageClip;
   onPick?: (clip: FootageClip | null) => void; // absent: browsing only
@@ -54,7 +56,7 @@ export function FootagePicks({
 
   async function load(nextPage: number, have: FootageClip[]) {
     const id = ++requestRef.current;
-    const key = cacheKey(query, orientation, nextPage);
+    const key = cacheKey(query, orientation, nextPage, maxSeconds);
     setError('');
     try {
       // A prefetch for this page may already be on its way: ride it, don't search twice.
@@ -67,7 +69,7 @@ export function FootagePicks({
       let res = getClips(key);
       if (!res) {
         setBusy(true);
-        res = await api.promoteFootage({ term: query, orientation, page: nextPage });
+        res = await api.promoteFootage({ term: query, orientation, page: nextPage, max_seconds: maxSeconds });
         putClips(key, res);
       }
       if (id !== requestRef.current) return;
@@ -100,7 +102,7 @@ export function FootagePicks({
       return undefined;
     }
     setBusy(true);
-    const k1 = cacheKey(query, orientation, 1);
+    const k1 = cacheKey(query, orientation, 1, maxSeconds);
     const cached = !!getClips(k1) || !!whenReady(k1);
     const wait = firstRef.current || cached ? 0 : TYPING_PAUSE_MS;
     const timer = setTimeout(() => {
@@ -111,7 +113,7 @@ export function FootagePicks({
       clearTimeout(timer);
       requestRef.current += 1;
     };
-  }, [near, query, orientation]);
+  }, [near, query, orientation, maxSeconds]);
 
   function next() {
     const at = start + SHOWN;
@@ -142,7 +144,8 @@ export function FootagePicks({
       ) : null}
       {!busy && !error && query && !clips.length ? (
         <p className="qs-quiethint" role="status">
-          Pexels has no clips for “{query}”. Try editing the first search term.
+          Pexels has no clips{maxSeconds ? ` of ${maxSeconds} seconds or less` : ''} for “{query}”. Try another search above, or
+          edit this one.
         </p>
       ) : null}
       {busy || shown.length ? (

@@ -30,7 +30,7 @@ _TIMEOUT = 8.0
 # Whole-site ceiling on real Pexels calls, kept under their 200/hour default.
 _site_limiter = RateLimiter(limit=180)
 
-_cache: OrderedDict[tuple[str, str, int], tuple[float, dict]] = OrderedDict()
+_cache: OrderedDict[tuple[str, str, int, int], tuple[float, dict]] = OrderedDict()
 _cache_lock = threading.Lock()
 
 
@@ -99,11 +99,12 @@ def _client() -> httpx.Client:
     return httpx.Client(timeout=_TIMEOUT)
 
 
-def search_clips(term: str, orientation: str = "", page: int = 1) -> dict:
+def search_clips(term: str, orientation: str = "", page: int = 1, max_seconds: int = 0) -> dict:
     """{"clips": [...], "has_more": bool}. Raises FootageUnavailable; an empty
-    clips list means Pexels answered and genuinely had nothing."""
+    clips list means Pexels answered and genuinely had nothing. max_seconds 0
+    means any length."""
     term = " ".join(term.split())[:MAX_TERM_CHARS].strip()
-    key = (term.lower(), orientation, page)
+    key = (term.lower(), orientation, page, max_seconds)
     with _cache_lock:
         hit = _cache.get(key)
         if hit and time.monotonic() - hit[0] < CACHE_TTL_SECONDS:
@@ -119,6 +120,10 @@ def search_clips(term: str, orientation: str = "", page: int = 1) -> dict:
     params: dict[str, str | int] = {"query": term, "per_page": PAGE_SIZE, "page": page}
     if orientation:
         params["orientation"] = orientation
+    if max_seconds:
+        # Search honours this (checked 2026-12-23) though Pexels documents it only
+        # for "popular", so the answer is filtered below as well.
+        params["max_duration"] = max_seconds
     try:
         with _client() as client:
             resp = client.get(SEARCH_URL, params=params, headers={"Authorization": api_key})
@@ -128,7 +133,8 @@ def search_clips(term: str, orientation: str = "", page: int = 1) -> dict:
         resp.raise_for_status()
         data = resp.json()
         result = {
-            "clips": [c for c in map(_clip, data.get("videos") or []) if c],
+            "clips": [c for c in map(_clip, data.get("videos") or [])
+                      if c and (not max_seconds or 0 < c["duration"] <= max_seconds)],
             # Presence only: the URL Pexels puts here is malformed (/v1/v1/...).
             "has_more": bool(data.get("next_page")),
         }

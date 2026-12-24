@@ -660,10 +660,13 @@ body {
 .qs-chip--best:hover { border-color: var(--ember-500); background: rgba(197, 137, 59, 0.2); }
 .qs-chip--best .qs-chip__icon { color: var(--ember-500); }
 .qs-chip__best-tag { font-size: 0.625rem; letter-spacing: var(--ls-stamp); text-transform: uppercase; color: var(--ember-400); border-left: 1px solid rgba(197, 137, 59, 0.35); padding-left: 7px; }
-.qs-chip--edit { cursor: text; }
+.qs-chip--on, .qs-chip--on:hover { border-color: var(--ember-500); box-shadow: 0 0 0 1px var(--ember-500); }
+.qs-chip--on .qs-chip__icon { color: var(--ember-500); }
+.qs-chip--edit { cursor: text; max-width: 100%; box-sizing: border-box; }
+button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-chip__go { display: inline-flex; align-items: center; color: var(--text-faint); text-decoration: none; transition: color var(--dur-fast) var(--ease-quiet); }
 .qs-chip--edit:hover .qs-chip__go, .qs-chip__go:hover { color: var(--ember-500); }
-.qs-chip__input { font-family: var(--font-mono); font-size: var(--fs-small); line-height: 1; color: var(--text-body); background: transparent; border: none; padding: 0; margin: 0; min-width: 4ch; }
+.qs-chip__input { font-family: var(--font-mono); font-size: var(--fs-small); line-height: 1; color: var(--text-body); background: transparent; border: none; padding: 0; margin: 0; min-width: 4ch; flex: 0 1 auto; }
 .qs-chip__input:focus { outline: none; }
 .qs-chip--edit:focus-within { border-color: var(--edge-strong); background: var(--surface-pressed); }
 
@@ -3262,7 +3265,6 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-make__emptyclip { width: 100%; height: 100%; display: grid; place-items: center; box-sizing: border-box; border: 1.5px dashed var(--edge-strong); border-radius: var(--radius-md); font-family: var(--font-body); font-style: italic; font-size: var(--fs-small); color: var(--text-faint); }
 .qs-make__cast { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-family: var(--font-body); font-size: var(--fs-small); color: var(--text-muted); }
 .qs-make__term { display: flex; flex-direction: column; gap: 6px; }
-.qs-make__term .qs-input { font-size: 1rem; padding: 9px 12px; }
 .qs-make__label { margin: 0; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); text-transform: uppercase; color: var(--text-faint); }
 .qs-make__script { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--space-6); align-items: start; }
 .qs-make__scriptmain { min-width: 0; }

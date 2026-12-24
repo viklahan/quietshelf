@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-23 (1.8.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-23 (1.9.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,17 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.9.0: pick from every search, clips of 30 seconds or less (built 2026-12-23, not deployed)
+
+- Every search box under a scene can be clicked to show its clips below, on
+  Promote, `#make` and Promote's video panel. "Best bet" is only the starting one.
+  `#make` used to show the first search alone.
+- "Clip length" (Up to 30 sec, the default, or Any length) sits with the shape
+  choice where the story comes in. Pexels honours `max_duration` on search but
+  documents it only for "popular", so `footage.py` filters the answer as well.
+- Length is part of both clip cache keys (server and `footageCache.ts`).
+- A clip shorter than its scene loops, as before.
 
 ## 1.8.0: Scout is a script desk (built 2026-12-23, merged with 1.7.0, deployed 2026-12-23)
 
