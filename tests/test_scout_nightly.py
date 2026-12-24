@@ -11,7 +11,7 @@ from app.services.scout import nightly, writer
 from app.services.scout import router as scout_router
 
 BEST = "gemini-3.5-flash"
-GOOD = {"script": "word " * 1000, "problems": [], "writer": BEST}
+GOOD = {"script": "word " * 900, "problems": [], "writer": BEST}
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ def test_empty_places_are_filled_then_the_oldest_rewritten(night):
     assert wrote == ["joy"]
 
 
-@pytest.mark.parametrize("poor", [{"writer": "backup"}, {"script": "word " * 800}, {"problems": ["a", "b"]}])
+@pytest.mark.parametrize("poor", [{"writer": "backup"}, {"script": "word " * 700}, {"problems": ["a", "b"]}])
 def test_a_poor_one_never_replaces_a_good_one(night, poor):
     nightly.write_one("hope")
     before = nightly.one("hope")

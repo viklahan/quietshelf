@@ -45,7 +45,7 @@ def test_only_too_long_or_empty_blocks_finalize(n, ok):
 
 
 def test_the_title_counts_toward_the_video_makers_limit():
-    assert "Cut about 21 " in _node("return m.finalizeBlock('Two words', words(1119))")
+    assert "Cut about 121 " in _node("return m.finalizeBlock('Two words', words(1119))")
 
 
 def _sent(old: str):

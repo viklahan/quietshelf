@@ -32,11 +32,11 @@ from app.services.scout import checks
 logger = logging.getLogger("quietshelf.scout")
 
 MAX_REPAIRS = 2
-MAX_FITS = 5  # passages added, or cuts made, to land between 900 and 1,100 words
+MAX_FITS = 5  # passages added, or cuts made, to land between 800 and 1,000 words
 GROW_AT = (0.6, 0.45, 0.72, 0.52, 0.65)  # how far in each new passage goes: never the opening or the end
 GROW_BY = 220  # words asked for at a time; small enough that every writer manages it
-AIM = 1000
-TRIM_TO = 1040
+AIM = 900
+TRIM_TO = 940
 SPACED_OUT = 0.6  # this share of lines followed by a blank one is double spacing, not turns
 LONG_LINE = 14  # words; past this a line holding several sentences is split between them
 LONG_TURN = 24  # lines; only used on a draft with no turns of its own
@@ -103,7 +103,8 @@ class Angle(BaseModel):
 
 TRIM_PROMPT = """You are cutting a narration script to length. Its lines are numbered, with the
 word count of each in brackets. Choose lines to remove that together come to about %d words.
-Take whole beats that repeat an idea already made, extra examples, and description that only
+Take whole beats that repeat an idea already made, images that belong to some other metaphor,
+extra examples, and description that only
 sets a scene. Keep the lines that think about the subject itself. What is left must still read as if nothing was removed. Never cut the opening,
 the central question, or the ending. Change nothing else.
 Reply with JSON only: {"cut": [line numbers]}"""
@@ -111,10 +112,10 @@ Reply with JSON only: {"cut": [line numbers]}"""
 GROW_PROMPT = """
 
 This narration script is too short. Write ONE new passage of about %d words to go exactly where
-the marker [[NEW PASSAGE]] stands: another concrete moment, somewhere else, with another person
-in it, that shows something the script has not shown yet. Give the moment about half the passage,
+the marker [[NEW PASSAGE]] stands: another concrete moment in the same places, with the people
+already there, that shows something the script has not shown yet. Give the moment about half the passage,
 then step out of it and say something new about the subject itself, which the moment brought up.
-Same voice, same short lines. It must
+Same voice, same short lines, no new metaphor. It must
 follow from the line before the marker and lead into the line after it. Do not repeat or reword
 any line already there, do not sum up, and ask no question.
 Return only the new passage."""
@@ -140,8 +141,9 @@ nobody has quite said to them.
   No punctuation at the end, no colon. Choose words that mean one thing at first and more
   later: the script will come back to them and open them up.
 - contradiction: one plain sentence, "X, and yet Y". An experience, not a topic.
-- moment: the ordinary situation where someone would notice it. Small and recognisable to a
-  person of twenty or of sixty. Do not retell any single person's post.
+- moment: one sharp, specific friction in ordinary life: a small thing two people keep doing
+  around each other and have never spoken about, with the object or gesture it happens over.
+  Name it exactly. Recognisable to a person of twenty or of sixty. Do not retell any single person's post.
 - question: the one question the script should turn on, near its end. Under fifteen words,
   plain enough to say out loud. It should move the listener from "what is wrong with me" to
   seeing the situation differently. Not "What if…", and not advice in disguise.
@@ -163,12 +165,14 @@ CRAFT = """You write narration for a quiet video essay, read aloud over slow foo
 
 HOW IT SOUNDS
 - You speak to one person, as "you", in the present tense.
-- One thought per line. Lines run about six words; most are under ten, none over twenty.
+- A tight spoken-word cadence. One thought per line, five to seven words on average; a few run
+  to ten, none past fourteen. Vary the length: a two-word line lands after a long one.
 - A line ending in "\u2026" is a breath before the next one lands. Use it where a voice would
   really pause, not everywhere.
 - Lines sit close together. A blank line comes only where the thought turns, about seven
   times in the whole piece. Never put a blank line after every line.
-- Plain, exact words. If a simpler word is as true, use it. No metaphors on display.
+- Plain, exact words. If a simpler word is as true, use it. Plain, strong verbs.
+- No filler, no hedging ("perhaps", "it seems", "in a way"), no phrasing from an essay.
 - Sentences connect. Each line leans on the one before: "But then…", "Because", "And each
   time", "So you". A stack of separate little statements is the commonest way to fail.
 - Vary how lines begin. Three in a row may share an opening once or twice in the whole piece,
@@ -180,21 +184,38 @@ HOW IT MOVES
    out loud, by its own plain name, inside that moment.
 2. The small wrongness: it does not.
 3. The listener turns it on themselves.
-4. It happens again, somewhere different. Here, or in the next turn, come back to the words
+4. It happens again, later, in the same places with the same people. Here, or in the next turn, come back to the words
    of the TITLE and open them up: what they seemed to mean, and what they turn out to hold.
    Give this real room. Use the title's words as a person would say them, never as "the title".
 5. It spreads into how they are with other people, and how that looks from outside.
 6. One question that changes where they are looking.
-7. A new way to see it. No advice, no comfort, no summary. End in the scene, on something a
-   camera could film, with one small thing changed.
+7. A new way to see it. No advice, no comfort, no summary. End on a quiet image that
+   goes straight back to the opening: the same place or object, with one small thing changed.
+
+FELT, NOT ARGUED
+- This is the emotion itself, not a thesis about why people have it. The listener should feel
+  it in the throat or the hands before they understand it.
+- Everything hangs on ONE friction: small, specific, repeated, between two people who matter
+  to each other. Something is asked, or nearly asked, and the wrong small answer is given.
+  Let that moment hurt, and stay in it.
+- Less architecture. Do not lay out reasons, list the ways it shows, or build a case. If a
+  line explains what the scene already made felt, cut it.
+- By the end one of them does something small and hard. Show it. Do not say what it means.
+
+ONE SCENE, ONE METAPHOR
+- One concrete scene, and at most the one place it leads to. Every detail comes from there.
+- One central metaphor, grown out of that scene. It may return and deepen. Never add a second:
+  no unrelated image, however good, even for one line.
+- Each paragraph moves the thought forward. If a line says again, in other words, what an
+  earlier one said, cut it. Every line earns its place.
 
 COMING BACK TO THE SUBJECT
-- The scenes serve the subject: the feeling, and the thought in the title. After each
-  situation, step out of it and stay with the subject for four to eight lines before the
-  next one begins. Do this at least three times across the piece.
-- Each return goes further than the last. Say something about how this feeling works that the
-  listener has not been told yet: what it asks of a person, what it hides behind, what it is
-  mistaken for, why it stays. Name it plainly when you do.
+- The scene serves the subject: the feeling, and the thought in the title. After each
+  stretch of scene, step out of it and stay with the subject for three to six lines before
+  going back in. Do this at least three times across the piece.
+- Each return goes further than the last. Say something true about this feeling that the
+  listener has not been told yet: what it asks of them tonight, what they are afraid it will
+  cost. Say it from inside the feeling, never from above it. Name it plainly when you do.
 - Think it through in the same short, plain lines, spoken to the same "you". Reason from what
   just happened. A return is a thought being worked out, not a verdict on the scene and not a
   summary of it.
@@ -318,7 +339,7 @@ def sift(feeling: str, evidence: list[dict]) -> list[dict]:
 
 
 def pick_angle(feeling: str, evidence: list[dict], avoid: list[str]) -> Angle:
-    user = _evidence_block(evidence)
+    user = f"{_pull(feeling)}\n\n{_evidence_block(evidence)}".strip()
     if avoid:
         user += ("\n\nALREADY USED, find something genuinely different:\n"
                  + "\n".join(f"- {a}" for a in avoid))
@@ -331,9 +352,27 @@ def pick_angle(feeling: str, evidence: list[dict], avoid: list[str]) -> Angle:
     return angle
 
 
+# What each offered feeling does to a person: a pull in two directions, never a scene, so
+# that seven scripts don't come out as one. A typed feeling goes without.
+PULLS = {
+    "trust": "You want to be known, by someone who will still be there tomorrow with what they know.",
+    "loss": "The love keeps arriving on time, and the person it is for does not.",
+    "faith": "You keep on without proof, next to someone who has quietly stopped.",
+    "hope": "You want it so much that you brace against it in the same breath.",
+    "sadness": "There is no reason you can point to, and somebody kind is asking for one.",
+    "joy": "It is here, whole, and some part of you is already guarding against its end.",
+    "anger": "It lands on the person who is safe to be angry with, and there is a hurt underneath.",
+}
+
+
+def _pull(feeling: str) -> str:
+    pull = PULLS.get(feeling.strip().lower())
+    return f"\nWHAT IT DOES TO A PERSON (let it be felt; never quote this): {pull}" if pull else ""
+
+
 def _angle_block(feeling: str, angle: dict) -> str:
     title = angle.get("title", "").strip()
-    return (f"FEELING (say it in the first paragraph): {feeling}\n"
+    return (f"FEELING (say it in the first paragraph): {feeling}{_pull(feeling)}\n"
             + (f"TITLE (come back to its words and open them up): {title}\n" if title else "") +
             f"CONTRADICTION: {angle.get('contradiction', '')}\n"
             f"OPENING MOMENT: {angle.get('moment', '')}\n"
@@ -494,7 +533,7 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
             progress: Progress, given: str = "", floor: int = 200, about: tuple[str, str] = ("", ""),
             fit: bool = True, lay: Callable[[str], str] = lay_out) -> dict:
     """At most two repairs, then whatever it takes (within MAX_FITS) to land between
-    900 and 1,100 words. The best version wins, which may not be the last."""
+    800 and 1,000 words. The best version wins, which may not be the last."""
     texts, voices = [e["text"] for e in evidence], voice_samples()
     script, writer = lay(first[0]), first[1]
     problems = checks.check(script, texts, voices, *about)
@@ -514,8 +553,8 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
             continue
         length = ""
         if n < checks.MIN_WORDS:
-            length = (f"\nIt is {n} words; bring it to about {AIM} by adding roughly {AIM - n}. Deepen turns 4 "
-                      "and 5 with a second and third concrete situation. Do not pad or repeat.")
+            length = (f"\nIt is {n} words; bring it to about {AIM} by adding roughly {AIM - n}. Go further "
+                      "into the same scene and what it asks of them. Do not pad, repeat, or bring in a new metaphor.")
         try:
             attempt, by = _generate(system, (
                 f"{brief}\n\nHere is the script so far:\n\n{script}\n\nAn editor found these problems:\n"
@@ -557,7 +596,7 @@ def draft(feeling: str, angle: dict, evidence: list[dict], progress: Progress,
           house_style: str = "") -> dict:
     system, brief = _system(house_style), _angle_block(feeling, angle)
     first = _generate(system, brief + (
-        "\n\nWrite the script: about 1,000 words, never under 930 and never over 1,070, which is about 170 short lines. Give each of the "
+        "\n\nWrite the script: about 900 words, never under 830 and never over 970, which is about 150 short lines. Give each of the "
         "seven movements room; the fourth and fifth are the longest. Return only the script."))
     progress("Checking the draft\u2026")
     return _repair(system, first, brief, evidence, progress, about=(feeling, angle.get("title", "")))
@@ -591,7 +630,7 @@ def revise(before: str, passage: str, after: str, instruction: str, angle: dict,
     if not before.strip() and not after.strip():
         first = _generate(system, (
             f"{brief}\n\nHere is the script:\n\n{passage}\n\nMake the change the writer asked for, fully "
-            "enough to notice. Keep the lines that already work. Keep it close to 1,000 words; 900 to 1,100 is fine. "
+            "enough to notice. Keep the lines that already work. Keep it between 800 and 1,000 words. "
             "Return only the script."))
         progress("Checking the revision\u2026")
         return _repair(system, first, brief, evidence, progress, given=passage,

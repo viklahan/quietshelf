@@ -174,7 +174,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         <BusyLantern message={busy} since={since} done={steps} note="This can take five minutes or so. Keep this tab open; the rest of the site still works." />
       ) : (
       <p className="qs-quiethint">
-        {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts about 1,000 words. It takes one to three minutes.')}
+        {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
       </p>
       )}
       {done && !busy ? (
@@ -218,7 +218,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   onSelect={(e) => setPicked([e.currentTarget.selectionStart, e.currentTarget.selectionEnd])} />
                 <div className="qs-scout__bar">
                   <span className={`qs-scout__count${words < SCOUT_MIN || words > SCOUT_MAX ? ' qs-scout__count--off' : ''}`}>
-                    {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? ' · keep it close to 1,000' : ''}
+                    {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? ' · aim for 800 to 1,000' : ''}
                   </span>
                   {hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
                 </div>

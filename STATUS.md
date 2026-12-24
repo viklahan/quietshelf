@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.19.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.20.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,17 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.19.0: Scout says when it's done (built 2026-12-24, not deployed)
+## 1.20.0: one scene, one metaphor, tighter lines (built 2026-12-24, not deployed)
+
+- V's notes on the "strangers" draft, now Scout's rules: 5 to 7 words a line, one scene and
+  one metaphor, no idea said twice, no hedging, an ending that echoes the opening.
+- 800 to 1,000 words again (this replaces 900 to 1,100 in Scout; the video maker still
+  takes up to 1,100). An average line over 7.5 words is sent back.
+- The emotion, not a thesis about it: one specific friction between two people, felt before
+  it is explained. `writer.PULLS` gives each of the seven feelings its own inner conflict.
+- A second metaphor can't be checked for; only the writer's instructions hold it.
+
+## 1.19.0: Scout says when it's done (live 2026-12-24)
 
 - A green note when a run, a revision or Finalize is done, and a tick on the Scout
   tab if you were on another page.

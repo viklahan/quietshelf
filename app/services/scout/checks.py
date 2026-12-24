@@ -7,9 +7,9 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-MIN_WORDS = 900  # the aim is about 1,000; anything from here to MAX is fine
-MAX_WORDS = 1100
-MAX_AVG_LINE = 9
+MIN_WORDS = 800
+MAX_WORDS = 1000
+MAX_AVG_LINE = 7.5  # the aim is 5 to 7
 MAX_LINE = 24
 MAX_NOT_SHARE = 0.13
 MAX_QUESTIONS = 4
@@ -94,7 +94,7 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str],
     lines = [ln.strip() for ln in script.splitlines() if ln.strip()]
     n = count_words(script)
     if not MIN_WORDS <= n <= MAX_WORDS:
-        problems.append(f"It is {n} words. Keep it close to 1,000.")
+        problems.append(f"It is {n} words. Keep it between 800 and 1,000.")
     if script.strip() and not names_feeling(script, feeling):
         problems.append(f"The first paragraph never names the feeling ({feeling.strip().lower()}).")
     if script.strip() and not returns_to_title(script, title):
@@ -131,6 +131,6 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str],
         line, times = whole.most_common(1)[0] if whole else ("", 0)
         if times > 1:
             problems.append(f'It says the same line {times} times: "{line[:80]}"')
-    if (q := script.count("?")) > MAX_QUESTIONS:
+    if (q := re.sub(r'["\u201c][^"\u201c\u201d\n]*["\u201d]', "", script).count("?")) > MAX_QUESTIONS:  # what people say aloud doesn't count
         problems.append(f"It asks {q} questions. The voice turns on one.")
     return problems

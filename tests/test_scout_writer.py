@@ -74,7 +74,7 @@ def test_angle_drops_invented_ids(ai):
 
 
 def test_draft_never_sees_the_evidence(ai):
-    fake = ai(script(1000))
+    fake = ai(script(900))
     out = writer.draft("trust", ANGLE, EVIDENCE, quiet)
     assert out["problems"] == [] and len(fake.calls) == 1
     assert not any(e["text"] in s + u for s, u in fake.calls for e in EVIDENCE)
@@ -107,7 +107,7 @@ def test_passage_revision_that_returns_nothing_changes_nothing(ai):
 
 def test_samples_keep_their_line_breaks_and_house_style_is_included(ai, tmp_path):
     (tmp_path / "one.txt").write_text("First line\u2026\nsecond line", encoding="utf-8")
-    fake = ai(script(1000))
+    fake = ai(script(900))
     writer.draft("trust", ANGLE, [], quiet, house_style="Always set it at night")
     assert "First line\u2026\nsecond line" in fake.calls[0][0]
     assert "Always set it at night" in fake.calls[0][0]
@@ -198,11 +198,11 @@ def test_passage_revision_does_not_repeat_its_neighbours(ai):
 
 
 def test_overlong_script_is_cut_by_whole_lines_never_rewritten(ai):
-    long = script(1200)  # 200 lines of six words
-    fake = ai(long, '{"cut": [0, 1, 199, 500, %s]}' % ",".join(map(str, range(50, 90))))
+    long = script(1080)  # 180 lines of six words
+    fake = ai(long, '{"cut": [0, 1, 179, 500, %s]}' % ",".join(map(str, range(50, 90))))
     out = writer.draft("trust", ANGLE, [], quiet)
     kept = said_lines(out["script"])
-    assert out["problems"] == [] and checks.count_words(out["script"]) == 1038
+    assert out["problems"] == [] and checks.count_words(out["script"]) == 936
     assert kept[:4] == long.splitlines()[:4] and kept[-4:] == long.splitlines()[-4:]
     assert set(kept) < set(long.splitlines()) and len(fake.calls) == 2
 
@@ -223,7 +223,7 @@ def test_a_refused_model_is_left_alone_as_long_as_it_asks(error, seconds):
 
 
 def test_a_refusal_never_replaces_a_draft(ai):
-    draft = script(1000) + "\nIt is 40 percent true.\nGoogle says so."
+    draft = script(900) + "\nIt is 40 percent true.\nGoogle says so."
     ai(draft, "I can't help with that.", "I can't help with that.")
     out = writer.draft("trust", ANGLE, [], quiet)
     assert said_lines(out["script"]) == said_lines(draft) and len(out["problems"]) == 2
@@ -242,7 +242,7 @@ def test_several_repeated_neighbours_are_removed():
 
 def test_a_passage_that_adds_a_problem_is_repaired(ai):
     fake = ai("Half of us, 50 percent.", "Half of us.")
-    before, after = script(1000) + "\n", "\nAnd you stay."
+    before, after = script(900) + "\n", "\nAnd you stay."
     out = writer.revise(before, "Some of us.", after, "bolder", ANGLE, "trust", [], quiet)
     assert out["script"] == before + "Half of us." + after and len(fake.calls) == 2
 
@@ -316,7 +316,7 @@ def test_waiting_for_busy_writers_leaves_most_of_the_time_for_writing(ai, monkey
 
 
 def test_the_draft_is_told_the_feeling_and_the_title(ai):
-    fake = ai(script(1000) + "\nThe spare key again.")
+    fake = ai(script(900) + "\nThe spare key again.")
     out = writer.draft("trust", {**ANGLE, "title": "Who Holds the Spare Key"}, EVIDENCE, quiet)
     system, user = fake.calls[0]
     assert out["problems"] == [] and "first paragraph): trust" in user and "Who Holds the Spare Key" in user
@@ -324,7 +324,7 @@ def test_the_draft_is_told_the_feeling_and_the_title(ai):
 
 
 def test_a_draft_that_hides_the_feeling_is_sent_back(ai):
-    fake = ai(plain_script(1000), script(1000))
+    fake = ai(plain_script(900), script(900))
     out = writer.draft("trust", ANGLE, [], quiet)
     assert out["problems"] == [] and "never names the feeling (trust)" in fake.calls[1][1]
 
@@ -337,7 +337,7 @@ def test_runners_up_come_with_the_angle_and_a_broken_one_costs_nothing(ai):
 
 
 def test_a_revision_without_a_feeling_is_not_nagged_about_one(ai):
-    ai(plain_script(1000))
+    ai(plain_script(900))
     assert writer.revise("", "old words here", "", "warmer", ANGLE, "life", [], quiet)["problems"] == []
 
 
@@ -372,9 +372,9 @@ def test_a_gap_falls_where_the_thought_turns():
 
 
 def test_someone_asking_about_the_layout_gets_it(ai):
-    spaced = "\n\n".join(said_lines(script(1000)))
+    spaced = "\n\n".join(said_lines(script(900)))
     ai(spaced)
-    ask = lambda say: writer.revise("", script(1000), "", say, ANGLE, "trust", [], quiet)["script"]  # noqa: E731
+    ask = lambda say: writer.revise("", script(900), "", say, ANGLE, "trust", [], quiet)["script"]  # noqa: E731
     assert ask("put a blank line after each line") == spaced
     assert ask("make it warmer") != spaced
 
@@ -391,7 +391,7 @@ def test_a_short_draft_grows_to_length_and_keeps_every_line_it_had(ai):
     said = []
     out = writer.draft("trust", ANGLE, [], said.append)
     lines = said_lines(out["script"])
-    assert 900 <= checks.count_words(out["script"]) <= 1100 and out["problems"] == []
+    assert 800 <= checks.count_words(out["script"]) <= 1000 and out["problems"] == []
     assert [ln for ln in lines if ln in short.splitlines()] == short.splitlines()
     assert lines[:4] == short.splitlines()[:4] and lines[-4:] == short.splitlines()[-4:]
     assert any("358 words so far" in x for x in said)
@@ -405,16 +405,16 @@ def test_growing_stops_when_the_writer_has_nothing_new(ai):
 
 
 def test_a_draft_still_too_long_after_repairs_is_cut_again(ai):
-    long = script(1300)
+    long = script(1200)
     ai(long, '{"cut": [50]}', '{"cut": [51]}', '{"cut": [%s]}' % ",".join(map(str, range(52, 100))))
     out = writer.draft("trust", ANGLE, [], quiet)
-    assert 900 <= checks.count_words(out["script"]) <= 1100 and out["problems"] == []
+    assert 800 <= checks.count_words(out["script"]) <= 1000 and out["problems"] == []
 
 
 def test_one_failed_reply_does_not_stop_the_growing(ai, monkeypatch):
     short = script(700)
     ai(short)
-    replies = iter([(short, "w")] * 3 + [writer.ProviderError("bad reply"), (_more(300, "p"), "w")])
+    replies = iter([(short, "w")] * 3 + [writer.ProviderError("bad reply"), (_more(200, "p"), "w")])
 
     def generate(system, user):
         got = next(replies)
@@ -422,4 +422,12 @@ def test_one_failed_reply_does_not_stop_the_growing(ai, monkeypatch):
             raise got
         return got
     monkeypatch.setattr(writer, "_generate", generate)
-    assert checks.count_words(writer.draft("trust", ANGLE, [], quiet)["script"]) == 1000
+    assert checks.count_words(writer.draft("trust", ANGLE, [], quiet)["script"]) == 898
+
+
+def test_every_offered_feeling_brings_its_own_pull_and_a_typed_one_does_without():
+    from app.services.scout.nightly import FEELINGS
+    assert set(writer.PULLS) == set(FEELINGS) and len(set(writer.PULLS.values())) == 7
+    for feeling, pull in writer.PULLS.items():
+        assert pull in writer._angle_block(feeling.title(), ANGLE)
+    assert "WHAT IT DOES" not in writer._angle_block("envy", ANGLE)

@@ -113,7 +113,7 @@ const STUDIO_GUIDES: Array<{
     title: 'Scout',
     summary: 'Turns a feeling into a researched script you revise, finalize and turn into a video.',
     inputs: 'One feeling, such as trust or loss, plus optional notes on your style',
-    outputs: 'A script of about 1,000 words, with the evidence behind it',
+    outputs: 'A script of 800 to 1,000 words, with the evidence behind it',
     steps: [
       'Pick a feeling or type your own, then choose Research and write. It can take five minutes or so.',
       'A lit lantern lists each step as it finishes. Keep the tab open; you can use the rest of the site meanwhile, and the flame in the menu stays lit until the draft is ready.',
