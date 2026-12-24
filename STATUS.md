@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.12.2). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.12.3). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,13 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.12.2: Gemini stops overthinking (built 2026-12-24, not deployed)
+## 1.12.3: the sample is always offered (built 2026-12-24, not deployed)
+
+- The Story Map sample link was hidden whenever the box held text, and the box keeps
+  the last draft, so returning writers never saw it. Now "See a sample story" sits by
+  the buttons whenever there is a draft or a file. The draft is still untouched.
+
+## 1.12.2: Gemini stops overthinking (deployed 2026-12-24)
 
 - We never set a thinking level. `gemini-flash-latest` spent 11,553 thinking tokens
   and 95 s on an 865-word script; our limit is 90 s. Now "low", except lite models,

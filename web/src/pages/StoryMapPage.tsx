@@ -1251,6 +1251,11 @@ export function StoryMapPage() {
         >
           Load a saved map
         </button>
+        {text || file ? (
+          <button type="button" className="qs-payoff__again" onClick={() => void showSample()}>
+            See a sample story
+          </button>
+        ) : null}
       </div>
       <p className="qs-quiethint" style={{ marginTop: 'var(--space-4)' }}>
         The map is a mirror — it reflects what you wrote and never invents. If there’s nothing to
