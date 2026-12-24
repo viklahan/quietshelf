@@ -9,15 +9,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app import config
+from app import allowance, config
 from app.version import build_info
-from app.deps import guard
+from app.deps import guard, require_access, your_allowance
 from app.providers import validate_startup
 from app.services.blurb.router import router as blurb_router
 from app.services.format.router import router as format_router
@@ -96,6 +96,12 @@ def health() -> dict:
         "build": build_info()["label"],
         "commit_date": build_info()["commit_date"],
     }
+
+
+@app.get("/api/allowance")
+def allowance_left(request: Request, _: None = Depends(require_access)) -> dict:
+    """Calls left, from what the services last told us. Makes no call itself."""
+    return {**allowance.snapshot(), "yours": your_allowance(request)}
 
 
 FEEDBACK_FILE = Path(__file__).resolve().parent.parent / "feedback.jsonl"

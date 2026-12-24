@@ -541,3 +541,22 @@ def test_clip_cache_keeps_lengths_apart():
                "await c.prefetch('sea', '', f, 30); await c.prefetch('sea', '', f, 0);"
                "return [seen, !!c.getClips(c.cacheKey('sea','',1,30)), c.cacheKey('sea','',1,30) === c.cacheKey('sea','',1)];")
     assert r == [[30, 0], True, False]
+
+
+def test_choices_survive_scenes_that_arrive_later():
+    # The writer picks, ticks and edits while earlier parts are still on their way.
+    r = _mod(SCENES, f"""
+      const late = {{1:[C(1,{{excerpt:'c',terms:['old']}}),C(2,{{excerpt:'d',terms:['old']}})]}};
+      let on = s.orderChunks(late, 2, []).cards;
+      on = [{{...on[0], clip:{CLIP}}}, {{...on[1], terms:['mine'], edited:true}}];
+      const after = s.orderChunks({{...late, 0:[C(1,{{excerpt:'a'}})]}}, 2, on).cards;
+      return [after.map(c => [c.index, c.excerpt, !!c.clip, c.terms]), s.followFound(on, {{1:true}}, after),
+              s.sceneKeys(on).every(k => s.sceneKeys(after).includes(k)), new Set(s.sceneKeys([C(1,{{excerpt:'x'}}),C(2,{{excerpt:'x'}})])).size];""")
+    assert r == [[[1, "a", False, []], [2, "c", True, ["old"]], [3, "d", False, ["mine"]]], {"2": True}, True, 2]
+
+
+def test_search_boxes_and_clips_stay_usable_while_scenes_arrive():
+    make = (WEB_SRC / "pages" / "make" / "ScenesStep.tsx").read_text(encoding="utf-8")
+    promote = (WEB_SRC / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
+    assert "disabled={mapping}" not in make
+    assert "onPick={isLoading" not in promote

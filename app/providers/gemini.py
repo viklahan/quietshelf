@@ -6,7 +6,7 @@ from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types as genai_types
 
-from app import config
+from app import allowance, config
 from app.providers.base import (
     Provider,
     ProviderConfigError,
@@ -49,6 +49,7 @@ class GeminiProvider(Provider):
         thinking = (
             genai_types.ThinkingConfig(thinking_budget=0) if "2.5-flash" in model else None
         )
+        allowance.gemini_called(model)
         try:
             response = client.models.generate_content(
                 model=model,
@@ -61,8 +62,10 @@ class GeminiProvider(Provider):
             )
         except genai_errors.APIError as exc:
             if exc.code == 429:
+                allowance.gemini_refused(model, getattr(exc, "details", None))
                 raise ProviderRateLimited(str(exc)) from exc
             raise ProviderError(f"Gemini API error (HTTP {exc.code})") from exc
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(str(exc)) from exc
+        allowance.gemini_answered(model)
         return response.text or ""

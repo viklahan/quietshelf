@@ -49,6 +49,16 @@ def guard(request: Request) -> None:
     enforce_rate_limit(request)
 
 
+def your_allowance(request: Request) -> list[dict]:
+    """What this visitor may still do. Looking never uses any of it up."""
+    ip = client_ip(request)
+    return [{"id": key, "left": lim.remaining(ip), "limit": lim.limit, "period": period}
+            for key, lim, period in (("tools", _rate_limiter, "hour"),
+                                     ("clips", _footage_limiter, "hour"),
+                                     ("drafts", _scout_script_limiter, "day"),
+                                     ("revisions", _scout_revise_limiter, "day"))]
+
+
 def footage_guard(request: Request) -> None:
     """As guard, but browsing stock clips never uses up the AI allowance."""
     require_access(request)

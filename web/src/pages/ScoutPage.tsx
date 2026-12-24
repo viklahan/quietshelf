@@ -55,7 +55,7 @@ function EvidenceList({ items, onDrop }: { items: ScoutEvidence[]; onDrop?: (id:
 }
 
 export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
-  const { desk, busy, since, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
+  const { desk, busy, since, steps, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
   const [feeling, setFeeling] = React.useState(desk.feeling);
   const [ask, setAsk] = React.useState('');
   const [picked, setPicked] = React.useState<[number, number]>([0, 0]);
@@ -148,7 +148,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         </Button>
       </div>
       {busy ? (
-        <BusyLantern message={busy} since={since} note="Keep this tab open. You can use the rest of the site meanwhile." />
+        <BusyLantern message={busy} since={since} done={steps} note="Usually one to three minutes. Keep this tab open; the rest of the site still works." />
       ) : (
       <p className="qs-quiethint">
         {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}

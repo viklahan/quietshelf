@@ -70,6 +70,7 @@ export interface ShotListCard {
   cast: string[];
   needsRemap: boolean;
   clip?: FootageClip; // the footage chosen for this scene
+  edited?: boolean; // the writer changed its searches: keep them when later scenes arrive
   pending?: false;
 }
 

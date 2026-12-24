@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app import config
+from app import allowance, config
 from app.ratelimit import RateLimiter
 
 logger = logging.getLogger("quietshelf.footage")
@@ -131,6 +131,7 @@ def search_clips(term: str, orientation: str = "", page: int = 1, max_seconds: i
             logger.warning("footage_rate_limited")
             raise FootageUnavailable("Pexels needs a breather. Try again in a little while.")
         resp.raise_for_status()
+        allowance.pexels_answered(getattr(resp, "headers", {}))
         data = resp.json()
         result = {
             "clips": [c for c in map(_clip, data.get("videos") or [])

@@ -118,6 +118,7 @@ function cleanScene(c: unknown): ShotListCard | null {
     cast: strs(o.cast),
     needsRemap: o.needsRemap === true,
   };
+  if (o.edited === true) card.edited = true;
   if (okClip) card.clip = clip as unknown as FootageClip;
   return card;
 }

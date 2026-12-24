@@ -1,7 +1,8 @@
 import React from 'react';
 import { Icon } from '../../components/DesignSystem';
 import { ReadAlongSegment, useReadAlong } from '../../components/ReadAlong';
-import { Flame } from '../../components/SharedUi';
+import { busyTitle } from '../../busyTitle';
+import { BusyLantern, ReadyNote } from '../../components/SharedUi';
 import {
   loadVoice,
   narrationDurations,
@@ -23,6 +24,7 @@ import { PartialNote } from './PartialNote';
 interface Job {
   key: string;
   scene: number | null; // null = every scene
+  since: number;
   progress: string;
   listen: ((m: string) => void) | null;
   cancelled: boolean;
@@ -68,7 +70,7 @@ export function VoiceStep({
   const key = sceneVoiceKey(scenes, voice);
   const [narration, setNarration] = React.useState<Narration | null>(null);
   const [media, setMedia] = React.useState<Media | null>(null);
-  const [busy, setBusy] = React.useState<{ scene: number | null } | null>(null);
+  const [busy, setBusy] = React.useState<{ scene: number | null; since: number } | null>(null);
   const [progress, setProgress] = React.useState('');
   const [error, setError] = React.useState('');
   const [notKept, setNotKept] = React.useState(false);
@@ -126,7 +128,7 @@ export function VoiceStep({
   }
 
   function attach(j: Job) {
-    setBusy({ scene: j.scene });
+    setBusy({ scene: j.scene, since: j.since });
     setProgress(j.progress);
     j.listen = (m) => setProgress(m);
     j.done
@@ -147,12 +149,17 @@ export function VoiceStep({
 
   function start(k: string, scene: number | null, run: (say: (m: string) => void, stop: () => boolean) => Promise<Narration | null>) {
     setError('');
-    const j: Job = { key: k, scene, progress: '', listen: null, cancelled: false, done: Promise.resolve(null) };
+    const j: Job = { key: k, scene, since: Date.now(), progress: '', listen: null, cancelled: false, done: Promise.resolve(null) };
     const say = (m: string) => {
       j.progress = m;
       j.listen?.(m);
     };
+    const title = busyTitle('Recording…');
     j.done = run(say, () => j.cancelled);
+    j.done.then(
+      (n) => title(n && !j.cancelled ? 'Voice ready' : ''),
+      () => title('Recording stopped')
+    );
     job = j;
     attach(j);
   }
@@ -299,9 +306,11 @@ export function VoiceStep({
       ) : null}
 
       {busy ? (
-        <p className="qs-make__progress" role="status">
-          <Flame />
-          {progress || 'Working…'}
+        <BusyLantern
+          message={progress || 'Recording the voice…'}
+          since={busy.since}
+          note="It’s made in your browser, so keep this tab open. You can go back to Scenes meanwhile."
+        >
           <button
             type="button"
             className="qs-payoff__again"
@@ -313,7 +322,9 @@ export function VoiceStep({
             <Icon name="x" size={13} />
             Stop
           </button>
-        </p>
+        </BusyLantern>
+      ) : narration && rest === 0 ? (
+        <ReadyNote>The voice is ready: every scene is recorded.</ReadyNote>
       ) : null}
       {error ? (
         <p className="qs-note">

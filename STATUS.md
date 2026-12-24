@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.10.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.11.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,21 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.11.0: keep working while it works, and see what is left (built 2026-12-24, not deployed)
+
+- Promote and `#make`: choose clips and change searches while later scenes are still
+  arriving. Picks, ticks and typed searches follow their scene (`make/scenes.ts`:
+  `orderChunks`, `followFound`, `sceneKeys`); each new part used to wipe them.
+- A line above the clips names the search they belong to. A scene that has a clip no
+  longer fades its search boxes, and "Best bet" only looks selected when it is.
+- Scout's lantern lists the steps already finished. Narration (Promote, `#make`,
+  Make video) shows the lantern while recording and a green note when ready.
+- About has "How much is left" (`app/allowance.py`, `GET /api/allowance`). It makes
+  no calls: Groq and Pexels figures come from the headers of ordinary answers.
+  Gemini reports nothing, so it shows our own count and "Used up" after a 429 that
+  names a daily quota. Unknown is shown as unknown. Kept in memory: a restart clears it.
+- Tour and Help describe all of this; Help's Promote picture is new.
 
 ## 1.10.0: a lit lantern while you wait (built 2026-12-24, not deployed)
 

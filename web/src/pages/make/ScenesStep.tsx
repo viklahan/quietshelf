@@ -68,7 +68,7 @@ export function ScenesStep({
     if (!scene) return;
     dispatch({
       type: 'scenes',
-      cards: scenes.map((c) => (c.index === scene.index ? { ...c, terms: c.terms.length ? c.terms.map((t, i) => (i === at ? value : t)) : [value] } : c)),
+      cards: scenes.map((c) => (c.index === scene.index ? { ...c, edited: true, terms: c.terms.length ? c.terms.map((t, i) => (i === at ? value : t)) : [value] } : c)),
     });
   }
 
@@ -213,7 +213,6 @@ export function ScenesStep({
               term={t}
               best={i === 0}
               active={i === at}
-              disabled={mapping}
               onSelect={() => setSearchAt((m) => ({ ...m, [scene.excerpt]: i }))}
               onTermChange={(v) => editTerm(i, v)}
             />

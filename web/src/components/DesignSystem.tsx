@@ -232,7 +232,7 @@ export function SearchChip({
   className?: string;
 }) {
   const url = href || `https://www.pexels.com/search/videos/${encodeURIComponent(term)}/`;
-  const look = `${best ? ' qs-chip--best' : ''}${active ? ' qs-chip--on' : ''}${className ? ' ' + className : ''}`;
+  const look = `${best ? ' qs-chip--best' : ''}${onSelect ? ' qs-chip--pick' : ''}${active ? ' qs-chip--on' : ''}${className ? ' ' + className : ''}`;
   if (onSelect && !onTermChange) {
     return (
       <button type="button" className={`qs-chip${look}`} style={style} aria-pressed={active} disabled={disabled} onClick={onSelect}>
@@ -246,7 +246,8 @@ export function SearchChip({
     return (
       // A click anywhere on the box selects it. Tabbing through does not: each
       // selection can cost a search from an allowance every visitor shares.
-      <span className={`qs-chip qs-chip--edit${look}`} style={style} onClick={disabled ? undefined : onSelect}>
+      <span className={`qs-chip qs-chip--edit${look}`} style={style} onClick={disabled ? undefined : onSelect}
+        title={onSelect && !active ? 'Show clips for this search' : undefined}>
         {onSelect ? (
           <button type="button" className="qs-chip__go" aria-pressed={active} aria-label={`Show clips for ${term}`} disabled={disabled}>
             <Icon name="search" size={13} className="qs-chip__icon" />

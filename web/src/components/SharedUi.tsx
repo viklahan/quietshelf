@@ -256,7 +256,19 @@ function clock(ms: number): string {
 }
 
 /** The lit lantern for a long job: what is happening now, and for how long. */
-export function BusyLantern({ message, since, note }: { message: string; since: number; note?: string }) {
+export function BusyLantern({
+  message,
+  since,
+  note,
+  done = [],
+  children,
+}: {
+  message: string;
+  since: number;
+  note?: string;
+  done?: string[]; // steps already finished
+  children?: React.ReactNode; // a Stop button
+}) {
   const [now, setNow] = React.useState(Date.now);
   React.useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -265,14 +277,32 @@ export function BusyLantern({ message, since, note }: { message: string; since: 
   return (
     <div className="qs-busy">
       <div className="qs-busy__lantern"><Lantern /></div>
-      <div>
+      <div className="qs-busy__body">
+        {done.length ? (
+          <ul className="qs-busy__done" aria-label="Finished">
+            {done.map((d, i) => (
+              <li key={i}><Icon name="check" size={12} strokeWidth={3} />{d}</li>
+            ))}
+          </ul>
+        ) : null}
         <p className="qs-busy__line" role="status" aria-live="polite">{message}</p>
         <p className="qs-busy__note">
           <span className="qs-busy__clock" role="timer" aria-live="off">{clock(now - since)}</span>
           {note ? ` · ${note}` : ''}
         </p>
       </div>
+      {children}
     </div>
+  );
+}
+
+/** What the lantern leaves behind: the job is finished. */
+export function ReadyNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="qs-ready" role="status">
+      <Icon name="circle-check" size={18} />
+      <span>{children}</span>
+    </p>
   );
 }
 

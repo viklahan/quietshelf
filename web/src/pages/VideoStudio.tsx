@@ -1,4 +1,6 @@
 import React from 'react';
+import { busyTitle } from '../busyTitle';
+import { BusyLantern, ReadyNote } from '../components/SharedUi';
 import { FootagePicks } from '../components/FootagePicks';
 import { Icon, SearchChip } from '../components/DesignSystem';
 import { previewUrlsFor, useVideoPreview, VideoTimeline } from '../components/VideoPreview';
@@ -50,6 +52,8 @@ export function VideoStudio({
   const [narration, setNarration] = React.useState<Narration | null>(() => narrationFor(segments));
   const [voice, setVoice] = React.useState(narration?.voice || QS_NARRATE_VOICES[0].id);
   const [voiceBusy, setVoiceBusy] = React.useState('');
+  const [voiceSince, setVoiceSince] = React.useState(0);
+  const [voiceDone, setVoiceDone] = React.useState(false);
   const [fade, setFade] = React.useState(0.5);
   const [showText, setShowText] = React.useState(true);
   const [selected, setSelected] = React.useState(segments[0]?.index ?? 0);
@@ -138,18 +142,26 @@ export function VideoStudio({
     setVoice(useVoice);
     setError('');
     setVoiceBusy('Preparing the voice…');
+    setVoiceSince(Date.now());
+    setVoiceDone(false);
+    const title = busyTitle('Recording…');
+    let result = '';
     audioRef.current?.pause();
     cancelVoiceRef.current = false;
     try {
       const n = await narrate(segments, useVoice, setVoiceBusy, () => cancelVoiceRef.current);
       if (n) {
         setNarration(n);
+        setVoiceDone(true);
+        result = 'Narration ready';
         onDurations(n.segments.map((s) => ({ index: s.index, seconds: s.seconds })));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Narration failed. Try again.');
+      result = 'Narration stopped';
     } finally {
       setVoiceBusy('');
+      title(result);
     }
   }
 
@@ -258,6 +270,16 @@ export function VideoStudio({
         </p>
       ) : null}
 
+      {voiceBusy ? (
+        <BusyLantern message={voiceBusy} since={voiceSince} note="The voice is made in your browser, so keep this open.">
+          <button type="button" className="qs-payoff__again" onClick={() => { cancelVoiceRef.current = true; }}>
+            Cancel
+          </button>
+        </BusyLantern>
+      ) : voiceDone ? (
+        <ReadyNote>Your narration is ready. Press Play to hear it with your clips.</ReadyNote>
+      ) : null}
+
       <div className="qs-video__stage">
         <canvas
           ref={canvasRef}
@@ -271,13 +293,9 @@ export function VideoStudio({
             <p className="qs-quiethint">
               {tooLong
                 ? `${totalWords} words is over the ${QS_NARRATE_MAX}-word narration limit. Map a shorter cut to make a video.`
-                : voiceBusy || 'The voice sets the timing, so it comes first.'}
+                : voiceBusy ? 'Recording the voice…' : 'The voice sets the timing, so it comes first.'}
             </p>
-            {voiceBusy ? (
-              <button type="button" className="qs-payoff__again" onClick={() => { cancelVoiceRef.current = true; }}>
-                Cancel
-              </button>
-            ) : (
+            {voiceBusy ? null : (
               <button type="button" className="qs-payoff__again" disabled={tooLong || !plan.scenes.length} onClick={() => void speak(voice)}>
                 <Icon name="mic" size={13} />
                 Narrate it
@@ -318,7 +336,6 @@ export function VideoStudio({
           Text on the video
         </label>
         <span style={{ flex: 1 }} />
-        {narration && voiceBusy ? <span className="qs-quiethint">{voiceBusy}</span> : null}
         {exporting ? (
           <>
             <span className="qs-quiethint" role="status">

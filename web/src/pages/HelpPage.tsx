@@ -40,7 +40,7 @@ const SHOWCASE_SHOTS: ShowcaseShot[] = [
   {
     id: 'promote',
     title: 'Promote — Trailer Shot List',
-    caption: 'Stream timed scene cards with mood badges, editable stock search chips, Thumbnail Studio, and Narrate.',
+    caption: 'Timed scenes with real clips under each one. Click any search box to see its clips, and choose while later scenes arrive.',
     src: '/assets/showcase/qs_shot_promote.png',
     aspect: 'card',
     studio: 'promote',
@@ -114,7 +114,8 @@ const STUDIO_GUIDES: Array<{
     inputs: 'One feeling, such as trust or loss, plus optional notes on your style',
     outputs: 'A script of 800 to 1,000 words, with the evidence behind it',
     steps: [
-      'Pick a feeling or type your own, then choose Research and write. It takes a minute or two.',
+      'Pick a feeling or type your own, then choose Research and write. It usually takes one to three minutes.',
+      'A lit lantern lists each step as it finishes. Keep the tab open; you can use the rest of the site meanwhile, and the flame in the menu stays lit until the draft is ready.',
       'Ask for changes, select lines to rewrite only those, or edit by hand. Your last 200 versions are kept.',
       'Finalize when it is right, then choose Make the video to find scenes, record a voice and download the MP4.',
     ],
@@ -123,14 +124,14 @@ const STUDIO_GUIDES: Array<{
     id: 'promote',
     num: '04',
     title: 'Promote',
-    summary: 'Converts chapters or scripts into timed shot lists, thumbnails, and cadence audio.',
+    summary: 'Turns a script into timed scenes with clips, a thumbnail, a narration and a finished video.',
     inputs: 'Script or excerpt (100+ words) or uploaded document + orientation preference',
-    outputs: 'Streamed shot cards with editable search chips, 1280×720 PNG thumbnails, and WAV audio',
+    outputs: 'Scenes with clips you choose, 1280×720 PNG thumbnails, WAV narration and an MP4 video',
     steps: [
       'Paste your teaser script or extract text from a document.',
-      'Stream scene cards with mood tags, timing estimates, and editable stock search chips.',
-      'Click any search box under a scene to see its clips. Clips are 30 seconds or less unless you choose Any length.',
-      'Open Thumbnail Studio to drag/resize cover art, Narrate Studio to export WAV timing tracks, or Make video to turn your chosen clips, the narration and the text into one MP4.',
+      'Scenes appear one part at a time. Start choosing right away: your clips and searches stay put while the rest arrive.',
+      'Click any search box under a scene to see its clips, or type your own search. Clips are 30 seconds or less unless you choose Any length.',
+      'Open Thumbnail Studio to drag/resize cover art, Narrate to record a voice in your browser (a green note tells you when it is ready), or Make video to turn your chosen clips, the narration and the text into one MP4.',
     ],
   },
   {
@@ -155,6 +156,13 @@ const API_EXAMPLES = [
     path: '/api/health',
     desc: 'Verify server status, the active AI provider, the running build, and registered studios.',
     curl: 'curl -s http://localhost:8000/api/health',
+  },
+  {
+    service: 'Allowance',
+    method: 'GET',
+    path: '/api/allowance',
+    desc: 'See what you and the site have left. Asking uses nothing up.',
+    curl: 'curl -s http://localhost:8000/api/allowance',
   },
   {
     service: 'Format',

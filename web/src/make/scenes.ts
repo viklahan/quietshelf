@@ -18,14 +18,17 @@ function renumber(cards: ShotListCard[]): ShotListCard[] {
   return cards.map((c, i) => (c.index === i + 1 ? c : { ...c, index: i + 1 }));
 }
 
-/** Clips already picked travel with their scene text when the list is rebuilt. */
+/** Clips already picked, and searches the writer changed, travel with their scene text when the list is rebuilt. */
 function carryPicks(cards: ShotListCard[], prev: ShotListCard[]): ShotListCard[] {
-  const left = prev.filter((p) => p.clip);
+  const left = prev.filter((p) => p.clip || p.edited);
   return cards.map((c) => {
     const at = left.findIndex((p) => p.excerpt === c.excerpt);
     if (at === -1) return c;
     const [hit] = left.splice(at, 1);
-    return { ...c, clip: hit.clip };
+    const kept = { ...c };
+    if (hit.clip) kept.clip = hit.clip;
+    if (hit.edited) Object.assign(kept, { terms: hit.terms, edited: true });
+    return kept;
   });
 }
 
@@ -43,6 +46,32 @@ export function orderChunks(
     else pending += 1;
   }
   return { cards: renumber(carryPicks(out, prev)), pending };
+}
+
+/** One steady name per scene. Numbers shift while scenes are still arriving, and a
+ *  scene whose key changed would lose its open clips and the box being typed in. */
+export function sceneKeys(scenes: ShotListCard[]): string[] {
+  const seen = new Map<string, number>();
+  return scenes.map((c) => {
+    const n = (seen.get(c.excerpt) || 0) + 1;
+    seen.set(c.excerpt, n);
+    return `${n}:${c.excerpt}`;
+  });
+}
+
+/** Ticks are stored by scene number; move them along when the numbers shift. */
+export function followFound(
+  before: ShotListCard[],
+  found: Record<number, boolean>,
+  after: ShotListCard[]
+): Record<number, boolean> {
+  const keys = sceneKeys(before);
+  const ticked = new Map(before.map((c, i) => [keys[i], !!found[c.index]]));
+  const out: Record<number, boolean> = {};
+  sceneKeys(after).forEach((k, i) => {
+    if (ticked.get(k)) out[after[i].index] = true;
+  });
+  return out;
 }
 
 /** Which stretches to send back for mapping: each run of placeholder scenes, grown

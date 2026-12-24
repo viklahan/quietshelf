@@ -10,7 +10,7 @@ import logging
 
 import groq as groq_sdk
 
-from app import config
+from app import allowance, config
 from app.providers.base import (
     Provider,
     ProviderConfigError,
@@ -45,6 +45,9 @@ class GroqProvider(Provider):
             api_key=config.groq_api_key(),
             timeout=config.LLM_TIMEOUT_SECONDS,
             max_retries=0,
+            http_client=groq_sdk.DefaultHttpxClient(
+                event_hooks={"response": [allowance.groq_answered]}
+            ),
         )
 
         primary = config.model_name("groq")

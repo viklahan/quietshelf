@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import { Lantern } from '../components/SharedUi';
+import { AllowanceMeter } from '../components/AllowanceMeter';
 import * as api from '../api';
 import type { TabId } from '../types';
 
@@ -243,8 +244,8 @@ export function AboutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       <p className="qs-note" style={{ marginTop: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
         <Icon name="circle-alert" size={16} />
         <span>
-          Blurb, Promote, and Story Map run on a free AI tier with a daily request cap that resets
-          every 24 hours. If it runs dry, just wait for the reset. Self-hosting{' '}
+          Blurb, Promote, Story Map and Scout use outside AI services, and each one has limits. If
+          one runs dry, wait for it to start again. Self-hosting{' '}
           <a
             className="qs-casting__link"
             href="https://github.com/viklahan/quietshelf"
@@ -257,6 +258,8 @@ export function AboutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           AI at all and always works.
         </span>
       </p>
+
+      <AllowanceMeter />
 
       <div className="qs-doors">
         <AboutRow

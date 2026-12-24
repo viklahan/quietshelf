@@ -1,6 +1,7 @@
 // The desk lives outside React: a draft takes a minute or two, and leaving the
 // tab must neither cancel it nor lose what comes back.
 import * as api from './api';
+import { busyTitle } from './busyTitle';
 import {
   addVersion, currentVersion, DESK_KEY, hasEdits, keepEdits, loadDesk, mergeVersions, saveDesk,
   type ScoutAngle, type ScoutDesk, type ScoutResearch,
@@ -10,11 +11,12 @@ export interface ScoutState {
   desk: ScoutDesk;
   busy: string; // what is happening now, '' when idle
   since: number; // when this job started
+  steps: string[]; // what this job has finished so far
   error: string;
   unsaved: boolean;
 }
 
-let state: ScoutState = { desk: loadDesk(window.localStorage), busy: '', since: 0, error: '', unsaved: false };
+let state: ScoutState = { desk: loadDesk(window.localStorage), busy: '', since: 0, steps: [], error: '', unsaved: false };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<ScoutState>) {
@@ -46,33 +48,15 @@ export function subscribe(l: () => void) {
 }
 export const updateDesk = (fn: (d: ScoutDesk) => ScoutDesk) => set({ desk: fn(state.desk) });
 
-const progress = (busy: string) => set({ busy });
-
-const usual = document.title;
-
-/** Say so in the browser tab, for a writer who went elsewhere meanwhile. The
- * result stays there until they come back to this tab. */
-function watchTitle(): (result: string) => void {
-  document.title = 'Writing… · Quiet Shelf';
-  return (result) => {
-    if (!document.hidden) {
-      document.title = usual;
-      return;
-    }
-    document.title = `${result} · Quiet Shelf`;
-    const back = () => {
-      if (document.hidden) return;
-      document.removeEventListener('visibilitychange', back);
-      if (!state.busy) document.title = usual;
-    };
-    document.addEventListener('visibilitychange', back);
-  };
-}
+const progress = (busy: string) => {
+  if (busy === state.busy) return;
+  set({ busy, steps: [...state.steps, state.busy.replace(/…$/, '')] });
+};
 
 async function run(first: string, job: () => Promise<void>) {
   if (state.busy) return;
-  set({ busy: first, since: Date.now(), error: '' });
-  const title = watchTitle();
+  set({ busy: first, since: Date.now(), steps: [], error: '' });
+  const title = busyTitle('Writing…');
   try {
     await job();
   } catch (e) {

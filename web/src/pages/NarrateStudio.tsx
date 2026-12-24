@@ -2,6 +2,9 @@ import React from 'react';
 import { Icon } from '../components/DesignSystem';
 import type { ShotListCard } from '../types';
 import type { TimedWord } from '../readAlong';
+import { busyTitle } from '../busyTitle';
+import { BusyLantern, ReadyNote } from '../components/SharedUi';
+import { clock } from '../videoPlan';
 import { ReadAlongSegment, useReadAlong } from '../components/ReadAlong';
 import {
   QS_NARRATE_MAX,
@@ -45,6 +48,7 @@ export function NarrateStudio({
   const [clips, setClips] = React.useState<NarrateClip[]>([]);
   const [fullUrl, setFullUrl] = React.useState('');
   const [engine, setEngine] = React.useState('');
+  const [since, setSince] = React.useState(0);
   const cancelRef = React.useRef(false);
   const audioElsRef = React.useRef<Array<HTMLAudioElement | null>>([]);
   const urlsRef = React.useRef<string[]>([]);
@@ -113,6 +117,9 @@ export function NarrateStudio({
     const useVoice = typeof voiceArg === 'string' ? voiceArg : voice;
     setError('');
     cancelRef.current = false;
+    setSince(Date.now());
+    const title = busyTitle('Recording…');
+    let result = '';
     try {
       const w = getWorker();
       setPhase(w.__loaded ? 'generating' : 'loading');
@@ -125,10 +132,14 @@ export function NarrateStudio({
       }
       setEngine(engineLabel(await ensureLoaded(w, setProgress)));
       present(n);
+      result = 'Narration ready';
       onDurations?.(n.segments.map((seg) => ({ index: seg.index, seconds: seg.seconds })));
     } catch (e) {
+      result = 'Narration stopped';
       setPhase('error');
       setError(e instanceof Error ? e.message : 'Narration failed — try again.');
+    } finally {
+      title(result);
     }
   }
 
@@ -208,6 +219,30 @@ export function NarrateStudio({
         </p>
       ) : null}
 
+      {busy ? (
+        <BusyLantern
+          message={progress || 'Recording your narration…'}
+          since={since}
+          note="The voice is made in your browser, so keep this open."
+        >
+          <button
+            type="button"
+            className="qs-payoff__again"
+            onClick={() => {
+              cancelRef.current = true;
+              setProgress('Stopping after this scene…');
+            }}
+          >
+            Cancel
+          </button>
+        </BusyLantern>
+      ) : phase === 'done' ? (
+        <ReadyNote>
+          Your narration is ready · {clock(clips.reduce((t, c) => Math.max(t, c.offset + c.seconds), 0))} long. Play or
+          download it below.
+        </ReadyNote>
+      ) : null}
+
       <div className="qs-readalong" aria-label="Your story">
         {timeline.length
           ? segments.map((seg) => (
@@ -235,28 +270,8 @@ export function NarrateStudio({
             disabled={busy || overCap || !segments.length}
           >
             <Icon name="mic" size={13} />
-            {busy ? progress || 'Working…' : 'Generate narration'}
+            {busy ? 'Recording…' : 'Generate narration'}
           </button>
-          {busy ? (
-            <span className="qs-wave" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-              <span />
-            </span>
-          ) : null}
-          {busy ? (
-            <button
-              type="button"
-              className="qs-payoff__again"
-              onClick={() => {
-                cancelRef.current = true;
-              }}
-            >
-              Cancel
-            </button>
-          ) : null}
         </div>
       ) : (
         <div>

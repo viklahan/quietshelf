@@ -4,6 +4,7 @@ import { safeHttpUrl } from '../safeUrl';
 import { cacheKey, getClips, putClips, whenReady } from '../make/footageCache';
 import type { FootageClip } from '../types';
 import { Icon } from './DesignSystem';
+import { Flame } from './SharedUi';
 
 const SHOWN = 3;
 const TYPING_PAUSE_MS = 600;
@@ -135,6 +136,12 @@ export function FootagePicks({
               Remove
             </button>
           ) : null}
+        </p>
+      ) : null}
+      {query && !error ? (
+        <p className="qs-footage__for" role="status">
+          {busy ? <Flame /> : null}
+          {busy ? 'Finding clips for' : 'Clips for'} “{query}”
         </p>
       ) : null}
       {error ? (

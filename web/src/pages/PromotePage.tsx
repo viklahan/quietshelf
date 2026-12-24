@@ -7,6 +7,7 @@ import {
   mapFitsText,
   useKeptDraft,
   Flame,
+  Lantern,
 } from '../components/SharedUi';
 import { FootagePicks } from '../components/FootagePicks';
 import { ThumbnailStudio } from './ThumbnailStudio';
@@ -16,6 +17,7 @@ import * as api from '../api';
 import { cleanCastings, safeHttpUrl } from '../safeUrl';
 import { CLIP_LENGTHS } from '../videoOptions';
 import { pexelsOrientation, toCard } from '../make/cards';
+import { followFound, orderChunks, sceneKeys } from '../make/scenes';
 import type { DisplayCard, FootageClip, ShotListCard } from '../types';
 
 const QS_MIN_WORDS = 100;
@@ -176,6 +178,12 @@ export function PromotePage() {
   const [detectedTitle, setDetectedTitle] = React.useState('');
   const [exportOpen, setExportOpen] = React.useState(false);
 
+  // What is on screen now, for scenes that arrive after the writer started choosing.
+  const segsRef = React.useRef(segs);
+  segsRef.current = segs;
+  const foundRef = React.useRef(found);
+  foundRef.current = found;
+
   const streamCleanupRef = React.useRef<(() => void) | null>(null);
   const chunkBufferRef = React.useRef<Record<number, ShotListCard[]>>({});
   const fileRef = React.useRef<HTMLInputElement | null>(null);
@@ -303,6 +311,8 @@ export function PromotePage() {
     setError('');
     setFound({});
     setSegs([]);
+    segsRef.current = [];
+    foundRef.current = {};
     setGroundedBy(null);
     setTotalChunks(0);
     setDoneChunks(0);
@@ -328,29 +338,29 @@ export function PromotePage() {
         }
         chunkBufferRef.current[chunkIndex] = newSegs.map(toCard);
         const buffer = chunkBufferRef.current;
+        const before = segsRef.current.filter(isRealCard);
+        const { cards } = orderChunks(buffer, total, before);
+        const nextFound = followFound(before, foundRef.current, cards);
         const ordered: DisplayCard[] = [];
         const limit = total || Object.keys(buffer).length;
+        let at = 0;
         for (let k = 0; k < limit; k++) {
-          if (buffer[k]) buffer[k].forEach((c) => ordered.push(c));
-          else ordered.push({ pending: true, chunkIndex: k, index: `pending-${k}` });
+          if (buffer[k]) {
+            ordered.push(...cards.slice(at, at + buffer[k].length));
+            at += buffer[k].length;
+          } else ordered.push({ pending: true, chunkIndex: k, index: `pending-${k}` });
         }
-        let placed = 0;
-        ordered.forEach((c) => {
-          if (isRealCard(c)) {
-            placed += 1;
-            c.index = placed;
-          }
-        });
-        setSegs((prev) => {
-          if (prev.length === 0 && ordered.length > 0) setPhase('done');
-          return ordered;
-        });
+        if (ordered.length > 0) setPhase('done');
+        segsRef.current = ordered;
+        foundRef.current = nextFound;
+        setSegs(ordered);
+        setFound(nextFound);
         saveLastResult({
-          segs: ordered.filter(isRealCard),
+          segs: cards,
           groundedBy: grounding
             ? { n: grounding.characters.length, fabricated: !!grounding.fabricated }
             : null,
-          found: {},
+          found: nextFound,
         });
       },
       onDone(title) {
@@ -365,13 +375,14 @@ export function PromotePage() {
         setDoneChunks(0);
       },
       onError(msg) {
-        const received = Object.values(chunkBufferRef.current).flat();
+        // chunkBufferRef.current says whether anything arrived; the screen holds it, picks included.
+        const received = Object.keys(chunkBufferRef.current).length ? segsRef.current.filter(isRealCard) : [];
         setTotalChunks(0);
         setDoneChunks(0);
         if (received.length) {
           // Keep what already arrived; the coverage line then reads
           // "⚠️ incomplete" and New piece re-runs the whole script.
-          setSegs(received.map((c, i) => ({ ...c, index: i + 1 })));
+          setSegs(received);
           setError(
             `${msg || 'Mapping stopped early.'} The cards below are what arrived; the rest of the piece wasn't mapped.`,
           );
@@ -407,7 +418,7 @@ export function PromotePage() {
     setSegs((prev) => {
       const next = prev.map((s, i) => {
         if (i !== cardIdx || !isRealCard(s)) return s;
-        return { ...s, terms: s.terms.map((t, j) => (j === termIdx ? value : t)) };
+        return { ...s, edited: true, terms: s.terms.map((t, j) => (j === termIdx ? value : t)) };
       });
       saveLastResult({ segs: next.filter(isRealCard), groundedBy, found });
       return next;
@@ -632,9 +643,7 @@ export function PromotePage() {
     return (
       <div className="qs-page">
         <div className="qs-mapprogress">
-          <div className="qs-mapprogress__film" aria-hidden="true">
-            <Icon name="film" size={44} />
-          </div>
+          <Lantern />
           <p className="qs-mapprogress__title">Mapping your footage</p>
           <p className="qs-mapprogress__label">{barLabel}</p>
           <div
@@ -703,6 +712,7 @@ export function PromotePage() {
 
   if (phase === 'done') {
     const isLoading = totalChunks > 0 && doneChunks < totalChunks;
+    const keys = sceneKeys(realSegs);
     const currentSite = QS_VIDEO_SITES.find((x) => x.id === videoSite) || QS_VIDEO_SITES[0];
     return (
       <div className="qs-page">
@@ -738,9 +748,10 @@ export function PromotePage() {
               ) : null}
             </span>
           ) : null}
+          {isLoading ? <Flame /> : null}
           {isLoading ? (
             <span className="qs-quiethint" style={{ marginLeft: 'var(--space-3)' }}>
-              — mapping segment {doneChunks} of {totalChunks}…
+              — still finding scenes, {doneChunks} of {totalChunks} parts done. Choose clips and search meanwhile.
             </span>
           ) : null}
           <span style={{ flex: 1 }} />
@@ -873,9 +884,10 @@ export function PromotePage() {
 
         <div className="qs-board" style={{ marginTop: 'var(--space-6)' }}>
           {segs.map((s, idx) => {
+            const key = isRealCard(s) ? keys[realSegs.indexOf(s)] : s.index;
             if (!isRealCard(s)) {
               return (
-                <div className="qs-deal" key={s.index}>
+                <div className="qs-deal" key={key}>
                   <div className="qs-deal--pending" aria-busy="true" aria-live="polite">
                     <Flame />
                     <span className="qs-quiethint">Mapping this part of your story…</span>
@@ -886,7 +898,7 @@ export function PromotePage() {
             const at = searchAt[s.excerpt] || 0;
             const search = s.terms[at] ?? s.terms[0];
             return (
-              <div className="qs-deal" key={s.index} style={{ animationDelay: `${idx * 60}ms` }}>
+              <div className="qs-deal" key={key} style={{ animationDelay: `${idx * 60}ms` }}>
                 <ManuscriptCard
                   index={s.index}
                   startTime={s.startTime}
@@ -920,7 +932,7 @@ export function PromotePage() {
                       maxSeconds={maxClip}
                       searchUrl={currentSite.url(search, orientationParam(orientation))}
                       selected={s.clip}
-                      onPick={isLoading || remapBusy ? undefined : (clip) => pickClip(s.index, clip)}
+                      onPick={remapBusy ? undefined : (clip) => pickClip(s.index, clip)}
                     />
                   ) : s.terms.length ? (
                     <a
