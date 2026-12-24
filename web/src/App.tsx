@@ -68,6 +68,7 @@ export function App() {
       .catch(() => {});
   }, []);
 
+  const [toFeedback, setToFeedback] = React.useState(0); // times "Send feedback" was clicked
   const counting = !!health?.counts_visits;
   React.useEffect(() => {
     if (!counting) return undefined;
@@ -96,6 +97,7 @@ export function App() {
       if (nextTab === tab) return;
       window.history.pushState({ tab: nextTab }, '', `#${nextTab}`);
       setTab(nextTab);
+      setToFeedback(0);
       window.scrollTo({ top: 0 });
     },
     [tab],
@@ -106,6 +108,7 @@ export function App() {
 
     function onPop(e: PopStateEvent) {
       const stateTab = (e.state && (e.state as { tab?: TabId }).tab) || tabFromLocation();
+      setToFeedback(0);
       setTab(QS_VALID_TABS.includes(stateTab) ? stateTab : 'home');
       window.scrollTo({ top: 0 });
     }
@@ -125,7 +128,7 @@ export function App() {
   else if (tab === 'scout') view = <ScoutPage onNavigate={navigateTo} />;
   else if (tab === 'help') {
     view = <HelpPage onNavigate={navigateTo} onStartTour={() => setTourOpen(true)} />;
-  } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} countsVisits={counting} />;
+  } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} countsVisits={counting} toFeedback={toFeedback} />;
 
   return (
     <div className="qs-app">
@@ -169,6 +172,7 @@ export function App() {
             onClick={() => navigateTo('help')}
             aria-current={tab === 'help' ? 'page' : undefined}
           >
+            <Icon name="help-circle" size={15} className="qs-nav__ico qs-nav__ico--compact" />
             <span>Help</span>
           </button>
           <button
@@ -178,6 +182,7 @@ export function App() {
             aria-current={tab === 'about' ? 'page' : undefined}
             style={{ opacity: 0.78 }}
           >
+            <Icon name="info" size={15} className="qs-nav__ico qs-nav__ico--compact" />
             <span>About</span>
           </button>
           <span className="qs-nav__sep" aria-hidden="true" />
@@ -196,6 +201,18 @@ export function App() {
       <main className="qs-main" key={tab}>
         <ErrorBoundary>{view}</ErrorBoundary>
       </main>
+      <div className="qs-foot">
+        <button
+          type="button"
+          className="qs-foot__link"
+          onClick={() => {
+            navigateTo('about');
+            setToFeedback((n) => n + 1);
+          }}
+        >
+          Send feedback
+        </button>
+      </div>
       {build && (
         <footer
           className="qs-build"

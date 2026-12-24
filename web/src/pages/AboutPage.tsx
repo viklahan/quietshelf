@@ -83,7 +83,26 @@ function BookShelf({ lanternState }: { lanternState: 'dim' | 'lit' | 'roar' }) {
   );
 }
 
-function FeedbackBox() {
+function FeedbackBox({ asked }: { asked: number }) {
+  const box = React.useRef<HTMLTextAreaElement>(null);
+  React.useEffect(() => {
+    if (!asked) return undefined;
+    const show = () => box.current?.scrollIntoView({ block: 'center' });
+    show();
+    box.current?.focus({ preventScroll: true });
+    // Parts above the box are still loading and push it down: stay on it until they settle.
+    const watch = new ResizeObserver(show);
+    watch.observe(document.body);
+    const stop = () => watch.disconnect();
+    const timer = window.setTimeout(stop, 3000);
+    const hands = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    hands.forEach((h) => window.addEventListener(h, stop, { once: true, passive: true }));
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      hands.forEach((h) => window.removeEventListener(h, stop));
+    };
+  }, [asked]);
   const [msg, setMsg] = React.useState('');
   const [state, setState] = React.useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
 
@@ -102,6 +121,9 @@ function FeedbackBox() {
   return (
     <div>
       <textarea
+        ref={box}
+        aria-label="Your feedback"
+        maxLength={4000}
         value={msg}
         onChange={(e) => {
           setMsg(e.target.value);
@@ -185,7 +207,7 @@ function AboutRow({
   );
 }
 
-export function AboutPage({ onNavigate, countsVisits }: { onNavigate: (tab: TabId) => void; countsVisits: boolean }) {
+export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate: (tab: TabId) => void; countsVisits: boolean; toFeedback: number }) {
   const [lanternState, setLanternState] = React.useState<'dim' | 'lit' | 'roar'>(getLanternState);
   const [showThanks, setShowThanks] = React.useState(false);
 
@@ -261,7 +283,6 @@ export function AboutPage({ onNavigate, countsVisits }: { onNavigate: (tab: TabI
       </p>
 
       <AllowanceMeter />
-      {countsVisits ? <VisitorPanel /> : null}
 
       <div className="qs-doors">
         <AboutRow
@@ -311,7 +332,9 @@ export function AboutPage({ onNavigate, countsVisits }: { onNavigate: (tab: TabI
       <p className="qs-lead" style={{ marginTop: 'var(--space-10)' }}>
         Got a suggestion, or found something broken?
       </p>
-      <FeedbackBox />
+      <FeedbackBox asked={toFeedback} />
+
+      {countsVisits ? <div style={{ marginTop: 'var(--space-16)' }}><VisitorPanel /></div> : null}
     </div>
   );
 }

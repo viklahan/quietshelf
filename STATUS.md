@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.16.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.17.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,19 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.16.0: the five studios stand on the landing page's shelf (built 2026-12-24, not deployed)
+## 1.17.0: ready for a feedback freeze (built 2026-12-24, not deployed)
+
+- V: Visits moves below "Got a suggestion", then the build is frozen for a day or so.
+- Under about 980px the menu ran off the edge, and on phones Help and About had no icon
+  or text at all, so the feedback box could not be found. Tabs now get their own row.
+- "Send feedback" at the foot of every page; the owner's part of About lists what came in.
+- Messages sent at the same moment could overwrite each other (seen on Windows); now locked.
+- Installable as an app: manifest and icons only. No service worker on purpose: it can pin
+  people to an old build, which is the wrong risk just before a freeze.
+- Shared links have a picture (`web/public/assets/share.png`). Anton is served from here:
+  Help said no outside font requests, and Google Fonts was still being asked for it.
+
+## 1.16.0: the five studios stand on the landing page's shelf (deployed 2026-12-24)
 
 - V asked for cards linking to each service on the empty shelf. They reuse the globe's own
   names, icons, colours and lines, in the order of the tabs. Stacked under 860px.
@@ -790,10 +802,7 @@ pytest can run it under Node.
   `ACCESS_CODE` line — so the check is bypassed entirely. **The site is open**,
   protected only by the hourly rate limiter and obscurity. Accepted for now.
   Building the frontend prompt + storage + header is the task before going wide.
-- **No admin view for feedback.** Read `feedback.jsonl` on the server directly.
-  Nothing notifies you. Planned: a
-  `GET /api/feedback` route gated by an `ADMIN_CODE` in `.env` (404s when
-  unset, so self-hosters never expose a door they didn't configure).
+- **Nothing notifies V of new feedback.** It shows on About with the owner code.
 - **Format:** an uploaded file does not survive a page refresh.
 - **Blurb:** the generated result does not survive refresh (Promote and Story
   Map now do).

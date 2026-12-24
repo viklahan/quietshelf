@@ -510,3 +510,11 @@ export async function visits(code: string): Promise<Visits> {
   if (!resp.ok) throw await friendlyError(resp, 'Could not load the visits just now.');
   return (await resp.json()) as Visits;
 }
+
+export interface Feedback { ts: string; message: string }
+
+export async function feedbackReceived(code: string): Promise<Feedback[]> {
+  const resp = await apiFetch('/api/feedback', { headers: ownerHeader(code) });
+  if (!resp.ok) throw await friendlyError(resp, 'Could not load the feedback just now.');
+  return ((await resp.json()) as { feedback: Feedback[] }).feedback;
+}

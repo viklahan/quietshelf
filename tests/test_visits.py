@@ -113,3 +113,33 @@ def test_places_come_from_the_local_file(site, monkeypatch):
     s = seen(site)
     assert s["knows_places"] and sorted(c["name"] for c in s["countries"]) == ["", "United States"]
     assert "California" in [v["region"] for v in s["recent"]]
+
+
+def test_feedback_is_read_by_the_owner_only_newest_first(site, monkeypatch, tmp_path):
+    from app import main
+    monkeypatch.setattr(main, "FEEDBACK_FILE", tmp_path / "feedback.jsonl")
+    ask = {"x-owner-code": CODE}
+    assert site.get("/api/feedback", headers=ask).json() == {"feedback": []}
+    site.post("/api/feedback", json={"message": "first"})
+    with main.FEEDBACK_FILE.open("a", encoding="utf-8") as f:
+        f.write("half a li\n")
+    site.post("/api/feedback", json={"message": "second"})
+    assert [f["message"] for f in site.get("/api/feedback", headers=ask).json()["feedback"]] == ["second", "first"]
+    assert site.get("/api/feedback").status_code == 403
+
+
+def test_the_page_asks_no_one_else_for_fonts():
+    from pathlib import Path
+    web = Path(__file__).resolve().parents[1] / "web"
+    for f in (web / "index.html", web / "src" / "styles" / "index.css"):
+        assert "fonts.googleapis" not in f.read_text(encoding="utf-8") and "gstatic" not in f.read_text(encoding="utf-8")
+
+
+def test_messages_sent_at_the_same_moment_are_all_kept(client, monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app import main
+    monkeypatch.setattr(main, "FEEDBACK_FILE", tmp_path / "feedback.jsonl")
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(lambda i: main.submit_feedback(main.FeedbackIn(message=f"m{i}"), None), range(300)))
+    assert len(main.FEEDBACK_FILE.read_text(encoding="utf-8").splitlines()) == 300

@@ -34,12 +34,14 @@ export function VisitorPanel() {
   const [asking, setAsking] = React.useState(false);
   const [data, setData] = React.useState<api.Visits | null>(null);
   const [error, setError] = React.useState('');
+  const [said, setSaid] = React.useState<api.Feedback[] | null>(null);
 
   React.useEffect(() => {
     if (!code) return undefined;
     let gone = false;
     const load = () => {
       if (document.hidden) return;
+      api.feedbackReceived(code).then((f) => { if (!gone) setSaid(f); }).catch(() => {});
       api.visits(code).then((d) => {
         if (gone) return;
         api.setOwnerCode(code);
@@ -70,6 +72,7 @@ export function VisitorPanel() {
     api.setOwnerCode('');
     setCode('');
     setData(null);
+    setSaid(null);
     setError('');
     setAsking(false);
   };
@@ -107,6 +110,21 @@ export function VisitorPanel() {
             <Tally title="What they opened" rows={data.tabs.map((t) => ({ ...t, name: TAB_NAMES[t.name] || t.name }))} empty="Nothing yet." />
             <Tally title="Sites that sent them" rows={data.sources} empty="None yet: people typed the address or the link didn’t say." />
           </div>
+          {said ? (
+            <>
+              <h3 className="qs-kicker">What people told you ({said.length})</h3>
+              {said.length ? (
+                <ul className="qs-visits__recent">
+                  {said.map((f, i) => (
+                    <li key={`${f.ts}-${i}`}>
+                      <p className="qs-visits__said">{f.message}</p>
+                      <p className="qs-left__note">{time(Date.parse(f.ts) / 1000)}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="qs-left__note">Nothing yet.</p>}
+            </>
+          ) : null}
           <h3 className="qs-kicker">Latest visitors</h3>
           {data.recent.length ? (
             <ul className="qs-visits__recent">

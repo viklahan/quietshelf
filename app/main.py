@@ -6,6 +6,7 @@ import logging
 import datetime
 import json
 import sqlite3
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator, Literal
@@ -129,6 +130,7 @@ def visits_seen(_: None = Depends(require_owner)) -> JSONResponse:
 
 
 FEEDBACK_FILE = Path(__file__).resolve().parent.parent / "feedback.jsonl"
+_feedback_lock = threading.Lock()  # two messages at once must not write over each other
 
 
 class FeedbackIn(BaseModel):
@@ -142,12 +144,31 @@ def submit_feedback(body: FeedbackIn, _: None = Depends(guard)) -> dict:
     running the server reads. Same access guard as the four tools."""
     entry = {"ts": datetime.datetime.utcnow().isoformat() + "Z", "message": body.message.strip()}
     try:
-        with FEEDBACK_FILE.open("a", encoding="utf-8") as f:
+        with _feedback_lock, FEEDBACK_FILE.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
     except OSError:
         logger.exception("feedback_write_failed")
         raise HTTPException(status_code=500, detail="Couldn't save that just now.")
     return {"ok": True}
+
+
+@app.get("/api/feedback")
+def read_feedback(_: None = Depends(require_owner)) -> JSONResponse:
+    """The latest messages, newest first, for the owner's part of About."""
+    found = []
+    try:
+        lines = FEEDBACK_FILE.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        lines = []
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+            found.append({"ts": str(entry["ts"]), "message": str(entry["message"])})
+        except (ValueError, KeyError, TypeError):
+            continue  # one bad line must not hide the rest
+        if len(found) == 200:
+            break
+    return JSONResponse({"feedback": found}, headers={"Cache-Control": "no-store"})
 
 
 if (WEB_DIST / "assets").is_dir():
