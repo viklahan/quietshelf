@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.21.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-25 (1.21.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,18 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.21.0: an Update button (not deployed yet)
+## 1.21.1: Scout's scripts stop sharing one mold (not deployed yet)
+
+- The first overnight run (2026-12-24, 11pm and 12:10am Pacific) wrote six scripts with the
+  best writer. They were good one at a time, but several shared the same turns, because the
+  "How it moves" steps in `writer.py` follow the outline of a single script.
+- Two steps changed: the listener's own explanation is said, then shown not to fit; and the
+  cost grows inside one exchange, instead of being announced. Not tried on a live writer yet.
+- The owner will supply more scripts over the next days. Rewrite "How it moves" from what
+  they have in common, in our own words. The scripts are private: never commit, publish or
+  send them to an AI service.
+
+## 1.21.0: an Update button (live since 2026-12-24)
 
 - "Check for updates" at the foot of every page clears downloaded files, then asks the server
   what it is serving. If that is newer, a bar offers Update, which clears again and reloads.

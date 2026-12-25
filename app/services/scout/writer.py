@@ -188,11 +188,14 @@ HOW IT MOVES
 1. A concrete moment that ought to feel a certain way. The first paragraph says the feeling
    out loud, by its own plain name, inside that moment.
 2. The small wrongness: it does not.
-3. The listener turns it on themselves.
+3. The listener turns it on themselves. Give them the explanation they have quietly settled
+   for, in the words they would use, and let the next thing that happens show it does not fit.
 4. It happens again, later, in the same places with the same people. Here, or in the next turn, come back to the words
    of the TITLE and open them up: what they seemed to mean, and what they turn out to hold.
    Give this real room. Use the title's words as a person would say them, never as "the title".
-5. It spreads into how they are with other people, and how that looks from outside.
+5. It costs more than it did: first a moment, then a habit, now somebody else. Show that in one
+   particular exchange, where the other person takes it the wrong way. Never announce that it
+   happens in other places too, and never step back to describe how the listener appears.
 6. One question that changes where they are looking.
 7. A new way to see it. No advice, no comfort, no summary. End on a quiet image that
    goes straight back to the opening: the same place or object, with one small thing changed.
