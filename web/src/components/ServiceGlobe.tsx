@@ -757,12 +757,17 @@ interface LabelProjection {
   depthOpacity: number;
 }
 
+// People who ask their device for less motion get the same globe, holding still.
+const wantsStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const mountRef = React.useRef<HTMLDivElement | null>(null);
   const [hoveredId, setHoveredId] = React.useState<TabId | null>(null);
   const [atlasTheme, setAtlasTheme] = React.useState<AtlasThemeId>('parchment');
-  const [autoSpin, setAutoSpin] = React.useState<boolean>(true);
+  const [autoSpin, setAutoSpin] = React.useState<boolean>(() => !wantsStill());
   const [webglFallback, setWebglFallback] = React.useState<boolean>(false);
+  const [attempt, setAttempt] = React.useState(0); // each one builds the globe afresh
+  const no3d = React.useRef(false);
   const [labelPositions, setLabelPositions] = React.useState<Record<string, LabelProjection>>({});
 
   // Reactive config synced into Three.js loop via ref (zero WebGL re-mount)
@@ -796,18 +801,31 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Phones take the graphics memory back from apps in the background. The picture
+  // stands in, and the globe is built again: twice by itself, then on each return.
+  React.useEffect(() => {
+    if (!webglFallback || no3d.current) return undefined;
+    let timer = 0;
+    const retry = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      timer = window.setTimeout(() => {
+        setWebglFallback(false);
+        setAttempt((n) => n + 1);
+      }, 800);
+    };
+    if (attempt < 2) retry();
+    document.addEventListener('visibilitychange', retry);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', retry);
+    };
+  }, [webglFallback, attempt]);
+
   React.useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      setWebglFallback(true);
-      return;
-    }
+    const still = wantsStill();
 
     // Software WebGL detection strictly via GPU renderer string
     let isSoftwareGl = false;
@@ -815,6 +833,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       const probeCanvas = document.createElement('canvas');
       const gl = probeCanvas.getContext('webgl2');
       if (!gl) {
+        no3d.current = !attempt; // had it before? Then it may come back.
         setWebglFallback(true);
         return;
       }
@@ -847,10 +866,13 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     const camera = new THREE.PerspectiveCamera(fovFor(width / height), width / height, 0.1, 40);
     camera.position.set(0.45, 0.85, 6.95);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGl, powerPreference: 'high-performance' });
+    } catch {
+      setWebglFallback(true);
+      return;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -1030,10 +1052,6 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       setWebglFallback(true);
     }
 
-    function onContextRestored() {
-      setWebglFallback(false);
-    }
-
     const domEl = renderer.domElement;
     domEl.style.cursor = 'grab';
     domEl.addEventListener('pointerdown', onPointerDown);
@@ -1041,7 +1059,6 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     domEl.addEventListener('pointerleave', onPointerLeave);
     domEl.addEventListener('pointerup', onPointerUp);
     domEl.addEventListener('webglcontextlost', onContextLost);
-    domEl.addEventListener('webglcontextrestored', onContextRestored);
 
     let viewportW = width;
     let viewportH = height;
@@ -1149,7 +1166,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
         for (let v = 0; v < posAttr.count; v++) {
           const x = posAttr.getX(v);
           const distFromPole = Math.max(0, x - 0.01);
-          const flutter = Math.sin(phase - distFromPole * 15.0) * 0.024 * (distFromPole / 0.36);
+          const flutter = still ? 0 : Math.sin(phase - distFromPole * 15.0) * 0.024 * (distFromPole / 0.36);
           posAttr.setZ(v, entry.baseClothZ[v] + flutter);
         }
         posAttr.needsUpdate = true;
@@ -1223,7 +1240,6 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       domEl.removeEventListener('pointerleave', onPointerLeave);
       domEl.removeEventListener('pointerup', onPointerUp);
       domEl.removeEventListener('webglcontextlost', onContextLost);
-      domEl.removeEventListener('webglcontextrestored', onContextRestored);
 
       globeGeo.dispose();
       globeMat.dispose();
@@ -1241,7 +1257,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       envRT.dispose();
       renderer.dispose();
     };
-  }, []);
+  }, [attempt]);
 
   if (webglFallback) {
     return (

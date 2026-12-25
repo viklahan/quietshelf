@@ -7,6 +7,11 @@ function show(): void {
   document.title = labels.length ? `${labels[labels.length - 1]} · Quiet Shelf` : usual;
 }
 
+/** Is a long job running that a reload would throw away? */
+export function isBusy(): boolean {
+  return running.size > 0;
+}
+
 /** Call when a long job starts; call what it returns when the job ends. A result
  *  stays in the title only for someone looking at another tab, until they return. */
 export function busyTitle(label: string): (result?: string) => void {

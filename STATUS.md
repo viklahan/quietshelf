@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-24 (1.20.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-24 (1.21.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,20 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.21.0: an Update button (not deployed yet)
+
+- "Check for updates" at the foot of every page clears downloaded files, then asks the server
+  what it is serving. If that is newer, a bar offers Update, which clears again and reloads.
+- A page left open also checks when someone comes back to it and every 30 minutes. It never
+  reloads by itself, and Update refuses while Scout is writing or a voice is recording.
+- Newer = the page's script file or the build label differs (`web/src/update.ts`).
+- `/api/clear-cache` sends `Clear-Site-Data: "cache"`. Never add "storage": drafts, scripts
+  and recordings live there. There is still no service worker.
+- V saw the backup picture instead of the globe on a Samsung phone. Reduced motion now gets the
+  real globe, holding still; and a globe whose graphics memory the phone took back is rebuilt
+  (before, it could never return). Only a device with no 3D keeps the picture.
+- Pages opened before 1.21.0 have no button, so they need one ordinary reload first.
 
 ## 1.20.0: one scene, one metaphor, tighter lines (live 2026-12-24; 1.20.1 updates two starters)
 

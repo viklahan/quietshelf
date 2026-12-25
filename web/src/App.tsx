@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from './components/DesignSystem';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SpotlightTour } from './components/SpotlightTour';
+import { UpdateNotice } from './components/UpdateNotice';
 import { Flame } from './components/SharedUi';
 import { HomePage } from './pages/HomePage';
 import { FormatPage } from './pages/FormatPage';
@@ -218,6 +219,7 @@ export function App() {
         >
           Send feedback
         </button>
+        <UpdateNotice label={build?.build ?? ''} />
       </div>
       {build && (
         <footer

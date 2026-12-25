@@ -3025,6 +3025,12 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 /* Build stamp: what the server says is running (version · commit). */
 .qs-foot { text-align: center; padding-top: var(--space-5); }
 .qs-foot__link { background: none; border: 0; padding: 8px 12px; cursor: pointer; font-family: var(--font-body); font-size: var(--fs-small); color: var(--ember-400); text-decoration: underline; text-underline-offset: 3px; }
+.qs-foot__link:disabled { cursor: default; opacity: .6; }
+.qs-foot__note { margin: 4px 0 0; min-height: 1.5em; font-size: var(--fs-small); color: var(--text-muted); }
+.qs-update { position: fixed; z-index: 60; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; align-items: center; gap: var(--space-4) var(--space-5); padding: var(--space-4) var(--space-5); background: var(--surface-raised); border: 1px solid var(--ember-500); border-radius: var(--radius-md); box-shadow: var(--shadow-lifted); }
+.qs-update__text { margin: 0; font-size: var(--fs-small); color: var(--text-body); }
+.qs-update__acts { display: flex; flex: none; gap: var(--space-3); }
+@media (max-width: 600px) { .qs-update { width: calc(100vw - 32px); flex-direction: column; align-items: stretch; } }
 .qs-build {
   padding: 18px 24px 22px;
   text-align: center;

@@ -105,6 +105,13 @@ def health() -> dict:
     }
 
 
+@app.get("/api/clear-cache")
+def clear_cache() -> JSONResponse:
+    """The Update button: drop this site's downloaded files. Only ever "cache":
+    "storage" would erase the drafts and recordings people keep in their browser."""
+    return JSONResponse({"ok": True}, headers={"Clear-Site-Data": '"cache"', "Cache-Control": "no-store"})
+
+
 @app.get("/api/allowance")
 def allowance_left(request: Request, _: None = Depends(require_access)) -> dict:
     """Calls left, from what the services last told us. Makes no call itself."""
