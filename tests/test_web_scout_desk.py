@@ -64,13 +64,13 @@ def test_old_versions_say_their_feeling_in_the_label_or_leave_it_alone():
     assert r == ["Faith", "Trust", True]
 
 
-@pytest.mark.parametrize("n,ok", [(799, True), (1100, True), (1120, True), (1121, False), (0, False)])
+@pytest.mark.parametrize("n,ok", [(799, True), (1000, True), (1001, False), (0, False)])
 def test_only_too_long_or_empty_blocks_finalize(n, ok):
-    assert (_node(f"return m.finalizeBlock('', words({n}))") == "") is ok
+    assert (_node(f"return m.finalizeBlock(words({n}))") == "") is ok
 
 
-def test_the_title_counts_toward_the_video_makers_limit():
-    assert "Cut about 121 " in _node("return m.finalizeBlock('Two words', words(1119))")
+def test_the_limit_says_how_much_to_cut():
+    assert "Cut 42 " in _node("return m.finalizeBlock(words(1042))")
 
 
 def _sent(old: str):

@@ -7,7 +7,7 @@ import pytest
 
 from app import allowance, config
 from app.providers.base import ProviderError
-from app.services.scout import nightly, writer
+from app.services.scout import checks, nightly, writer
 from app.services.scout import router as scout_router
 
 BEST = "gemini-3.5-flash"
@@ -135,13 +135,30 @@ def test_each_script_is_told_what_the_others_are_about(night):
     assert told == [[], ["On trust: the trust coat"], ["On trust: the trust coat", "On loss: the loss coat"]]
 
 
-def test_starters_wait_under_the_nights_own_scripts(night, client):
+def test_the_reference_scripts_are_locked(night, client):
+    nightly.run(7, only_missing=True)
+    assert nightly.one("trust")["angle"]["title"] == "On trust"  # one from before the lock
     night.setattr(nightly, "BASICS", BASICS)
+    night.setattr(nightly, "write_one", lambda f: pytest.fail("wrote over a locked script"))
+    assert nightly.run(7, only_missing=False) == 0 and nightly.run(7, only_missing=True) == 0
     assert feelings() == list(nightly.FEELINGS)
-    for feeling in nightly.FEELINGS:
-        got = client.get(f"/api/scout/ready/{feeling}").json()
-        assert got["written_at"] == 0 and got["research"] is None and got["writer"] == ""
-        assert got["angle"]["contradiction"] in " ".join(got["script"].split()) and "*" not in got["script"]
-    nightly.run(1, only_missing=True)  # a starter doesn't fill the place
-    titles = [r["title"] for r in nightly.ready()]
-    assert titles[0] == "On trust" and titles[1] == "What Remains on the Chair"
+    got = client.get("/api/scout/ready/trust").json()
+    assert got["written_at"] == 0 and got["research"] is None and got["writer"] == ""
+    assert got["angle"]["title"] == "Waiting For Proof Before Letting Someone In"
+
+
+@pytest.mark.parametrize("feeling", nightly.FEELINGS)
+def test_every_reference_script_passes_the_checks_it_sets_the_bar_for(feeling):
+    got = nightly._basic(feeling)
+    others = [nightly._basic(f)["script"] for f in nightly.FEELINGS if f != feeling]
+    assert checks.check(got["script"], [], [], feeling, got["angle"]["title"]) == []
+    assert checks._shared_run(checks._tokens(got["script"]), others, 6) is None
+
+
+def test_a_feeling_without_a_reference_is_still_written_at_night(night, tmp_path):
+    (tmp_path / "some").mkdir()
+    (tmp_path / "some" / "joy.txt").write_text((BASICS / "joy.txt").read_text(encoding="utf-8"), encoding="utf-8")
+    night.setattr(nightly, "BASICS", tmp_path / "some")
+    wrote = []
+    night.setattr(nightly, "write_one", lambda f: wrote.append(f) or True)
+    assert nightly.run(7, only_missing=False) == 6 and "joy" not in wrote

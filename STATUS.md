@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.22.3). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.23.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,13 +23,24 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.22.3: going back to a version brings its feeling (not deployed yet)
+## 1.23.0: seven locked reference scripts (not deployed yet)
+
+- `app/services/scout/basics/`: all seven rewritten (Joy is the approved one, tidied; the
+  other six by Claude, no AI service used). One truth each, no scenes; each passes every
+  check, and a test keeps it that way.
+- Locked: the reference is always the one offered, and the overnight run never writes over
+  it. With all seven locked, `SCOUT_NIGHTLY` has nothing to do. Remove a feeling's file to
+  hand it back to the night.
+- Visitors open a copy, as often as they like, and may add or remove anything. Finalize
+  refuses more than 1,000 words (it used to allow 1,120) and says how many to cut.
+
+## 1.22.3: going back to a version brings its feeling (live since 2026-12-28)
 
 - Restoring an older version kept the page on the current feeling and its research, so a
   Faith script was revised into a Trust one (the owner's desk, 2026-12-28). Versions now
   remember their feeling; older ones are read from their label where it says.
 
-## 1.22.2: the Longer button goes deeper (not deployed yet)
+## 1.22.2: the Longer button goes deeper (live since 2026-12-28)
 
 - It asked for "one more concrete situation", which pushed revisions back toward scenes.
 

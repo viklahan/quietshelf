@@ -5,8 +5,9 @@ the day's leftovers rewrite the oldest scripts. Just after midnight, with a fres
 calls, any feeling that has no script gets one. A visitor who picks that feeling can
 open it at once. Off unless SCOUT_NIGHTLY says how many to write at a time.
 
-Under those sit seven starter scripts, chosen by the owner (basics/): offered whenever a
-feeling has nothing newer, and never counted as written, so the night still fills the place.
+The page's seven feelings have a reference script each (basics/), locked by the owner on
+2026-12-28: always the one offered, and the night never writes over it. A visitor opens a
+copy. Take a feeling's file out of basics/ and the night fills its place again.
 
 Fill the empty places now:  python -m app.services.scout.nightly
 """
@@ -44,7 +45,7 @@ def _load(feeling: str) -> dict | None:
 
 
 def _basic(feeling: str) -> dict | None:
-    """A starter. No reading behind it and no date, and it doesn't pretend to either."""
+    """A locked reference script. No reading behind it and no date, and it doesn't pretend to either."""
     try:
         head, script = (BASICS / f"{feeling}.txt").read_text(encoding="utf-8").split("\n\n", 1)
         title, line = head.split("\n")
@@ -56,7 +57,7 @@ def _basic(feeling: str) -> dict | None:
 
 
 def _offered(feeling: str) -> dict | None:
-    return _load(feeling) or _basic(feeling)
+    return _basic(feeling) or _load(feeling)
 
 
 def ready() -> list[dict]:
@@ -105,7 +106,8 @@ def write_one(feeling: str) -> bool:
 def run(how_many: int, only_missing: bool) -> int:
     """Write up to `how_many`, oldest first. Stops when the best writer's day is used up."""
     have = {f: got["written_at"] for f in FEELINGS if (got := _load(f))}
-    queue = [f for f in sorted(FEELINGS, key=lambda f: have.get(f, 0)) if not (only_missing and f in have)]
+    queue = [f for f in sorted(FEELINGS, key=lambda f: have.get(f, 0))
+             if not _basic(f) and not (only_missing and f in have)]
     best, kept = config.scout_writer_models()[0], 0
     for feeling in queue[:how_many]:
         for attempt in (1, 2):

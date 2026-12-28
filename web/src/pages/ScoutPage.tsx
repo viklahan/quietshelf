@@ -73,9 +73,9 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const others = otherAngles(desk);
   // Not offered again once it is among this desk's versions.
   const unread = ready.filter((r) => !desk.versions.some((v) => v.angle?.contradiction === r.contradiction));
-  const waiting = unread.find((r) => r.feeling === feeling.trim().toLowerCase());
+  const waiting = ready.find((r) => r.feeling === feeling.trim().toLowerCase());
   const words = countWords(desk.script);
-  const blocked = finalizeBlock(desk.title, desk.script);
+  const blocked = finalizeBlock(desk.script);
   const [from, to] = wholeLines(desk.script, picked[0], picked[1]);
   const passage = desk.script.slice(from, to);
   const stale = hasEdits(desk) || !!version?.stale;
@@ -155,11 +155,12 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       {waiting && !busy ? (
         <div className="qs-scout__ready">
           <div>
-            <span className="qs-scout__meta">{waiting.written_at ? `Written ${new Date(waiting.written_at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ready to open` : 'A starter script, ready to open'}</span>
+            <span className="qs-scout__meta">{waiting.written_at ? `Written ${new Date(waiting.written_at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ready to open` : 'Reference script · the original is locked'}</span>
             <b>{waiting.title}</b>
             <span>{waiting.contradiction}</span>
+            {waiting.written_at ? null : <span className="qs-scout__meta">Your copy is yours to change: add lines, take lines out. The most is 1,000 words.</span>}
           </div>
-          <Button onClick={() => void store.openReady(feeling.trim())}>Open this script</Button>
+          <Button onClick={() => void store.openReady(feeling.trim())}>{waiting.written_at ? 'Open this script' : 'Open a copy'}</Button>
         </div>
       ) : null}
       <div className="qs-scout__start">
@@ -218,7 +219,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   onSelect={(e) => setPicked([e.currentTarget.selectionStart, e.currentTarget.selectionEnd])} />
                 <div className="qs-scout__bar">
                   <span className={`qs-scout__count${words < SCOUT_MIN || words > SCOUT_MAX ? ' qs-scout__count--off' : ''}`}>
-                    {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? ' · aim for 800 to 1,000' : ''}
+                    {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? (words > SCOUT_MAX ? ` · ${(words - SCOUT_MAX).toLocaleString()} over the limit` : ' · aim for 800 to 1,000') : ''}
                   </span>
                   {hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
                 </div>

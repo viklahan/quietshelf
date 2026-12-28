@@ -2,7 +2,6 @@
 
 export const SCOUT_MIN = 800;
 export const SCOUT_MAX = 1000;
-const MAKER_MAX = 1120; // where the video maker, Promote and Narrate stop: room for the title
 export const DESK_KEY = 'qs.scout.desk';
 export const MAX_VERSIONS = 200;
 
@@ -103,7 +102,7 @@ export function keepEdits(d: ScoutDesk): ScoutDesk {
 
 /** The feeling a version was written for; '' when nothing says. */
 export function feelingOf(v: ScoutVersion): string {
-  return v.feeling || /^(.{1,60}): (?:first draft|starter script|written overnight)$/.exec(v.label)?.[1] || '';
+  return v.feeling || /^(.{1,60}): (?:first draft|starter script|reference script|written overnight)$/.exec(v.label)?.[1] || '';
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -146,10 +145,11 @@ export function forPromote(title: string, script: string): string {
   return t ? `${t}\n\n${script.trim()}` : script.trim();
 }
 
-export function finalizeBlock(title: string, script: string): string {
-  const n = countWords(forPromote(title, script));
+export function finalizeBlock(script: string): string {
+  // The title isn't counted: forPromote keeps it to 69 characters, and the video maker has room.
+  const over = countWords(script) - SCOUT_MAX;
   if (!script.trim()) return 'There is no script yet.';
-  if (n > MAKER_MAX) return `Keep it between 800 and 1,000 words. Cut about ${n - SCOUT_MAX} and it is ready.`;
+  if (over > 0) return `The most is 1,000 words. Cut ${over} and it is ready.`;
   return '';
 }
 

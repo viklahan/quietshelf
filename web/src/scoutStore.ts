@@ -111,13 +111,13 @@ export const start = (feeling: string) =>
     await write(`${feeling}: first draft`);
   }, 'Done. Your script is ready:');
 
-/** One the best writer finished overnight, with the reading it came from; or a starter, which has none. */
+/** One the best writer finished overnight, with the reading it came from; or a copy of a locked reference script, which has none. */
 export const openReady = (feeling: string) =>
   run('Opening…', async () => {
     const r = await api.readyScript<Written & { angle: ScoutAngle; research: ScoutResearch | null; written_at: number }>(feeling.toLowerCase());
     updateDesk((d) => ({
       ...addVersion({ ...keepEdits(d), feeling, research: r.research }, {
-        label: `${feeling}: ${r.written_at ? 'written overnight' : 'starter script'}`, title: r.angle.title, script: r.script, angle: r.angle, problems: r.problems, writer: r.writer,
+        label: `${feeling}: ${r.written_at ? 'written overnight' : 'reference script'}`, title: r.angle.title, script: r.script, angle: r.angle, problems: r.problems, writer: r.writer,
       }),
       used: [...(d.feeling.toLowerCase() === feeling.toLowerCase() ? d.used : []), r.angle.contradiction],
     }));
