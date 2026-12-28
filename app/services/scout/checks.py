@@ -14,10 +14,12 @@ MAX_LINE = 24
 MAX_NOT_SHARE = 0.13
 MAX_QUESTIONS = 4
 MAX_SAME_OPENING = 0.07  # V's most repeated opening is 3%; a dull AI draft reached 28%
+MAX_SUBJECT_LINES = 0.42  # the writer's own scripts: 25 to 39%; the droning ones: 42 to 55%
 POST_RUN = 6    # words in a row shared with someone's post
 VOICE_RUN = 7   # words in a row shared with a voice sample
 
 _NOT = re.compile(r"(not|no|nothing|never)\b", re.I)
+_SUBJECT = re.compile(r"(?:you|he|she|they|it|i|we)\b", re.I)
 _NUMBER = re.compile(r"\d|\bper ?cent\b|%", re.I)
 _SOURCES = re.compile(
     r"\b(bluesky|wikipedia|google|youtube|reddit|twitter|facebook|instagram|tiktok|"
@@ -75,9 +77,22 @@ def returns_to_title(script: str, title: str) -> bool:
     return not stems or bool(re.search(rf"\b(?:{'|'.join(stems)})", later))
 
 
+def _keeps_naming(script: str, said: str) -> bool:
+    """The feeling's own name, in three fifths of the script and once near the end. Title words
+    used to count, so a script called "Checking The Latch" passed by mentioning the latch."""
+    words = _tokens(script)
+    if len(words) < MIN_WORDS:
+        return True  # still being lengthened
+    fifths = [" ".join(words[i * len(words) // 5:(i + 1) * len(words) // 5]) for i in range(5)]
+    named = [bool(re.search(rf"\b(?:{said})", part)) for part in fifths]
+    return sum(named) >= 3 and any(named[3:])
+
+
 def keeps_returning(script: str, feeling: str, title: str) -> bool:
     """The middle of the script, in three parts: two of them must touch the subject again."""
-    stems = [s for s in [_SAID.get(feeling.strip().lower()) or "|".join(_stems(feeling)), *_stems(title)] if s]
+    if said := _SAID.get(feeling.strip().lower()):
+        return _keeps_naming(script, said)
+    stems = [s for s in ["|".join(_stems(feeling)), *_stems(title)] if s]
     words = _tokens(script)
     if not stems or len(words) < MIN_WORDS:
         return True  # still being lengthened; judging it now would refuse the longer version
@@ -100,8 +115,8 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str],
     if script.strip() and not returns_to_title(script, title):
         problems.append(f'It never comes back to its title, "{title.strip()[:80]}".')
     elif script.strip() and not keeps_returning(script, feeling, title):
-        problems.append("It stays in its scenes too long. After a situation, come back to the subject "
-                        "and say more about it.")
+        problems.append("It leaves the feeling behind. Name it again through the middle and near the end, "
+                        "and say something new about it each time.")
     if m := _NUMBER.search(script):
         line = next((ln for ln in lines if _NUMBER.search(ln)), m.group())
         problems.append(f'It uses a number or statistic: "{line[:80]}"')
@@ -127,6 +142,10 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str],
         same, times = openings.most_common(1)[0] if openings else ("", 0)
         if times > max(3, MAX_SAME_OPENING * len(lines)):
             problems.append(f'{times} lines open with "{same.capitalize()}". It reads like a list.')
+        subjects = sum(bool(_SUBJECT.match(ln)) for ln in lines)
+        if len(lines) > 40 and subjects / len(lines) > MAX_SUBJECT_LINES:
+            problems.append(f'{subjects} of its {len(lines)} lines open with "You", "He", "She" or "It", so it drones. '
+                            "Let some sentences run across lines, and open others another way.")
         whole = Counter(" ".join(t) for ln in lines if len(t := _tokens(ln)) > 5)
         line, times = whole.most_common(1)[0] if whole else ("", 0)
         if times > 1:

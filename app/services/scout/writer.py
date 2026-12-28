@@ -112,9 +112,8 @@ Reply with JSON only: {"cut": [line numbers]}"""
 GROW_PROMPT = """
 
 This narration script is too short. Write ONE new passage of about %d words to go exactly where
-the marker [[NEW PASSAGE]] stands: another concrete moment in the same places, with the people
-already there, that shows something the script has not shown yet. Give the moment about half the passage,
-then step out of it and say something new about the subject itself, which the moment brought up.
+the marker [[NEW PASSAGE]] stands. It takes the thought about the feeling one step further than
+the script has gone, naming the feeling. At most three of its lines may touch an everyday moment.
 Same voice, same short lines, no new metaphor. It must
 follow from the line before the marker and lead into the line after it. Do not repeat or reword
 any line already there, do not sum up, and ask no question.
@@ -137,29 +136,27 @@ feeling is "%s". Read the EVIDENCE of how people are living with it, and find ON
 contradiction underneath it: something many people do or feel that does not add up, and that
 nobody has quite said to them.
 
-- title: four to nine plain words in Title Case that name the experience, not the feeling.
-  No punctuation at the end, no colon. Choose words that mean one thing at first and more
-  later: the script will come back to them and open them up.
+- title: four to nine plain words in Title Case that say what living with this is like, as the
+  listener might say it of themselves. An inner experience, never an activity, a chore, an
+  object or a place. No punctuation at the end, no colon.
 - contradiction: one plain sentence, "X, and yet Y". An experience, not a topic.
-- moment: one sharp, specific friction in ordinary life: a small thing two people keep doing
-  around each other and have never spoken about, with the object or gesture it happens over.
-  Name it exactly. The two are not always a couple: a parent and a grown child, two brothers,
-  an old friend, a neighbour. Recognisable to a person of twenty or of sixty. Do not retell any single person's post.
+- moment: one ordinary moment, in one or two sentences, where the contradiction can be felt.
+  So common that most people have lived it. It opens the script and is then left behind, so
+  it needs no props and no story. Do not retell any single person's post.
 - question: the one question the script should turn on, near its end. Under fifteen words,
   plain enough to say out loud. It should move the listener from "what is wrong with me" to
   seeing the situation differently. Not "What if…", and not advice in disguise.
 - why: one sentence on what in the evidence led you here.
 - evidence_ids: the ids you leaned on.
 - others: two more angles, each an object with those same six keys. Good enough to have been
-  chosen, and different from the first in who is there, where it happens and what it asks.
+  chosen, and different from the first in the truth it is about and what it asks.
 
 The evidence comes from social media, so it leans toward phones, posting, artificial
 intelligence and politics. Look past that to the human thing underneath, and set it in life
 away from a screen.
 
-The friction must belong to THIS feeling: with another feeling in its place, it should stop
-working. Never use the worn ones: an extra cup, a second mug, an extra plate, an empty chair, a
-place set at the table for somebody absent. If your first idea happens at a table, leave the room.
+The contradiction must belong to THIS feeling: with another feeling in its place, it should
+stop being true.
 
 Avoid the obvious first idea, self-help, and anything seasonal unless the evidence is
 overwhelmingly about it.
@@ -184,60 +181,58 @@ HOW IT SOUNDS
   as a deliberate beat. Otherwise lines starting "You feel", "You notice", "You sense",
   "You realize" are a sign you are reporting instead of thinking.
 
+THE IDEA LEADS
+- The piece is about one feeling and one true thing about how people live with it. It is a
+  mind working that out, line by line, beside the listener. It is not a story and not a film
+  scene: no plot, no cast, no blow-by-blow of who moves where.
+- At least two lines in three are about the feeling itself: what it does, what it hides, what
+  it makes the listener expect, how they explain it to themselves, what it changes.
+- Ordinary moments are evidence for the thought. Each takes two to five lines, is one the
+  listener has surely lived, and gives way to what it shows. Use three or four across the
+  piece, from different parts of a life. Never follow one moment from start to finish, and
+  never describe hands, tools, weather or furniture for their own sake.
+- Name the feeling in the first paragraph and keep returning to it by name, in every part of
+  the piece and again near the end. Each time, say something about it that was not known
+  the time before. If its name could be swapped for another feeling's, the line is too vague.
+
+SAID STRAIGHT
+- Say the feeling as what people do, think, expect or stop doing, in words they would use
+  across a table. Never define it with an image, never treat it as a creature that whispers,
+  lingers or waits, and never call it a weight, a bridge, a thread, a light or a tide.
+- One comparison in the whole piece at most. If a line sounds like a greeting card, replace
+  it with the plain thing it was avoiding.
+
 HOW IT MOVES
-1. A concrete moment that ought to feel a certain way. The first paragraph says the feeling
-   out loud, by its own plain name, inside that moment.
-2. The small wrongness: it does not.
-3. The listener turns it on themselves. Give them the explanation they have quietly settled
-   for, in the words they would use, and let the next thing that happens show it does not fit.
-4. It happens again, later, in the same places with the same people. Here, or in the next turn, come back to the words
-   of the TITLE and open them up: what they seemed to mean, and what they turn out to hold.
-   Give this real room. Use the title's words as a person would say them, never as "the title".
-5. It costs more than it did: first a moment, then a habit, now somebody else. Show that in one
-   particular exchange, where the other person takes it the wrong way. Never announce that it
-   happens in other places too, and never step back to describe how the listener appears.
-6. One question that changes where they are looking.
-7. A new way to see it. No advice, no comfort, no summary. End on a quiet image that
-   goes straight back to the opening: the same place or object, with one small thing changed.
+- Open on a moment that ought to feel a certain way, told in a few lines, and the small thing
+  that is off about it.
+- Then keep asking what is really going on. Rule out the easy explanations, one at a time,
+  and stay on the listener's side while you do. Include the one where they blame themselves,
+  in the words they would use.
+- Let it grow: what began as one moment is a habit, then a way of being with other people.
+  Show each by what it does to them.
+- The title's words come back once, naturally, meaning more than they did. Never discuss
+  them as a phrase or say what they used to mean.
+- Late on, one question moves the listener's eyes from themselves to the real cause. Then
+  answer it honestly, over several lines. This is what the piece was for, so give it room.
+- End on the thought at its plainest, about the feeling, a little unresolved. No advice, no
+  comfort, no closing picture of an object.
+- These are not steps to tick off in order. Follow where this one feeling leads.
 
-FELT, NOT ARGUED
-- This is the emotion itself, not a thesis about why people have it. The listener should feel
-  it in the throat or the hands before they understand it.
-- Everything hangs on ONE friction: small, specific, repeated, between two people who matter
-  to each other. Something is asked, or nearly asked, and the wrong small answer is given.
-  Let that moment hurt, and stay in it.
-- Less architecture. Do not lay out reasons, list the ways it shows, or build a case. If a
-  line explains what the scene already made felt, cut it.
-- By the end one of them does something small and hard. Show it. Do not say what it means.
-
-ONE SCENE, ONE METAPHOR
-- One concrete scene, and at most the one place it leads to. Every detail comes from there.
-- One central metaphor, grown out of that scene. It may return and deepen. Never add a second:
-  no unrelated image, however good, even for one line.
-- Each paragraph moves the thought forward. If a line says again, in other words, what an
-  earlier one said, cut it. Every line earns its place.
-
-COMING BACK TO THE SUBJECT
-- The scene serves the subject: the feeling, and the thought in the title. After each
-  stretch of scene, step out of it and stay with the subject for three to six lines before
-  going back in. Do this at least three times across the piece.
-- Each return goes further than the last. Say something true about this feeling that the
-  listener has not been told yet: what it asks of them tonight, what they are afraid it will
-  cost. Say it from inside the feeling, never from above it. Name it plainly when you do.
-- Think it through in the same short, plain lines, spoken to the same "you". Reason from what
-  just happened. A return is a thought being worked out, not a verdict on the scene and not a
-  summary of it.
-
-WHAT KEEPS IT ALIVE
-- Build it on one ordinary scene with another person in it. Somebody says something out loud.
-- Include one odd, exact detail nobody would expect.
+NEVER ON ONE NOTE
+- Let sentences differ. Some are three words. Some run on across three or four lines before
+  they land. Some begin with "Because", "Until", "Even", "When", "What", "Maybe", "Except".
+- No more than three lines in a row that begin with a person or a thing doing something
+  ("You", "He", "She", "Your", "The"). A run of those is the flat drone to avoid above all.
+- Change pressure as it goes: tender, then blunt, then puzzled, then quiet.
 
 WHAT IT NEVER DOES
 - Hand over a neat moral. If a line could hang on a poster, cut it.
 - Reach for a stock symbol: a dying plant, a candle, a packed box, a closed door, the light.
+- Narrate a scene, or invent people with ages, jackets and props.
+- Step outside to say how it looks "from the road" or to a neighbour.
 - List errands or habits one after another to fill space.
 - List body symptoms or scenery to fill space: knots in chests, humming fridges, heavy air.
-- Lecture about the feeling in general terms, or drop its name in without saying more about it.
+- Lecture from above, or drop the feeling's name in without saying more about it.
 - Mention research, news, trends, posts, studies, numbers, brands or real people.
 - Tell the listener what to do.
 - Lean on "Not this. Not that." More than a few such lines and it becomes a tic.
@@ -349,7 +344,7 @@ def sift(feeling: str, evidence: list[dict]) -> list[dict]:
 def pick_angle(feeling: str, evidence: list[dict], avoid: list[str]) -> Angle:
     user = f"{_pull(feeling)}\n\n{_evidence_block(evidence)}".strip()
     if avoid:
-        user += ("\n\nALREADY USED. Find something genuinely different, in another place, over another object:\n"
+        user += ("\n\nALREADY USED. Find a genuinely different truth, not the same one in new words:\n"
                  + "\n".join(f"- {a}" for a in avoid))
     system = ANGLE_PROMPT % feeling
     best = _best(system, user, True, lambda raw: Angle.model_validate(_extract_json(raw)))
@@ -381,9 +376,9 @@ def _pull(feeling: str) -> str:
 def _angle_block(feeling: str, angle: dict) -> str:
     title = angle.get("title", "").strip()
     return (f"FEELING (say it in the first paragraph): {feeling}{_pull(feeling)}\n"
-            + (f"TITLE (come back to its words and open them up): {title}\n" if title else "") +
+            + (f"TITLE (its words come back once, meaning more): {title}\n" if title else "") +
             f"CONTRADICTION: {angle.get('contradiction', '')}\n"
-            f"OPENING MOMENT: {angle.get('moment', '')}\n"
+            f"OPENING MOMENT (a few lines, then leave it): {angle.get('moment', '')}\n"
             f"THE QUESTION IT TURNS ON: {angle.get('question', '')}")
 
 
@@ -562,7 +557,7 @@ def _repair(system: str, first: tuple[str, str], brief: str, evidence: list[dict
         length = ""
         if n < checks.MIN_WORDS:
             length = (f"\nIt is {n} words; bring it to about {AIM} by adding roughly {AIM - n}. Go further "
-                      "into the same scene and what it asks of them. Do not pad, repeat, or bring in a new metaphor.")
+                      "into the feeling and what it does to them. Do not pad, repeat, or bring in a new metaphor.")
         try:
             attempt, by = _generate(system, (
                 f"{brief}\n\nHere is the script so far:\n\n{script}\n\nAn editor found these problems:\n"
@@ -604,8 +599,8 @@ def draft(feeling: str, angle: dict, evidence: list[dict], progress: Progress,
           house_style: str = "") -> dict:
     system, brief = _system(house_style), _angle_block(feeling, angle)
     first = _generate(system, brief + (
-        "\n\nWrite the script: about 900 words, never under 830 and never over 970, which is about 150 short lines. Give each of the "
-        "seven movements room; the fourth and fifth are the longest. Return only the script."))
+        "\n\nWrite the script: about 900 words, never under 830 and never over 970, which is about 150 short lines. "
+        "Stay with the feeling, not the opening moment. Return only the script."))
     progress("Checking the draft\u2026")
     return _repair(system, first, brief, evidence, progress, about=(feeling, angle.get("title", "")))
 

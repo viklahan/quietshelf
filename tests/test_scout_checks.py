@@ -88,8 +88,17 @@ def test_the_middle_keeps_coming_back_to_the_subject():
     adrift = f"You trust him.\n{scene}\n{scene}\n{scene}\nThe spare key, and trust."
     held = f"You trust him.\n{scene}\nBecause trust asks for more.\n{scene}\nThe spare key was never the point.\n{scene}\nYou trust him still."
     assert not checks.keeps_returning(adrift, "trust", title) and checks.keeps_returning(held, "trust", title)
-    assert any("too long" in p and "subject" in p for p in checks.check(adrift, [], [], "trust", title))
+    only_title = f"You trust him.\n{scene}\nThe spare key.\n{scene}\nThe spare key again.\n{scene}\nTrust."
+    assert not checks.keeps_returning(only_title, "trust", title)  # an object in the title is not the feeling
+    assert any("leaves the feeling behind" in p for p in checks.check(adrift, [], [], "trust", title))
     assert checks.keeps_returning(adrift, "", "") and checks.keeps_returning("Too short to say.", "trust", title)
+
+
+def test_a_script_where_every_line_opens_on_a_person_drones():
+    flat = "\n".join(["You lift the box again now.", "He holds the door for you.", "Because the day was long."] * 20)
+    mixed = "\n".join(["You lift the box again now.", "Until the door gives way.", "Because the day was long."] * 20)
+    assert any("drones" in p for p in checks.check(flat, [], []))
+    assert not any("drones" in p for p in checks.check(mixed, [], []))
 
 
 def test_questions_people_say_aloud_are_not_the_voices_questions():

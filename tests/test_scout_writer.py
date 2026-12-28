@@ -320,7 +320,7 @@ def test_the_draft_is_told_the_feeling_and_the_title(ai):
     out = writer.draft("trust", {**ANGLE, "title": "Who Holds the Spare Key"}, EVIDENCE, quiet)
     system, user = fake.calls[0]
     assert out["problems"] == [] and "first paragraph): trust" in user and "Who Holds the Spare Key" in user
-    assert "first paragraph says the feeling" in system and "words\n   of the TITLE" in system
+    assert "Name the feeling in the first paragraph" in system and "title's words come back once" in system
 
 
 def test_a_draft_that_hides_the_feeling_is_sent_back(ai):

@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-25 (1.21.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.22.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,20 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.22.0: Scout writes about the feeling, not a scene (not deployed yet)
+
+- Reader feedback on the live scripts: monotonous, the emotion is never revisited, and it
+  feels like a movie scene instead of the core idea. It was the rules: they asked for one
+  scene and told the writer to stay in it.
+- `writer.py`: the idea leads, everyday moments are brief evidence, the feeling is named all
+  the way through, sentences vary, no imagery standing in for the feeling. Titles name an
+  inner experience, never an object or a chore. The reference is the script in the git-ignored
+  `data/scout/private-original/` (our writer's; more are coming).
+- `checks.py`: the offered feelings must be named in three fifths of the script and near the
+  end (title words no longer count), and at most 42% of lines may open with You/He/She/It.
+  The reference passes with no notes; six of the seven live scripts of 2026-12-28 fail.
+- Tried on Groq only, which is a weak judge. Not yet tried on the best writer.
 
 ## 1.21.1: Scout's scripts stop sharing one mold (not deployed yet)
 
