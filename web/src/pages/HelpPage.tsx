@@ -160,7 +160,7 @@ const API_EXAMPLES = [
     curl: 'curl -s http://localhost:8000/api/health',
   },
   {
-    service: 'Allowance',
+    service: 'Call Quotas',
     method: 'GET',
     path: '/api/allowance',
     desc: 'See what you and the site have left. Asking uses nothing up.',

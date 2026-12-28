@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.28.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.29.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,17 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.28.0: the four steps are Promote now (not deployed yet)
+## 1.29.0: Call Quotas, as candles (not deployed yet)
+
+- About's "How much is left" is now **Call Quotas** (`AllowanceMeter.tsx`). Each limit is a candle:
+  wax = share left, outline = full, red and unlit = used up, dashed outline with ? = the service
+  doesn't tell us. The exact numbers are behind each ?.
+- Gemini's models share one candle, which is used up only when all of them are.
+  While `SHOW_RESEARCH` is off, models only Scout's research uses are left out.
+- The long note about limits above it is gone; only the line for self-hosters stays.
+- The API is unchanged (`GET /api/allowance`).
+
+## 1.28.0: the four steps are Promote now (live 2026-12-28)
 
 - The swap planned in `docs/superpowers/specs/2026-12-23-promote-video-flow-design.md` is done:
   the Promote tab is Script, Scenes, Voice, Video. Scout's Make the video goes there, and old

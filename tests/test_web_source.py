@@ -111,7 +111,7 @@ def test_help_and_tour_cover_every_page_and_nothing_that_is_gone():
         assert help_src.count(f"id: '{tab}'") == 2, tab  # a guide and a picture
     for shot in re.findall(r"src: '/(assets/showcase/[^']+)'", help_src):
         assert (WEB / "public" / shot).is_file(), shot
-    for gone in ["Research and write", "Any length", "Different angle", "house style", "Finalize", "Revise", "Insights", "Video maker"]:
+    for gone in ["Research and write", "Any length", "Different angle", "house style", "Finalize", "Revise", "Insights", "Video maker", "How much is left"]:
         assert gone.lower() not in (help_src + tour).lower(), gone
 
 

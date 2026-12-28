@@ -71,10 +71,10 @@ const TOUR_STEPS: TourStep[] = [
     id: 'allowance',
     tab: 'about',
     selector: '[data-tour="allowance"]',
-    chapter: '07. How Much Is Left',
+    chapter: '07. Call Quotas',
     title: 'See what is left before you start',
-    body: 'The About page shows how many runs and clip searches you have left, and what the services behind the site last told us. When a service does not say, the page says so.',
-    tip: 'Looking uses nothing up. The numbers refresh every minute.',
+    body: 'On the About page each candle is one limit. A tall one has plenty left, a short one is nearly out, and one that is used up goes dark. A dashed outline means the service does not tell us.',
+    tip: 'Looking uses nothing up. Press the ? by a name for the exact numbers; they refresh every minute.',
   },
   {
     id: 'help',

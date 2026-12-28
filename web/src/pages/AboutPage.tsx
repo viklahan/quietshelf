@@ -264,25 +264,15 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
         </p>
       </div>
 
-      <p className="qs-note" style={{ marginTop: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
-        <Icon name="circle-alert" size={16} />
-        <span>
-          Blurb, Promote and Story Map use outside services, and each one has limits. If
-          one runs dry, wait for it to start again. Self-hosting{' '}
-          <a
-            className="qs-casting__link"
-            href="https://github.com/viklahan/quietshelf"
-            target="_blank"
-            rel="noreferrer"
-          >
-            your own copy
-          </a>
-          ? Switch <code>LLM_PROVIDER</code> in <code>.env</code> to Gemini or Ollama. Format and
-          Scout’s scripts need no AI and always work.
-        </span>
-      </p>
-
       <AllowanceMeter />
+
+      <p className="qs-quiethint" style={{ display: 'block', marginBottom: 'var(--space-8)' }}>
+        Running{' '}
+        <a href="https://github.com/viklahan/quietshelf" target="_blank" rel="noreferrer">
+          your own copy
+        </a>
+        ? Set <code>LLM_PROVIDER</code> in <code>.env</code> to Gemini or Ollama to use your own quota.
+      </p>
 
       <div className="qs-doors">
         <AboutRow
