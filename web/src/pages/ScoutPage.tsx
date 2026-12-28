@@ -3,7 +3,7 @@ import { Button, Icon } from '../components/DesignSystem';
 import { BusyLantern, ReadyNote, useCopied } from '../components/SharedUi';
 import {
   addVersion, countWords, currentVersion, feelingOf, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
-  MAX_VERSIONS, otherAngles, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
+  MAX_VERSIONS, otherAngles, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
 import type { TabId } from '../types';
@@ -48,8 +48,6 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const [feeling, setFeeling] = React.useState(desk.feeling);
   // A pick shows at once, and settles on whatever the desk really holds.
   React.useEffect(() => setFeeling(desk.feeling), [desk.feeling, desk.current, error]);
-  const [ask, setAsk] = React.useState('');
-  const [picked, setPicked] = React.useState<[number, number]>([0, 0]);
   const [confirmSend, setConfirmSend] = React.useState(false);
   const [sendFailed, setSendFailed] = React.useState(false);
   const [copied, copy] = useCopied();
@@ -57,16 +55,12 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const others = otherAngles(desk);
   const words = countWords(desk.script);
   const blocked = finalizeBlock(desk.script);
-  const [from, to] = wholeLines(desk.script, picked[0], picked[1]);
-  const passage = desk.script.slice(from, to);
   const stale = hasEdits(desk) || !!version?.stale;
   const posts = desk.research?.evidence.filter((e) => e.date) || [];
   const typed = desk.research?.evidence.filter((e) => !e.date) || [];
   const trend = desk.research?.trend;
 
-  // A changed script has new positions: an old selection would hit the wrong lines.
   React.useEffect(() => {
-    setPicked([0, 0]);
     setConfirmSend(false);
   }, [desk.current, desk.script]);
 
@@ -80,12 +74,6 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   function go() {
     const f = feeling.trim();
     if (f) void store.start(f);
-  }
-
-  async function change(instruction: string) {
-    const before = store.getState().desk.current;
-    await store.revise(instruction, passage.trim() ? from : 0, passage.trim() ? to : 0);
-    if (store.getState().desk.current !== before) setAsk('');
   }
 
   function drop(id: number) {
@@ -190,8 +178,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   onChange={(e) => store.updateDesk((d) => ({ ...d, title: e.target.value, final: false }))} />
                 <textarea className={`qs-input qs-scout__script${desk.final ? ' qs-scout__script--final' : ''}`} value={desk.script}
                   readOnly={!!busy} aria-label="Script" spellCheck
-                  onChange={(e) => store.updateDesk((d) => ({ ...d, script: e.target.value, final: false }))}
-                  onSelect={(e) => setPicked([e.currentTarget.selectionStart, e.currentTarget.selectionEnd])} />
+                  onChange={(e) => store.updateDesk((d) => ({ ...d, script: e.target.value, final: false }))} />
                 <div className="qs-scout__bar">
                   <span className={`qs-scout__count${words < SCOUT_MIN || words > SCOUT_MAX ? ' qs-scout__count--off' : ''}`}>
                     {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? (words > SCOUT_MAX ? ` · ${(words - SCOUT_MAX).toLocaleString()} over the limit` : ' · aim for 800 to 1,000') : ''}
@@ -204,17 +191,6 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                     <ul className="qs-scout__problems">{version.problems.map((p) => <li key={p}>{p}</li>)}</ul>
                   </>
                 ) : null}
-
-                <div className="qs-scout__bar">
-                  <input className="qs-input" value={ask} maxLength={900} disabled={!!busy} aria-label="What to change"
-                    placeholder={passage.trim() ? 'What should these lines do?' : 'What should change? e.g. colder, less about work'}
-                    onChange={(e) => setAsk(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && ask.trim().length > 1 && !busy) void change(ask.trim()); }} />
-                  <Button variant="secondary" disabled={!!busy || ask.trim().length < 2 || !desk.script.trim()} onClick={() => void change(ask.trim())}>
-                    {passage.trim() ? 'Rewrite these lines' : 'Revise'}
-                  </Button>
-                </div>
-                {passage.trim() ? <p className="qs-quiethint">Only the lines you selected will change ({countWords(passage)} words)</p> : null}
 
                 <div className="qs-scout__bar">
                   {desk.final ? (

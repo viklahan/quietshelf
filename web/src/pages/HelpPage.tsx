@@ -117,7 +117,7 @@ const STUDIO_GUIDES: Array<{
     steps: [
       'Pick a feeling and its script opens. The original is locked, so picking it again always gives you a clean copy.',
       'Add or take out anything you like, up to 1,000 words. Your changes are kept under Versions when you pick another feeling.',
-      'Or say what should change and Scout rewrites it. Select lines first to rewrite only those. Your last 200 versions are kept.',
+      'Changed your mind? Go back to any of your last 200 versions.',
       'Finalize when it is right, then choose Make the video to find scenes, record a voice and download the MP4.',
     ],
   },

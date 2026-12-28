@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.24.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.24.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,13 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.24.0: a simpler Scout page (not deployed yet)
+## 1.24.1: no Revise on Scout (not deployed yet)
+
+- The owner removed Revise, and the "What should change?" box that fed it: people change
+  their copy by hand. `scoutStore.revise`, `wholeLines` and the server's `/revise` are still
+  there, unused by the page.
+
+## 1.24.0: a simpler Scout page (pushed 2026-12-28)
 
 - The owner found the page confusing. Clicking a feeling now opens its locked script at
   once; the card and its button are gone, and so are Different angle, Shorter, Longer,
