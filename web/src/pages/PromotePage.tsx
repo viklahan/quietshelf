@@ -1105,7 +1105,7 @@ export function PromotePage() {
               : 'Square'}
           </button>
         ))}
-        <Tooltip text="Filters the video search links to wide (horizontal), tall (vertical), or square footage. Your editable search terms are unaffected." />
+        <Tooltip text="The shape of footage to look for: wide (horizontal), tall (vertical), or square. It applies to the clips under each scene and to the links. Your search words stay as they are." />
       </div>
       <div className="qs-groundrow" role="radiogroup" aria-label="Clip length">
         {CLIP_LENGTHS.map((l) => (
@@ -1120,7 +1120,7 @@ export function PromotePage() {
             {l.label}
           </button>
         ))}
-        <Tooltip text="How long the Pexels clips under each scene may be. Links to other video sites are not filtered." />
+        <Tooltip text="The longest Pexels clip to offer under each scene. A clip shorter than its scene repeats in the video. Links to other video sites are not filtered." />
       </div>
       {error ? (
         <p className="qs-note">

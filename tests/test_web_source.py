@@ -3,6 +3,7 @@
 The React UI came from an AI Studio export that tracked every click in
 Firestore and faked its "AI" with templates. These tests keep both out.
 """
+import re
 import json
 from pathlib import Path
 
@@ -98,6 +99,19 @@ def test_narrate_speaks_instead_of_faking_audio():
         assert fake not in src, fake
     assert "KokoroTTS.from_pretrained" in src
     assert "new Worker(" in src  # ONNX on the main thread freezes the tab
+
+
+def test_help_and_tour_cover_every_page_and_nothing_that_is_gone():
+    src = WEB / "src"
+    help_src = (src / "pages" / "HelpPage.tsx").read_text(encoding="utf-8")
+    tour = (src / "components" / "SpotlightTour.tsx").read_text(encoding="utf-8")
+    for tab in ["format", "blurb", "promote", "storymap", "scout", "make"]:
+        assert f"tab: '{tab}'" in tour, tab
+        assert help_src.count(f"id: '{tab}'") == 2, tab  # a guide and a picture
+    for shot in re.findall(r"src: '/(assets/showcase/[^']+)'", help_src):
+        assert (WEB / "public" / shot).is_file(), shot
+    for gone in ["Research and write", "Any length", "Different angle", "house style", "Finalize", "Revise", "Insights"]:
+        assert gone.lower() not in (help_src + tour).lower(), gone
 
 
 def test_help_curl_examples_match_the_python_api():

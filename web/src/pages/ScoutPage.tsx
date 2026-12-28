@@ -1,18 +1,14 @@
 import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
-import { BusyLantern, ReadyNote, useCopied } from '../components/SharedUi';
+import { BusyLantern, ReadyNote, Tooltip, useCopied } from '../components/SharedUi';
 import {
   countWords, currentVersion, feelingOf, forPromote, hasEdits, makeHasWork,
-  markFinal, MAX_VERSIONS, otherAngles, restore, sendBlock, sendToMake, SCOUT_MAX, SCOUT_MIN, type ScoutEvidence,
+  markFinal, MAX_VERSIONS, otherAngles, restore, sendBlock, sendToMake, SCOUT_MAX, SCOUT_MIN, SHOW_RESEARCH, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
 import type { TabId } from '../types';
 
 const FEELINGS = ['Trust', 'Loss', 'Faith', 'Hope', 'Sadness', 'Joy', 'Anger'];
-// Research and write is off the page until it moves to its own place (owner, 2026-12-28).
-// Everything behind it still works: true brings back the box, the other angles and the reading.
-const SHOW_RESEARCH: boolean = false;
-
 function EvidenceList({ items, onDrop }: { items: ScoutEvidence[]; onDrop?: (id: number) => void }) {
   return (
     <ul className="qs-scout__list" tabIndex={0}>
@@ -173,6 +169,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   <span className={`qs-scout__count${words < SCOUT_MIN || words > SCOUT_MAX ? ' qs-scout__count--off' : ''}`}>
                     {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? (words > SCOUT_MAX ? ` · ${(words - SCOUT_MAX).toLocaleString()} over the limit` : ' · aim for 800 to 1,000') : ''}
                   </span>
+                  <Tooltip text="Make the video takes up to 1,000 words. Copy and Download work at any length. The title isn’t counted." />
                   {hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
                 </div>
                 {version?.problems.length ? (
@@ -206,7 +203,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           <aside className="qs-scout__side" aria-label="Versions">
             {desk.versions.length > 1 ? (
               <section>
-                <h3>Versions</h3>
+                <h3>Versions <Tooltip text={`Every script you open and every change you make before switching. Click one to go back to it. The last ${MAX_VERSIONS} are kept, in this browser only.`} /></h3>
                 <ul className="qs-scout__list" style={{ maxHeight: '24vh' }}>
                   {[...desk.versions].reverse().map((v) => (
                     <li key={v.id}>

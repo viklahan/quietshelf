@@ -1,5 +1,6 @@
 import React from 'react';
 import * as api from '../api';
+import { SHOW_RESEARCH } from '../scoutDesk';
 
 const YOURS: Record<api.Allowance['yours'][number]['id'], string> = {
   tools: 'Runs of Blurb, Promote and Story Map',
@@ -127,7 +128,7 @@ export function AllowanceMeter() {
           <div>
             <h3 className="qs-kicker">For you</h3>
             <ul>
-              {data.yours.map((y) => (
+              {data.yours.filter((y) => SHOW_RESEARCH || (y.id !== 'drafts' && y.id !== 'revisions')).map((y) => (
                 <Meter
                   key={y.id}
                   name={YOURS[y.id]}
@@ -157,7 +158,7 @@ export function AllowanceMeter() {
         <p className="qs-quiethint">Checking…</p>
       )}
       <p className="qs-quiethint">
-        Looking here uses nothing up, and neither do Format or narration.
+        Looking here uses nothing up, and neither do Format, Scout’s scripts or recording a voice.
       </p>
     </section>
   );

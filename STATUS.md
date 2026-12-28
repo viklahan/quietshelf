@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.26.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.27.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,16 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.27.0: Help, Tour and tooltips match the pages (not deployed yet)
+
+- The video maker has its own Help guide, picture and Tour step. A test checks that Help and
+  the Tour cover every page and name nothing that was removed.
+- Tooltips on the video maker, the voices and Scout; near a screen edge they slide into view.
+- About no longer counts Scout scripts and revisions, which the page can't use now. The
+  switch, `SHOW_RESEARCH`, moved to `scoutDesk.ts` and covers both.
+- Promote's own video panel got the voice boxes with Hear it, which 1.26.0 missed.
+- The Help pictures were retaken with made-up results: no AI calls.
 
 ## 1.26.0: hear a voice first, boxes, clip lengths (not deployed yet)
 

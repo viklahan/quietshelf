@@ -179,7 +179,6 @@ export function NarrateStudio({
       </div>
 
       <div className="qs-thumbrow">
-        <label className="qs-thumblabel">Voice</label>
         <VoicePicker
           label="Narration voice"
           voice={voice}

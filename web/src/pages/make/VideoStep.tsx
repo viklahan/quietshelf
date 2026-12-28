@@ -1,4 +1,5 @@
 import React from 'react';
+import { Tooltip } from '../../components/SharedUi';
 import { Icon } from '../../components/DesignSystem';
 import { previewUrlsFor, useVideoPreview, VideoTimeline } from '../../components/VideoPreview';
 import { loadVoice, voiceComplete } from '../../make/audioStore';
@@ -256,6 +257,7 @@ export function VideoStep({
               {f.label}
             </button>
           ))}
+          <Tooltip text="How one scene changes to the next: straight away, or by fading over half a second or a second." />
         </div>
         <label className="qs-video__check">
           <input
@@ -266,6 +268,7 @@ export function VideoStep({
           />
           Words on the video
         </label>
+        <Tooltip text="Shows the words on screen as the voice says them. They become part of the MP4." />
       </div>
 
       {error ? (

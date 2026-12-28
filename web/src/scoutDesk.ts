@@ -1,5 +1,12 @@
 // The Scout desk as plain data: no React, no network, so Node can test it.
 
+/**
+ * Research and write is off the page until it moves to its own place (owner, 2026-12-28).
+ * Everything behind it still works: true brings back the box, the other angles, the reading,
+ * and About's count of scripts left.
+ */
+export const SHOW_RESEARCH: boolean = false;
+
 export const SCOUT_MIN = 800;
 export const SCOUT_MAX = 1000;
 export const DESK_KEY = 'qs.scout.desk';

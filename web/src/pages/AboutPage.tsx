@@ -267,7 +267,7 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
       <p className="qs-note" style={{ marginTop: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
         <Icon name="circle-alert" size={16} />
         <span>
-          Blurb, Promote, Story Map and Scout use outside AI services, and each one has limits. If
+          Blurb, Promote, Story Map and the video maker use outside services, and each one has limits. If
           one runs dry, wait for it to start again. Self-hosting{' '}
           <a
             className="qs-casting__link"
@@ -277,8 +277,8 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
           >
             your own copy
           </a>
-          ? Switch <code>LLM_PROVIDER</code> in <code>.env</code> to Gemini or Ollama. Format needs no
-          AI at all and always works.
+          ? Switch <code>LLM_PROVIDER</code> in <code>.env</code> to Gemini or Ollama. Format and
+          Scout’s scripts need no AI and always work.
         </span>
       </p>
 
@@ -300,7 +300,7 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
         <AboutRow
           icon="film"
           title="Promote"
-          line="Maps your writing into a scene-by-scene stock-footage shot list."
+          line="Turns your writing into scenes with clips, then a thumbnail, a voice and a finished video."
           onOpen={() => onNavigate('promote')}
         />
         <AboutRow

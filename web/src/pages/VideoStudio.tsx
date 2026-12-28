@@ -1,6 +1,7 @@
 import React from 'react';
 import { busyTitle } from '../busyTitle';
-import { BusyLantern, ReadyNote } from '../components/SharedUi';
+import { BusyLantern, ReadyNote, Tooltip } from '../components/SharedUi';
+import { VoicePicker } from '../components/VoicePicker';
 import { FootagePicks } from '../components/FootagePicks';
 import { Icon, SearchChip } from '../components/DesignSystem';
 import { previewUrlsFor, useVideoPreview, VideoTimeline } from '../components/VideoPreview';
@@ -223,7 +224,8 @@ export function VideoStudio({
   const search = card?.terms[searchAt[card.index] || 0] ?? card?.terms[0] ?? '';
   const pills = (
     label: string,
-    items: Array<{ key: string; label: string; on: boolean; pick: () => void }>
+    items: Array<{ key: string; label: string; on: boolean; pick: () => void }>,
+    tip: string
   ) => (
     <div className="qs-groundrow" role="radiogroup" aria-label={label}>
       {items.map((it) => (
@@ -239,6 +241,7 @@ export function VideoStudio({
           {it.label}
         </button>
       ))}
+      <Tooltip text={tip} />
     </div>
   );
 
@@ -254,14 +257,17 @@ export function VideoStudio({
         </p>
       </div>
 
-      {pills('Narration voice', QS_NARRATE_VOICES.map((v) => ({
-        key: v.id,
-        label: v.label,
-        on: voice === v.id,
-        pick: () => (narration ? void speak(v.id) : setVoice(v.id)),
-      })))}
-      {pills('Video shape', VIDEO_SHAPES.map((s) => ({ key: s.id, label: s.label, on: size.id === s.id, pick: () => onShape(s.id) })))}
-      {pills('Between scenes', FADES.map((f) => ({ key: f.label, label: f.label, on: fade === f.s, pick: () => setFade(f.s) })))}
+      <VoicePicker
+        label="Narration voice"
+        voice={voice}
+        disabled={busy}
+        onChoose={(id) => {
+          if (!narration) setVoice(id);
+          else if (id !== voice) void speak(id);
+        }}
+      />
+      {pills('Video shape', VIDEO_SHAPES.map((s) => ({ key: s.id, label: s.label, on: size.id === s.id, pick: () => onShape(s.id) })), 'Wide suits YouTube, tall suits Shorts and Reels, square suits feeds.')}
+      {pills('Between scenes', FADES.map((f) => ({ key: f.label, label: f.label, on: fade === f.s, pick: () => setFade(f.s) })), 'How one scene changes to the next: straight away, or by fading over half a second or a second.')}
 
       {error ? (
         <p className="qs-note" role="alert">
@@ -335,6 +341,7 @@ export function VideoStudio({
           <input type="checkbox" checked={showText} disabled={busy} onChange={(e) => setShowText(e.target.checked)} />
           Text on the video
         </label>
+        <Tooltip text="Shows the words on screen as the voice says them. They become part of the MP4." />
         <span style={{ flex: 1 }} />
         {exporting ? (
           <>

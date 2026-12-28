@@ -1,4 +1,5 @@
 import React from 'react';
+import { Tooltip } from '../../components/SharedUi';
 import { Icon, SearchChip, Stamp } from '../../components/DesignSystem';
 import { FootagePicks } from '../../components/FootagePicks';
 import * as api from '../../api';
@@ -205,7 +206,7 @@ export function ScenesStep({
       ))}
 
       <div className="qs-make__term" role="group" aria-label="Searches for this scene">
-        <span className="qs-make__label">Search Pexels for</span>
+        <span className="qs-make__label">Search Pexels for <Tooltip text="Click a search to see its clips below. Type over the words to search for something else." /></span>
         <div className="qs-mcard__terms">
           {terms.map((t, i) => (
             <SearchChip

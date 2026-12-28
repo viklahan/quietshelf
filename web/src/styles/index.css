@@ -820,7 +820,7 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
   border-radius: var(--radius-xs); box-shadow: var(--shadow-card);
   color: var(--text-body); font-family: var(--font-body); font-size: var(--fs-small);
   line-height: 1.35; padding: 7px 10px; z-index: 20; opacity: 0; pointer-events: none;
-  text-transform: none; letter-spacing: 0;
+  text-transform: none; letter-spacing: 0; font-weight: 400;
   transition: opacity var(--dur-fast) var(--ease-quiet), transform var(--dur-fast) var(--ease-quiet);
 }
 .qs-tip__trigger:hover + .qs-tip__bubble,
@@ -3133,6 +3133,7 @@ button.qs-footage__frame:disabled { cursor: default; }
 
 /* Voices: a box each, to choose, with its sample to hear first. */
 .qs-voices { flex: 1 1 100%; }
+.qs-voices > .qs-make__label { margin-bottom: var(--space-2); }
 .qs-voices__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); }
 .qs-voice { display: flex; flex-direction: column; background: var(--surface-raised); border: 1px solid var(--edge-soft); border-radius: var(--radius-md); overflow: hidden; }
 .qs-voice--on { border-color: var(--ember-500); box-shadow: 0 0 0 1px var(--ember-500); }

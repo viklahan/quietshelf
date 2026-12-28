@@ -349,12 +349,24 @@ export function StepLabel({ n, children }: { n?: string | number; children: Reac
 }
 
 export function Tooltip({ text, label = 'More info' }: { text: string; label?: string }) {
+  const bubble = React.useRef<HTMLSpanElement | null>(null);
+  // Near an edge of the screen, slide the bubble back into view.
+  function fit() {
+    const el = bubble.current;
+    if (!el) return;
+    el.style.marginLeft = '0px';
+    const mid = (el.parentElement as HTMLElement).getBoundingClientRect();
+    const half = el.offsetWidth / 2;
+    const at = mid.left + mid.width / 2;
+    const room = document.documentElement.clientWidth - 8;
+    el.style.marginLeft = `${Math.max(0, 8 - (at - half)) - Math.max(0, at + half - room)}px`;
+  }
   return (
-    <span className="qs-tip">
+    <span className="qs-tip" onMouseEnter={fit} onFocus={fit}>
       <button type="button" className="qs-tip__trigger" aria-label={label} tabIndex={0}>
         ?
       </button>
-      <span className="qs-tip__bubble" role="tooltip">
+      <span ref={bubble} className="qs-tip__bubble" role="tooltip">
         {text}
       </span>
     </span>

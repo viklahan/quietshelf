@@ -1,6 +1,6 @@
 import React from 'react';
 import { Icon, ScriptTextarea } from '../../components/DesignSystem';
-import { GroundRow, mapFitsText } from '../../components/SharedUi';
+import { GroundRow, mapFitsText, Tooltip } from '../../components/SharedUi';
 import * as api from '../../api';
 import { countWords, MAKE_MAX_WORDS, MAKE_MIN_WORDS, type Shape } from '../../make/flowState';
 import { readTime } from '../../make/scenes';
@@ -128,7 +128,7 @@ export function ScriptStep({
       </div>
 
       <aside className="qs-make__side" aria-label="Video settings">
-        <p className="qs-make__label">Shape</p>
+        <p className="qs-make__label">Shape <Tooltip text="Wide suits YouTube, tall suits Shorts and Reels, square suits feeds. Clips are searched for in the same shape." /></p>
         <div className="qs-groundrow" role="radiogroup" aria-label="Video shape">
           {SHAPES.map((o) => (
             <button
@@ -143,7 +143,7 @@ export function ScriptStep({
             </button>
           ))}
         </div>
-        <p className="qs-make__label">Clip length</p>
+        <p className="qs-make__label">Clip length <Tooltip text="The longest clip to offer. A clip shorter than its scene repeats to fill it, so very short clips repeat often." /></p>
         <div className="qs-groundrow" role="radiogroup" aria-label="Clip length">
           {CLIP_LENGTHS.map((l) => (
             <button

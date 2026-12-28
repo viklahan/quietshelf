@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from './DesignSystem';
+import { Tooltip } from './SharedUi';
 import { QS_NARRATE_VOICES } from '../narration';
 
 /**
@@ -46,6 +47,7 @@ export function VoicePicker({ voice, disabled, onChoose, label }: { voice: strin
 
   return (
     <div className="qs-voices">
+      <p className="qs-make__label">Voice <Tooltip text="Hear it plays a short sample and changes nothing. Click a name to choose that voice for the recording." /></p>
       <div className="qs-voices__row" role="group" aria-label={label}>
         {QS_NARRATE_VOICES.map((v) => {
           const [name, about] = v.label.split(' — ');

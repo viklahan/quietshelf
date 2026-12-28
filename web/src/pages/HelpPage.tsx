@@ -63,9 +63,17 @@ const SHOWCASE_SHOTS: ShowcaseShot[] = [
     studio: 'scout',
   },
   {
+    id: 'make',
+    title: 'Video Maker — Script to MP4',
+    caption: 'Four steps: script, scenes, voice, video. Pick a clip for each scene, hear the voices, and download the MP4.',
+    src: '/assets/showcase/qs_shot_make.png',
+    aspect: 'card',
+    studio: 'make',
+  },
+  {
     id: 'help',
     title: 'Help — Studio Handbook & API Guide',
-    caption: 'In-app visual walkthrough, interactive 5-studio guide, live typography specimens, and copyable API reference.',
+    caption: 'A guide to every studio and the video maker, pictures of each page, typography specimens, and a copyable API reference.',
     src: '/assets/showcase/qs_shot_help.png',
     aspect: 'card',
     studio: 'help',
@@ -103,7 +111,7 @@ const STUDIO_GUIDES: Array<{
     outputs: 'Three distinct back-cover takes, taglines, query paragraph, comps, and store keywords',
     steps: [
       'Paste a chapter or upload your draft; if you created a Story Map, ground your cast automatically.',
-      'Choose tone (Literary, Commercial, Atmospheric, or Warm) and target length.',
+      'Choose a tone (Warm, Literary, Punchy, or Mysterious) and a length (Short, Medium, or Full).',
       'Compare three takes on the live book jacket preview and keep your favorites.',
     ],
   },
@@ -118,7 +126,7 @@ const STUDIO_GUIDES: Array<{
       'Pick a feeling and its script opens. The original is locked, so picking it again always gives you a clean copy.',
       'Add or take out anything you like, up to 1,000 words. Your changes are kept under Versions when you pick another feeling.',
       'Changed your mind? Go back to any of your last 200 versions.',
-      'When it is right, choose Make the video to find scenes, record a voice and download the MP4. Or copy or download the script.',
+      'When it is right, choose Make the video to open it in the video maker. Copy and Download are beside it. Over 1,000 words, Make the video waits until you cut some.',
     ],
   },
   {
@@ -131,7 +139,7 @@ const STUDIO_GUIDES: Array<{
     steps: [
       'Paste your teaser script or extract text from a document.',
       'Scenes appear one part at a time. Start choosing right away: your clips and searches stay put while the rest arrive.',
-      'Click any search box under a scene to see its clips, or type your own search. Clips are 30 seconds or less; choose a shorter clip length if you like. A clip shorter than its scene repeats.',
+      'Click any search box under a scene to see its clips, or type your own search. Before you start, choose the clip length: 0–5, 0–10, 0–20 or 0–30 seconds.',
       'Open Thumbnail Studio to drag/resize cover art, Narrate to record a voice in your browser (press Hear it to try each voice first; a green note tells you when it is ready), or Make video to turn your chosen clips, the narration and the text into one MP4.',
     ],
   },
@@ -146,6 +154,21 @@ const STUDIO_GUIDES: Array<{
       'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.',
       'Drag cards across the corkboard, click a string to see what is between two people, and click a card to read or edit its profile. Small notes show the places and objects tied to each person.',
       'Save the Story Map JSON to carry your cast cleanly into Blurb and Promote.',
+    ],
+  },
+  {
+    id: 'make',
+    num: '06',
+    title: 'Video Maker',
+    summary: 'Takes a script to a finished video in four steps: Script, Scenes, Voice, Video.',
+    inputs: 'A script from Scout, or your own: 100 to about 1,000 words, pasted or from a file',
+    outputs: 'An MP4 with your clips, a recorded voice and, if you like, the words on screen',
+    steps: [
+      'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes.',
+      'Scenes: pick a clip for each scene. Click another search box for different clips, or type your own search. A clip shorter than its scene repeats.',
+      'Voice: press Hear it to try Michael, Heart and Emma, click a name to choose, then record. The first recording downloads the voice to your browser, so give it a few minutes.',
+      'Video: choose how scenes change and whether the words show, press Play to check it, then Download MP4.',
+      'Other ways to use this, at the bottom, has the shot list, the voice on its own and a thumbnail.',
     ],
   },
 ];
@@ -243,7 +266,7 @@ export function HelpPage({
         </button>
       </section>
 
-      {/* Interactive 5-Studio Guide */}
+      {/* Interactive guide: the five studios and the video maker */}
       <section className="qs-help-section">
         <div className="qs-help-section__head">
           <h2>How Each Studio Works</h2>
@@ -267,7 +290,7 @@ export function HelpPage({
           <div className="qs-guide-panel__intro">
             <span className="qs-guide-panel__num">{guide.num}.</span>
             <div>
-              <h3>{guide.title} Studio</h3>
+              <h3>{guide.id === 'make' ? guide.title : `${guide.title} Studio`}</h3>
               <p>{guide.summary}</p>
             </div>
             <button
