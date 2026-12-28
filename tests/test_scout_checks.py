@@ -101,6 +101,20 @@ def test_a_script_where_every_line_opens_on_a_person_drones():
     assert not any("drones" in p for p in checks.check(mixed, [], []))
 
 
+@pytest.mark.parametrize("line,word", [
+    ("You do not have to open it all today.", "advice"), ("Maybe next time you pause.", "advice"),
+    ("You don\u2019t have to say it all.", "advice"), ("The contradiction is very quiet.", "talks about itself"),
+    ("You build a wall, a fortress, brick by brick.", "stock images")])
+def test_the_greeting_card_habits_are_caught(line, word):
+    assert any(word in p for p in checks.check(f"{script(900)}\n{line}", [], []))
+    assert not any(word in p for p in checks.check(script(900) + "\nYou will live through that quiet too.", [], []))
+
+
+def test_advice_only_counts_at_the_end_and_one_image_is_fine():
+    early = f"You do not have to answer.\nIt is just a wall.\n{script(900)}"
+    assert not any("advice" in p or "stock" in p for p in checks.check(early, [], []))
+
+
 def test_questions_people_say_aloud_are_not_the_voices_questions():
     said = script(extra=[f'"{w} was it?" they ask.' for w in ("How", "Where", "When", "Who", "Which", "Why")])
     assert checks.check(said, [], []) == []

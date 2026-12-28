@@ -82,7 +82,7 @@ def test_best_only_never_asks_a_weaker_writer(monkeypatch):
     asked = []
 
     class Fake:
-        def __init__(self, model):
+        def __init__(self, model, hurry=False):
             self.model = model
 
     def generate(provider, *a):

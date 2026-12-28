@@ -35,11 +35,17 @@ def _thinking(model: str) -> genai_types.ThinkingConfig | None:
     return genai_types.ThinkingConfig(thinking_level="low")
 
 
+def can_hurry(model: str) -> bool:
+    """Is this a model we leave to think as long as it likes, so asking for less would help?"""
+    return _thinking(model) is None and "lite" not in model
+
+
 class GeminiProvider(Provider):
     name = "gemini"
 
-    def __init__(self, model: str | None = None) -> None:
+    def __init__(self, model: str | None = None, hurry: bool = False) -> None:
         self.model = model  # None = the configured default
+        self.hurry = hurry  # think little: for a model that just ran out of time
 
     def validate_config(self) -> None:
         if not config.gemini_api_key():
@@ -61,6 +67,8 @@ class GeminiProvider(Provider):
         )
         model = self.model or config.model_name("gemini")
         thinking = _thinking(model)
+        if self.hurry and can_hurry(model):
+            thinking = genai_types.ThinkingConfig(thinking_level="low")
 
         def ask(thinking_config):
             allowance.gemini_called(model)

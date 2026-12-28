@@ -20,6 +20,16 @@ VOICE_RUN = 7   # words in a row shared with a voice sample
 
 _NOT = re.compile(r"(not|no|nothing|never)\b", re.I)
 _SUBJECT = re.compile(r"(?:you|he|she|they|it|i|we)\b", re.I)
+# An ending that hands out homework. Read only in the last sixth.
+_ADVICE = re.compile(
+    r"\b(?:you (?:do not|don't) have to|you (?:can|could|might) (?:start|begin|try|choose|let)|(?:maybe|perhaps) (?:next time|tomorrow|today)|"
+    r"next time (?:you|they|someone|somebody)|(?:so|just) try|try to|let yourself|give yourself|allow yourself|all you have to do)\b", re.I)
+# Pictures every weak draft reaches for. One is fine; a pile is a greeting card.
+_STOCK = {"wall": "walls?", "fortress": "fortress", "brick": "bricks?", "bridge": "bridges?", "armor": "armou?r", "cage": "caged?",
+          "shield": "shields?", "mask": "masks?", "rust": "rust(?:y|ed|s)?", "tide": "tides?", "anchor": "anchors?", "storm": "storms?",
+          "thread": "threads?", "whisper": "whisper(?:s|ed|ing)?", "ember": "embers?", "echo": "echo(?:es|ed)?", "curtain": "curtains?"}
+MAX_STOCK = 2
+_BRIEF = re.compile(r"\b(?:the|this|a) (?:contradiction|title|listener|script|narrator)\b", re.I)
 _NUMBER = re.compile(r"\d|\bper ?cent\b|%", re.I)
 _SOURCES = re.compile(
     r"\b(bluesky|wikipedia|google|youtube|reddit|twitter|facebook|instagram|tiktok|"
@@ -117,6 +127,14 @@ def check(script: str, evidence_texts: list[str], voice_texts: list[str],
     elif script.strip() and not keeps_returning(script, feeling, title):
         problems.append("It leaves the feeling behind. Name it again through the middle and near the end, "
                         "and say something new about it each time.")
+    flat = script.replace("\u2019", "'")
+    ending = " ".join(flat.split()[-max(60, n // 6):])
+    if n >= MIN_WORDS and (m := _ADVICE.search(ending)):
+        problems.append(f'It ends on advice: "{m.group()}\u2026". End on what is true of the feeling, not on what to do.')
+    if len(used := [w for w, form in _STOCK.items() if re.search(rf"\b{form}\b", flat, re.I)]) > MAX_STOCK:
+        problems.append(f"It piles up stock images ({', '.join(used)}). Say plainly what people do or think instead.")
+    if m := _BRIEF.search(flat):
+        problems.append(f'It talks about itself: "{m.group()}". Say the thing, not what it is called.')
     if m := _NUMBER.search(script):
         line = next((ln for ln in lines if _NUMBER.search(ln)), m.group())
         problems.append(f'It uses a number or statistic: "{line[:80]}"')

@@ -173,6 +173,14 @@ def test_scouts_writer_thinks_as_it_likes_and_lite_is_never_started(monkeypatch,
     assert captured["config"].thinking_config is None
 
 
+@pytest.mark.parametrize("model,level", [("gemini-3.5-flash", "LOW"), ("gemini-flash-lite-latest", None)])
+def test_a_writer_in_a_hurry_is_told_to_think_less(monkeypatch, model, level):
+    captured = _capture_gemini_kwargs(monkeypatch)
+    GeminiProvider(model, hurry=True).generate(SYSTEM, USER)
+    sent = captured["config"].thinking_config
+    assert (sent and sent.thinking_level.value) == level
+
+
 @pytest.mark.parametrize("message,calls", [
     ("Thinking level is not supported for this model.", 2), ("Unsupported image.", 1)])
 def test_gemini_that_refuses_the_thinking_setting_is_asked_without_it(monkeypatch, message, calls):

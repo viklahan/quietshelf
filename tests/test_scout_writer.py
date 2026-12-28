@@ -256,6 +256,7 @@ def test_one_timeout_does_not_bench_a_writer_but_two_do(ai, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "x")
     monkeypatch.setenv("SCOUT_WRITER_MODELS", "slow")
     writer._timeouts.clear()
+    writer._hurried.clear()
 
     def slow(*a):
         raise writer.ProviderTimeout("90s")
@@ -264,6 +265,27 @@ def test_one_timeout_does_not_bench_a_writer_but_two_do(ai, monkeypatch):
     assert writer._benched == {}
     writer._generate("s", "u")
     assert "slow" in writer._benched
+
+
+def test_a_writer_that_runs_out_of_time_is_asked_to_think_less(ai, monkeypatch):
+    ai("backup")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("SCOUT_WRITER_MODELS", "gemini-3.5-flash")
+    writer._timeouts.clear()
+    writer._hurried.clear()
+    asked = []
+
+    def slow_thinker(provider, *a):
+        asked.append(provider.hurry)
+        if not provider.hurry:
+            raise writer.ProviderTimeout("90s")
+        return "written"
+    monkeypatch.setattr(writer, "_generate_with_deadline", slow_thinker)
+    with writer.best_only():
+        assert writer._generate("s", "u") == ("written", "gemini-3.5-flash")
+        writer._generate("s", "u")
+    assert asked == [False, True, True]  # the next step doesn't pay for the wait again
+    writer._hurried.clear()
 
 
 def test_a_copied_voice_line_is_not_quoted_to_the_visitor():

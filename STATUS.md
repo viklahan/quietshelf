@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.22.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.22.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -35,7 +35,12 @@ that were correct when written and silently outlived their reason.
 - `checks.py`: the offered feelings must be named in three fifths of the script and near the
   end (title words no longer count), and at most 42% of lines may open with You/He/She/It.
   The reference passes with no notes; six of the seven live scripts of 2026-12-28 fail.
-- Tried on Groq only, which is a weak judge. Not yet tried on the best writer.
+- Tried on the best writer 2026-12-28 with real research: Joy ("Already Missing What Is
+  Happening Right Now") is the bar the owner approved; Trust was good until it ended on
+  advice. Both are in the git-ignored `data/scout/trials/`.
+- 1.22.1: a script that ends on advice, uses three or more stock images, or talks about
+  itself is sent back. A best writer that runs out of time is asked again with low thinking
+  (it took over 119 s twice, then 19 s), so the overnight run doesn't lose that script.
 
 ## 1.21.1: Scout's scripts stop sharing one mold (not deployed yet)
 

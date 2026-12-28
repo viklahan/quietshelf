@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from app import config
 from app.providers import registry
 from app.providers.base import ProviderError, ProviderTimeout
-from app.providers.gemini import GeminiProvider
+from app.providers.gemini import GeminiProvider, can_hurry
 from app.providers.json_engine import JSONParseError, _extract_json, generate_json
 from app.providers.waterfall import _generate_with_deadline
 from app.services.scout import checks
@@ -215,7 +215,8 @@ HOW IT MOVES
 - Late on, one question moves the listener's eyes from themselves to the real cause. Then
   answer it honestly, over several lines. This is what the piece was for, so give it room.
 - End on the thought at its plainest, about the feeling, a little unresolved. No advice, no
-  comfort, no closing picture of an object.
+  comfort, no closing picture of an object. The last lines never say what to try next time,
+  what the listener does not have to do, or how well it might go.
 - These are not steps to tick off in order. Follow where this one feeling leads.
 
 NEVER ON ONE NOTE
@@ -236,6 +237,7 @@ WHAT IT NEVER DOES
 - Mention research, news, trends, posts, studies, numbers, brands or real people.
 - Tell the listener what to do.
 - Lean on "Not this. Not that." More than a few such lines and it becomes a tic.
+- Use the words of this brief: never say "contradiction", "the title", "the question" or "the listener".
 - Use em dashes, headings, stage directions, titles or notes."""
 
 
@@ -377,13 +379,15 @@ def _angle_block(feeling: str, angle: dict) -> str:
     title = angle.get("title", "").strip()
     return (f"FEELING (say it in the first paragraph): {feeling}{_pull(feeling)}\n"
             + (f"TITLE (its words come back once, meaning more): {title}\n" if title else "") +
-            f"CONTRADICTION: {angle.get('contradiction', '')}\n"
+            f"WHAT IS TRUE OF IT: {angle.get('contradiction', '')}\n"
             f"OPENING MOMENT (a few lines, then leave it): {angle.get('moment', '')}\n"
             f"THE QUESTION IT TURNS ON: {angle.get('question', '')}")
 
 
 _benched: dict[str, float] = {}
 _timeouts: dict[str, int] = {}
+_hurried: dict[str, float] = {}  # model -> until when it should think less
+HURRY_SECONDS = 600
 
 
 def _wait_for(error: str) -> float:
@@ -410,7 +414,10 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
     """(usable(answer), model) from the best writer that delivers, else None.
 
     A busy signal (HTTP 503) is Google short of room, not our quota, and often gone
-    in seconds, so it earns a few tries. Other service failures bench that model."""
+    in seconds, so it earns a few tries. A writer that runs out of time gets one more
+    try, told to think less (Trust, 2026-12-28: over 119 s twice, then 19 s), and stays
+    that way for ten minutes so one script loses the wait once. Other service failures
+    bench that model."""
     if not config.gemini_api_key():
         return None
     strict = getattr(_mood, "best_only", False)
@@ -419,13 +426,18 @@ def _best(system: str, user: str, json_mode: bool, usable: Callable[[str], objec
             continue
         waits = BACKUP_BUSY_WAITS if rank else BUSY_WAITS
         for attempt in range(1, len(waits) + 2):
+            hurry = can_hurry(model) and time.time() < _hurried.get(model, 0)
             try:
-                raw = _generate_with_deadline(GeminiProvider(model), system, user, json_mode) or ""
+                raw = _generate_with_deadline(GeminiProvider(model, hurry=hurry), system, user, json_mode) or ""
                 _timeouts.pop(model, None)
                 got = usable(raw)
             except ValueError:
                 got = None
             except ProviderTimeout:
+                if can_hurry(model) and not hurry:
+                    logger.warning("scout writer %s ran out of time; asking it to think less", model)
+                    _hurried[model] = time.time() + HURRY_SECONDS
+                    continue
                 # The wait includes our own queue, so one timeout may be our doing.
                 _timeouts[model] = _timeouts.get(model, 0) + 1
                 logger.warning("scout writer %s timed out (%d in a row)", model, _timeouts[model])
