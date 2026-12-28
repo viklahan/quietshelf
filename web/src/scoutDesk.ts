@@ -42,10 +42,12 @@ export interface ScoutVersion {
   problems: string[];
   stale?: boolean; // edited by hand since the problems were found
   writer: string;
+  feeling?: string; // absent on versions saved before 1.22.3
 }
 export interface ScoutDesk {
   feeling: string;
   research: ScoutResearch | null;
+  aside?: { feeling: string; research: ScoutResearch } | null; // the last other feeling's reading
   title: string;
   script: string;
   versions: ScoutVersion[];
@@ -87,7 +89,7 @@ export function addVersion(
   // Clock-based, so two tabs don't both make "version 2".
   const id = d.versions.reduce((m, v) => Math.max(m, v.id + 1), Date.now());
   const v: ScoutVersion = {
-    angle: currentVersion(d)?.angle ?? null, problems: [], writer: '', at: new Date().toISOString(), ...next, id,
+    angle: currentVersion(d)?.angle ?? null, feeling: d.feeling, problems: [], writer: '', at: new Date().toISOString(), ...next, id,
   };
   return { ...d, title: v.title, script: v.script, versions: [...d.versions, v].slice(-MAX_VERSIONS), current: id, final: false };
 }
@@ -99,10 +101,26 @@ export function keepEdits(d: ScoutDesk): ScoutDesk {
   return addVersion(d, { title: d.title, script: d.script, label: 'Your edit', problems, stale: problems.length > 0 });
 }
 
+/** The feeling a version was written for; '' when nothing says. */
+export function feelingOf(v: ScoutVersion): string {
+  return v.feeling || /^(.{1,60}): (?:first draft|starter script|written overnight)$/.exec(v.label)?.[1] || '';
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Back to an earlier version, and to its feeling: left on Trust, a Faith script was revised
+ * into a Trust one. Each feeling keeps its own reading, so the other one's is set aside. */
 export function restore(d: ScoutDesk, id: number): ScoutDesk {
   const v = d.versions.find((x) => x.id === id); // first: keeping edits can push the oldest out
-  const kept = keepEdits(d);
-  return v ? { ...kept, title: v.title, script: v.script, current: id, final: false } : d;
+  if (!v) return d;
+  const back = { ...keepEdits(d), title: v.title, script: v.script, current: id, final: false };
+  const feeling = feelingOf(v);
+  if (!feeling || same(feeling, d.feeling)) return back;
+  return {
+    ...back, feeling,
+    research: d.aside && same(d.aside.feeling, feeling) ? d.aside.research : null,
+    aside: d.research ? { feeling: d.feeling, research: d.research } : d.aside,
+  };
 }
 
 /** Every version either tab knows, so neither can erase the other's. */

@@ -39,6 +39,31 @@ def test_going_back_deletes_nothing_and_keeps_edits():
     assert r == ["one", False, ["one", "two", "two!"]]
 
 
+SWITCH = """
+const read = t => ({ evidence: [{ id: 1, text: t }], terms: [], errors: [] });
+d = m.addVersion({ ...m.EMPTY_DESK, feeling: 'Faith' }, { title: 'Lamp', script: 'faith', label: 'Faith: starter script' });
+d = m.addVersion({ ...d, feeling: 'Trust', research: read('about trust') }, { title: 'Key', script: 'trust', label: 'Trust: first draft' });
+const [faith, trust] = d.versions.map(v => v.id);
+"""
+
+
+def test_going_back_to_another_feelings_script_brings_its_feeling():
+    r = _node(SWITCH + "const a = m.restore(d, faith), b = m.restore(a, trust);"
+              "return [a.feeling, a.title, a.research, b.feeling, b.research.evidence[0].text]")
+    assert r == ["Faith", "Lamp", None, "Trust", "about trust"]
+
+
+def test_edits_kept_on_the_way_back_stay_with_their_own_feeling():
+    assert _node(SWITCH + "return m.restore({ ...d, script: 'trust!' }, faith).versions.map(v => [v.label, v.feeling])")[-1] == ["Your edit", "Trust"]
+
+
+def test_old_versions_say_their_feeling_in_the_label_or_leave_it_alone():
+    r = _node(SWITCH + "d.versions.forEach(v => delete v.feeling); const odd = m.addVersion(d, { title: 'x', script: 'y', label: 'Shorter: please' });"
+              "delete odd.versions.at(-1).feeling; const back = m.restore(odd, odd.versions.at(-1).id);"
+              "return [m.restore(d, faith).feeling, back.feeling, !!back.research]")
+    assert r == ["Faith", "Trust", True]
+
+
 @pytest.mark.parametrize("n,ok", [(799, True), (1100, True), (1120, True), (1121, False), (0, False)])
 def test_only_too_long_or_empty_blocks_finalize(n, ok):
     assert (_node(f"return m.finalizeBlock('', words({n}))") == "") is ok

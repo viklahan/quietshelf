@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.22.2). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.22.3). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,12 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.22.3: going back to a version brings its feeling (not deployed yet)
+
+- Restoring an older version kept the page on the current feeling and its research, so a
+  Faith script was revised into a Trust one (the owner's desk, 2026-12-28). Versions now
+  remember their feeling; older ones are read from their label where it says.
 
 ## 1.22.2: the Longer button goes deeper (not deployed yet)
 

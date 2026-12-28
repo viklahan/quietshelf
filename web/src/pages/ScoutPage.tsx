@@ -301,7 +301,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   {[...desk.versions].reverse().map((v) => (
                     <li key={v.id}>
                       <button type="button" className="qs-scout__version" disabled={!!busy} aria-current={v.id === desk.current}
-                        onClick={() => store.updateDesk((d) => restore(d, v.id))}>
+                        onClick={() => { store.updateDesk((d) => restore(d, v.id)); setFeeling(store.getState().desk.feeling); }}>
                         {v.label}
                         <span className="qs-scout__meta">{countWords(v.script)} words · {new Date(v.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
                       </button>
