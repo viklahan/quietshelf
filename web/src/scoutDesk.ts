@@ -155,7 +155,18 @@ export function forPromote(title: string, script: string): string {
   return t ? `${t}\n\n${script.trim()}` : script.trim();
 }
 
-export function finalizeBlock(script: string): string {
+/** The version that went to the video maker. Sent again unchanged, it isn't saved twice. */
+export function markFinal(d: ScoutDesk): ScoutDesk {
+  const v = currentVersion(d);
+  if (v?.label === 'Final' && !hasEdits(d)) return { ...d, final: true };
+  const problems = v?.problems ?? [];
+  const next = addVersion(d, {
+    title: d.title, script: d.script, label: 'Final', problems, stale: problems.length > 0 && (hasEdits(d) || !!v?.stale), writer: v?.writer ?? '',
+  });
+  return { ...next, final: true };
+}
+
+export function sendBlock(script: string): string {
   // The title isn't counted: forPromote keeps it to 69 characters, and the video maker has room.
   const over = countWords(script) - SCOUT_MAX;
   if (!script.trim()) return 'There is no script yet.';

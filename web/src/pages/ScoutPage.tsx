@@ -2,8 +2,8 @@ import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
 import { BusyLantern, ReadyNote, useCopied } from '../components/SharedUi';
 import {
-  addVersion, countWords, currentVersion, feelingOf, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
-  MAX_VERSIONS, otherAngles, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, type ScoutEvidence,
+  countWords, currentVersion, feelingOf, forPromote, hasEdits, makeHasWork,
+  markFinal, MAX_VERSIONS, otherAngles, restore, sendBlock, sendToMake, SCOUT_MAX, SCOUT_MIN, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
 import type { TabId } from '../types';
@@ -54,7 +54,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const version = currentVersion(desk);
   const others = otherAngles(desk);
   const words = countWords(desk.script);
-  const blocked = finalizeBlock(desk.script);
+  const blocked = sendBlock(desk.script);
   const stale = hasEdits(desk) || !!version?.stale;
   const posts = desk.research?.evidence.filter((e) => e.date) || [];
   const typed = desk.research?.evidence.filter((e) => !e.date) || [];
@@ -82,27 +82,17 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       : d);
   }
 
-  function finalize() {
-    store.updateDesk((d) => {
-      const kept = keepEdits(d);
-      return {
-        ...addVersion(kept, {
-          title: kept.title, script: kept.script, label: 'Final',
-          problems: currentVersion(kept)?.problems || [], stale: currentVersion(kept)?.stale, writer: currentVersion(kept)?.writer || '',
-        }),
-        final: true,
-      };
-    });
-    store.say('Finalized. This is your finished script, ready for the video maker.');
-  }
-
   function send() {
     if (!confirmSend && makeHasWork(window.localStorage)) {
       setConfirmSend(true);
       return;
     }
-    if (sendToMake(desk.title, desk.script, window.localStorage)) onNavigate('make');
-    else setSendFailed(true);
+    if (!sendToMake(desk.title, desk.script, window.localStorage)) {
+      setSendFailed(true);
+      return;
+    }
+    store.updateDesk(markFinal);
+    onNavigate('make');
   }
 
   function download() {
@@ -193,23 +183,14 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                 ) : null}
 
                 <div className="qs-scout__bar">
-                  {desk.final ? (
-                    <>
-                      <Button variant="primary" disabled={!!busy} onClick={send}>
-                        {confirmSend ? 'Yes, replace it' : 'Make the video'}
-                      </Button>
-                      <Button variant="secondary" disabled={!!busy} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
-                      <Button variant="secondary" disabled={!!busy} onClick={download}>Download</Button>
-                      <span className="qs-quiethint">
-                        {confirmSend ? 'The video maker already holds a script or scenes. This replaces them.' : 'Final. Editing opens it again.'}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Button variant="primary" disabled={!!busy || !!blocked} onClick={finalize}>Finalize</Button>
-                      <span className="qs-quiethint">{blocked || 'Read it once out loud first. The checks can’t judge whether it’s true.'}</span>
-                    </>
-                  )}
+                  <Button variant="primary" disabled={!!busy || !!blocked} onClick={send}>
+                    {confirmSend ? 'Yes, replace it' : 'Make the video'}
+                  </Button>
+                  <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
+                  <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={download}>Download</Button>
+                  <span className="qs-quiethint" role="status">
+                    {blocked || (confirmSend ? 'The video maker already holds a script or scenes. This replaces them.' : 'Read it once out loud first.')}
+                  </span>
                 </div>
                 {sendFailed ? <p className="qs-note" role="alert">This browser wouldn’t hand the script over. Copy it and paste it into the video maker.</p> : null}
               </>

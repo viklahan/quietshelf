@@ -111,14 +111,14 @@ const STUDIO_GUIDES: Array<{
     id: 'scout',
     num: '03',
     title: 'Scout',
-    summary: 'Gives you a finished script for a feeling, to change, finalize and turn into a video.',
+    summary: 'Gives you a finished script for a feeling, to change and turn into a video.',
     inputs: 'One of seven feelings: trust, loss, faith, hope, sadness, joy or anger',
     outputs: 'Your own version of the script, up to 1,000 words',
     steps: [
       'Pick a feeling and its script opens. The original is locked, so picking it again always gives you a clean copy.',
       'Add or take out anything you like, up to 1,000 words. Your changes are kept under Versions when you pick another feeling.',
       'Changed your mind? Go back to any of your last 200 versions.',
-      'Finalize when it is right, then choose Make the video to find scenes, record a voice and download the MP4.',
+      'When it is right, choose Make the video to find scenes, record a voice and download the MP4. Or copy or download the script.',
     ],
   },
   {

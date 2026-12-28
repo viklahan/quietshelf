@@ -84,12 +84,18 @@ def test_picking_a_feeling_again_gives_the_original_and_keeps_your_changes():
 
 
 @pytest.mark.parametrize("n,ok", [(799, True), (1000, True), (1001, False), (0, False)])
-def test_only_too_long_or_empty_blocks_finalize(n, ok):
-    assert (_node(f"return m.finalizeBlock(words({n}))") == "") is ok
+def test_only_too_long_or_empty_blocks_the_video(n, ok):
+    assert (_node(f"return m.sendBlock(words({n}))") == "") is ok
 
 
 def test_the_limit_says_how_much_to_cut():
-    assert "Cut 42 " in _node("return m.finalizeBlock(words(1042))")
+    assert "Cut 42 " in _node("return m.sendBlock(words(1042))")
+
+
+def test_what_goes_to_the_video_maker_is_saved_once_as_final():
+    r = _node(OPEN + "e = m.markFinal(m.markFinal({ ...e, script: 'loss, mine' }));"
+              "return [e.final, e.versions.map(v => [v.label, v.feeling, v.script])]")
+    assert r == [True, [["Trust: reference script", "Trust", "trust"], ["Loss: reference script", "Loss", "loss"], ["Final", "Loss", "loss, mine"]]]
 
 
 def _sent(old: str):
