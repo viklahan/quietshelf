@@ -12,7 +12,7 @@ import type { TabId } from '../types';
 const FEELINGS = ['Trust', 'Loss', 'Faith', 'Hope', 'Sadness', 'Joy', 'Anger'];
 const QUICK = [
   ['Shorter', 'Make it about 100 words shorter. Cut what repeats.'],
-  ['Longer', 'Make it about 100 words longer with one more concrete situation.'],
+  ['Longer', 'Make it about 100 words longer. Go deeper into the feeling and say something true about it that is not there yet. Add no new scene.'],
   ['Plainer', 'Use plainer words and simpler lines throughout.'],
 ];
 const OLD_PROMPT_KEY = 'qs-scout-prompt';

@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.22.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.22.2). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,11 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.22.0: Scout writes about the feeling, not a scene (not deployed yet)
+## 1.22.2: the Longer button goes deeper (not deployed yet)
+
+- It asked for "one more concrete situation", which pushed revisions back toward scenes.
+
+## 1.22.0: Scout writes about the feeling, not a scene (1.22.1 live since 2026-12-28)
 
 - Reader feedback on the live scripts: monotonous, the emotion is never revisited, and it
   feels like a movie scene instead of the core idea. It was the rules: they asked for one
