@@ -207,16 +207,18 @@ export function App() {
         <ErrorBoundary>{view}</ErrorBoundary>
       </main>
       <div className="qs-foot">
-        <button
-          type="button"
-          className="qs-foot__link"
-          onClick={() => {
-            navigateTo('about');
-            setToFeedback((n) => n + 1);
-          }}
-        >
-          Send feedback
-        </button>
+        {tab !== 'about' ? (
+          <button
+            type="button"
+            className="qs-foot__link"
+            onClick={() => {
+              navigateTo('about');
+              setToFeedback((n) => n + 1);
+            }}
+          >
+            Send feedback
+          </button>
+        ) : null}
         <UpdateNotice label={build?.build ?? ''} />
       </div>
       {build && (

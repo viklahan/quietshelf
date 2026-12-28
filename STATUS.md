@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.29.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.30.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,13 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.30.0: About, cut and put in order (not deployed yet)
+
+- New order: what it is, one line per tool (the five cards are gone), the promise as three
+  short points, Call Quotas, feedback, visits, then the lantern and donate button last.
+- Notes on this page use the muted text color, since the faint one was 3.2 to 1.
+- The footer's Send feedback link is hidden on About, where the box already is.
 
 ## 1.29.0: Call Quotas, as candles (not deployed yet)
 

@@ -181,31 +181,13 @@ function FeedbackBox({ asked }: { asked: number }) {
   );
 }
 
-function AboutRow({
-  icon,
-  title,
-  line,
-  onOpen,
-}: {
-  icon: string;
-  title: string;
-  line: string;
-  onOpen: () => void;
-}) {
-  return (
-    <button type="button" className="qs-door" onClick={onOpen}>
-      <span className="qs-door__ico">
-        <Icon name={icon} size={20} />
-      </span>
-      <h2 className="qs-door__title">{title}</h2>
-      <p className="qs-door__line">{line}</p>
-      <span className="qs-door__go">
-        Open
-        <Icon name="arrow-right" size={13} />
-      </span>
-    </button>
-  );
-}
+const TOOLS: Array<{ tab: TabId; icon: string; name: string; line: string }> = [
+  { tab: 'format', icon: 'book-open', name: 'Format', line: 'your manuscript, typeset as an EPUB' },
+  { tab: 'blurb', icon: 'feather', name: 'Blurb', line: 'back-cover copy, taglines and keywords' },
+  { tab: 'storymap', icon: 'search', name: 'Story Map', line: 'your characters and how they connect' },
+  { tab: 'scout', icon: 'sparkles', name: 'Scout', line: 'a script that starts from a feeling' },
+  { tab: 'promote', icon: 'film', name: 'Promote', line: 'a script turned into a finished video' },
+];
 
 export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate: (tab: TabId) => void; countsVisits: boolean; toFeedback: number }) {
   const [lanternState, setLanternState] = React.useState<'dim' | 'lit' | 'roar'>(getLanternState);
@@ -219,7 +201,54 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
   }
 
   return (
-    <div className="qs-page">
+    <div className="qs-page qs-about">
+      <h1 className="qs-home__name">About Quiet Shelf</h1>
+      <p className="qs-home__tag">Your story, made real.</p>
+      <p className="qs-home__intro">
+        Free, open-source tools for finishing a book and getting it in front of readers. No accounts
+        and nothing to pay.
+      </p>
+      <ul className="qs-about__tools">
+        {TOOLS.map((t) => (
+          <li key={t.tab}>
+            <button type="button" onClick={() => onNavigate(t.tab)}>
+              <Icon name={t.icon} size={18} />
+              <span>
+                <strong>{t.name}</strong> <span className="qs-about__line">{t.line}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <section>
+        <h2 className="qs-lead">The one promise that matters</h2>
+        <ul className="qs-about__promise">
+          <li>
+            <strong>Your story stays yours.</strong> Format, Blurb, Promote and Story Map work from
+            what you wrote and never invent your story.
+          </li>
+          <li>
+            <strong>Anything imagined says so.</strong> If you ask Story Map to imagine something,
+            it is marked Imagined, and the mark follows it into Blurb and Promote.
+          </li>
+          <li>
+            <strong>Scout is the exception.</strong> It hands you a script to change and make your own.
+          </li>
+        </ul>
+      </section>
+
+      <AllowanceMeter />
+
+      <section>
+        <h2 className="qs-lead">Got a suggestion, or found something broken?</h2>
+        <FeedbackBox asked={toFeedback} />
+      </section>
+
+      {countsVisits ? <VisitorPanel /> : null}
+
+      <div className="qs-lantern-divider" />
+
       <div className="qs-lantern-scene">
         <div className="qs-lantern-scene__glow" />
         <BookShelf lanternState={lanternState} />
@@ -244,87 +273,19 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
           >
             🕯️ Keep the light on
           </a>
-          <p className={'qs-lantern-thankyou' + (showThanks ? ' qs-lantern-thankyou--show' : '')}>
-            The shelf roars. Thank you. ❤️
-          </p>
+          <div role="status">
+            {showThanks ? <p className="qs-lantern-thankyou">The shelf roars. Thank you. ❤️</p> : null}
+          </div>
         </div>
       </div>
 
-      <div className="qs-lantern-divider" />
-
-      <div style={{ maxWidth: '640px' }}>
-        <h1 className="qs-home__name" style={{ marginBottom: 'var(--space-3)' }}>
-          About Quiet Shelf
-        </h1>
-        <p className="qs-home__tag">Your story, made real.</p>
-        <p className="qs-home__intro">
-          A free, open-source toolkit for the parts of finishing a book that have nothing to do with
-          writing it — the formatting, the blurb, the promotion, the keeping-track. Five quiet
-          tools. No accounts. No cost to run on a free model key.
-        </p>
-      </div>
-
-      <AllowanceMeter />
-
-      <p className="qs-quiethint" style={{ display: 'block', marginBottom: 'var(--space-8)' }}>
+      <p className="qs-quiethint qs-about__own">
         Running{' '}
         <a href="https://github.com/viklahan/quietshelf" target="_blank" rel="noreferrer">
           your own copy
         </a>
         ? Set <code>LLM_PROVIDER</code> in <code>.env</code> to Gemini or Ollama to use your own quota.
       </p>
-
-      <div className="qs-doors">
-        <AboutRow
-          icon="book-open"
-          title="Format"
-          line="Turns your manuscript into a properly typeset EPUB — four themes, real chapter breaks. No AI involved."
-          onOpen={() => onNavigate('format')}
-        />
-        <AboutRow
-          icon="feather"
-          title="Blurb"
-          line="Writes the back-cover copy, taglines, and keywords that are miserable to write about your own book."
-          onOpen={() => onNavigate('blurb')}
-        />
-        <AboutRow
-          icon="film"
-          title="Promote"
-          line="Turns a script into a finished video: scenes, clips, a voice and the words on screen."
-          onOpen={() => onNavigate('promote')}
-        />
-        <AboutRow
-          icon="search"
-          title="Story Map"
-          line="Reflects your story's characters and how they connect, so you can find your way back in."
-          onOpen={() => onNavigate('storymap')}
-        />
-        <AboutRow
-          icon="sparkles"
-          title="Scout"
-          line="Starts from a feeling and hands you a finished script to change until it is yours."
-          onOpen={() => onNavigate('scout')}
-        />
-      </div>
-
-      <p className="qs-lead" style={{ marginTop: 'var(--space-10)' }}>
-        The one promise that matters
-      </p>
-      <p className="qs-quiethint" style={{ display: 'block', maxWidth: '640px' }}>
-        Format, Blurb, Promote and Story Map read what you actually wrote and never invent your
-        story. Scout is different: it gives you a script to change and make your own. Story
-        Map&apos;s character readings are drawn only from your own text. If you ever ask it to
-        imagine something instead, that result is always marked <strong>Imagined</strong>, and that
-        mark travels with it into Blurb and Promote — so you never lose track of what&apos;s yours
-        and what the tool made up on your request.
-      </p>
-
-      <p className="qs-lead" style={{ marginTop: 'var(--space-10)' }}>
-        Got a suggestion, or found something broken?
-      </p>
-      <FeedbackBox asked={toFeedback} />
-
-      {countsVisits ? <div style={{ marginTop: 'var(--space-16)' }}><VisitorPanel /></div> : null}
     </div>
   );
 }
