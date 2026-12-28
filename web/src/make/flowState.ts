@@ -17,7 +17,7 @@ export interface FlowState {
   selected: number;
   fade: number; // seconds between scenes: one of FADE_CHOICES
   captions: boolean; // words on the video
-  maxClip: number; // longest clip to offer, in seconds: one of CLIP_LENGTHS; 0 = any
+  maxClip: number; // longest clip to offer, in seconds: one of CLIP_LENGTHS
 }
 
 export type FlowAction =
@@ -46,7 +46,7 @@ const STEPS: Step[] = ['script', 'scenes', 'voice', 'video'];
 const SHAPES: Shape[] = ['horizontal', 'vertical', 'square'];
 export const FADE_CHOICES = [0, 0.5, 1]; // Cut, Short fade, Long fade (videoOptions FADES)
 const DEFAULT_FADE = 0.5;
-const CLIP_LENGTHS = [30, 0]; // videoOptions CLIP_LENGTHS
+const CLIP_LENGTHS = [5, 10, 20, 30]; // videoOptions CLIP_LENGTHS
 const DEFAULT_MAX_CLIP = 30;
 
 export function initialFlow(): FlowState {

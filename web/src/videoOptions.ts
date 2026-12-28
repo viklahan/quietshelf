@@ -14,9 +14,12 @@ export const FADES = [
 ];
 
 export const CLIP_LENGTHS = [
-  { s: 30, label: 'Up to 30 sec' },
-  { s: 0, label: 'Any length' },
+  { s: 5, label: '0–5 sec' },
+  { s: 10, label: '0–10 sec' },
+  { s: 20, label: '0–20 sec' },
+  { s: 30, label: '0–30 sec' },
 ];
+export const DEFAULT_CLIP_LENGTH = 30;
 
 export type VideoSize = (typeof VIDEO_SHAPES)[number];
 

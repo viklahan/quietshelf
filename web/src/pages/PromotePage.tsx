@@ -15,7 +15,7 @@ import { NarrateStudio } from './NarrateStudio';
 import { VideoStudio } from './VideoStudio';
 import * as api from '../api';
 import { cleanCastings, safeHttpUrl } from '../safeUrl';
-import { CLIP_LENGTHS } from '../videoOptions';
+import { CLIP_LENGTHS, DEFAULT_CLIP_LENGTH } from '../videoOptions';
 import { pexelsOrientation, toCard } from '../make/cards';
 import { followFound, orderChunks, sceneKeys } from '../make/scenes';
 import type { DisplayCard, FootageClip, ShotListCard } from '../types';
@@ -151,7 +151,7 @@ export function PromotePage() {
     return r ? r.segs : [];
   });
   const [orientation, setOrientation] = React.useState('both');
-  const [maxClip, setMaxClip] = React.useState(CLIP_LENGTHS[0].s);
+  const [maxClip, setMaxClip] = React.useState(DEFAULT_CLIP_LENGTH);
   const [searchAt, setSearchAt] = React.useState<Record<string, number>>({}); // by scene text: which search shows its clips
   const [videoSite, setVideoSite] = React.useState('pexels');
   const [gmap] = React.useState(loadLastMap);

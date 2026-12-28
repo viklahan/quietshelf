@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.25.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.26.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,18 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.25.0: no Finalize on Scout (not deployed yet)
+## 1.26.0: hear a voice first, boxes, clip lengths (not deployed yet)
+
+- Voice: each voice is a box with Hear it (`VoicePicker`, in the video maker and Narrate).
+  The samples in `web/public/assets/voices` were made with the site's own engine, saying a
+  line from the Loss script. A new voice needs a sample; a test checks.
+- Installed apps drew a white scrollbar because the page never said it was dark. It does now
+  (`color-scheme`), and every scrollbar is thin and in the site's colours.
+- The video maker and Scout sit in boxes with even margins.
+- Clip length: 0–5, 0–10, 0–20, 0–30 seconds (30 to start). Any length is gone; the server
+  still accepts it from pages opened before the update.
+
+## 1.25.0: no Finalize on Scout (pushed 2026-12-28)
 
 - Make the video, Copy and Download are always under the script. Make the video saves that
   version as Final and opens the video maker with it; above 1,000 words it is off and says

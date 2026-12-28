@@ -129,7 +129,7 @@ class FootageRequest(BaseModel):
     term: str = Field(..., max_length=100, pattern=r"\S")
     orientation: Literal["", "landscape", "portrait", "square"] = ""
     page: int = Field(1, ge=1, le=100)
-    max_seconds: Literal[0, 30] = 0  # 0: any length
+    max_seconds: Literal[0, 5, 10, 20, 30] = 0  # 0: any length (no longer offered; pages opened before still ask)
 
 
 @router.post("/promote/footage")

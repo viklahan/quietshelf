@@ -30,7 +30,7 @@ export function ScenesStep({
   selected: number;
   mapping: boolean;
   orientation: string; // Pexels orientation, '' = any
-  maxClip: number; // seconds, 0 = any length
+  maxClip: number; // seconds
   dispatch: React.Dispatch<FlowAction>;
   castings: Castings;
   onCastings: (next: Castings) => void;

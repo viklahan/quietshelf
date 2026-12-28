@@ -4,6 +4,7 @@ import type { ShotListCard } from '../types';
 import type { TimedWord } from '../readAlong';
 import { busyTitle } from '../busyTitle';
 import { BusyLantern, ReadyNote } from '../components/SharedUi';
+import { VoicePicker } from '../components/VoicePicker';
 import { clock } from '../videoPlan';
 import { ReadAlongSegment, useReadAlong } from '../components/ReadAlong';
 import {
@@ -179,24 +180,15 @@ export function NarrateStudio({
 
       <div className="qs-thumbrow">
         <label className="qs-thumblabel">Voice</label>
-        <div className="qs-groundrow" role="radiogroup" aria-label="Narration voice">
-          {QS_NARRATE_VOICES.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              role="radio"
-              aria-checked={voice === v.id}
-              className={`qs-pill${voice === v.id ? ' qs-pill--on' : ''}`}
-              disabled={busy}
-              onClick={() => {
-                setVoice(v.id);
-                if (phase === 'done') generate(v.id);
-              }}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <VoicePicker
+          label="Narration voice"
+          voice={voice}
+          disabled={busy}
+          onChoose={(id) => {
+            setVoice(id);
+            if (phase === 'done' && id !== voice) generate(id);
+          }}
+        />
       </div>
 
       <p className="qs-quiethint" style={{ margin: '0 0 var(--space-4)' }}>

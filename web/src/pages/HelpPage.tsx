@@ -131,8 +131,8 @@ const STUDIO_GUIDES: Array<{
     steps: [
       'Paste your teaser script or extract text from a document.',
       'Scenes appear one part at a time. Start choosing right away: your clips and searches stay put while the rest arrive.',
-      'Click any search box under a scene to see its clips, or type your own search. Clips are 30 seconds or less unless you choose Any length.',
-      'Open Thumbnail Studio to drag/resize cover art, Narrate to record a voice in your browser (a green note tells you when it is ready), or Make video to turn your chosen clips, the narration and the text into one MP4.',
+      'Click any search box under a scene to see its clips, or type your own search. Clips are 30 seconds or less; choose a shorter clip length if you like. A clip shorter than its scene repeats.',
+      'Open Thumbnail Studio to drag/resize cover art, Narrate to record a voice in your browser (press Hear it to try each voice first; a green note tells you when it is ready), or Make video to turn your chosen clips, the narration and the text into one MP4.',
     ],
   },
   {

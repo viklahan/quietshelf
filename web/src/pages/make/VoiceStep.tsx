@@ -1,8 +1,9 @@
 import React from 'react';
-import { Icon } from '../../components/DesignSystem';
+import { Button, Icon } from '../../components/DesignSystem';
 import { ReadAlongSegment, useReadAlong } from '../../components/ReadAlong';
 import { busyTitle } from '../../busyTitle';
 import { BusyLantern, ReadyNote } from '../../components/SharedUi';
+import { VoicePicker } from '../../components/VoicePicker';
 import {
   loadVoice,
   narrationDurations,
@@ -271,21 +272,7 @@ export function VoiceStep({
   return (
     <section className="qs-make__work" aria-label={`Voice for scene ${scene.index}`}>
       <div className="qs-make__workhead">
-        <div className="qs-groundrow" role="radiogroup" aria-label="Voice">
-          {QS_NARRATE_VOICES.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              role="radio"
-              aria-checked={voice === v.id}
-              className={`qs-pill${voice === v.id ? ' qs-pill--on' : ''}`}
-              disabled={!!busy}
-              onClick={() => chooseVoice(v.id)}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <VoicePicker label="Voice" voice={voice} disabled={!!busy} onChoose={chooseVoice} />
         {narration ? (
           <span className="qs-make__count">
             {recorded} of {speakable} scenes recorded
@@ -363,10 +350,9 @@ export function VoiceStep({
       {!narration ? (
         checked ? (
           <div className="qs-actionrow" style={{ justifyContent: 'flex-start' }}>
-            <button type="button" className="qs-payoff__again" disabled={!!busy} onClick={() => recordAll(voice)}>
-              <Icon name="mic" size={13} />
-              Record the voice for all {scenes.length} scenes
-            </button>
+            <Button variant="primary" disabled={!!busy} onClick={() => recordAll(voice)}>
+              Record all {scenes.length} scenes
+            </Button>
             <span className="qs-quiethint">It runs in your browser — nothing is uploaded, nothing is paid.</span>
           </div>
         ) : null

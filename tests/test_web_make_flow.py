@@ -1,5 +1,6 @@
 """Promote video flow state: web/src/make/flowState.ts run under Node."""
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -529,11 +530,28 @@ def test_voice_step_record_all_keeps_finished_scenes_on_stop():
 
 
 def test_clip_length_starts_at_thirty_seconds_and_survives_a_reload():
-    r = _node("const s = m.flowReducer(m.initialFlow(), {type:'maxClip', seconds:0});"
+    r = _node("const s = m.flowReducer(m.initialFlow(), {type:'maxClip', seconds:10});"
               "return [m.initialFlow().maxClip, m.loadFlow(m.saveFlow(s)).maxClip,"
               "m.loadFlow(JSON.stringify({version:1, state:{script:'saved before this setting'}})).maxClip,"
+              "m.loadFlow(JSON.stringify({version:1, state:{script:'saved on Any length', maxClip:0}})).maxClip,"
               "m.flowReducer(s, {type:'maxClip', seconds:7}).maxClip]")
-    assert r == [30, 0, 30, 0]
+    assert r == [30, 10, 30, 30, 10]
+
+
+def test_every_clip_length_offered_is_kept_and_accepted_by_the_server():
+    from app.services.promote.router import FootageRequest
+    offered = [int(n) for n in re.findall(r"\{ s: (\d+), label: '0–", (WEB_SRC / "videoOptions.ts").read_text(encoding="utf-8"))]
+    assert offered == [5, 10, 20, 30]
+    for n in offered:
+        assert _node(f"return m.flowReducer(m.initialFlow(), {{type:'maxClip', seconds:{n}}}).maxClip") == n
+        assert FootageRequest(term="x", max_seconds=n).max_seconds == n
+
+
+def test_every_voice_has_a_sample_to_hear():
+    ids = re.findall(r"\{ id: '([a-z_]+)', label:", (WEB_SRC / "narration.ts").read_text(encoding="utf-8"))
+    assert len(ids) == 3
+    for i in ids:
+        assert (WEB_SRC.parent / "public" / "assets" / "voices" / f"{i}.mp3").stat().st_size > 10_000
 
 
 def test_clip_cache_keeps_lengths_apart():
