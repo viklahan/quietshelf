@@ -150,36 +150,6 @@ export function Button({
   );
 }
 
-export function FoundCheckbox({
-  checked = false,
-  onChange,
-  label = 'Found it',
-  style,
-  className,
-}: {
-  checked?: boolean;
-  onChange?: (next: boolean) => void;
-  label?: string;
-  style?: React.CSSProperties;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      className={`qs-found${className ? ' ' + className : ''}`}
-      onClick={() => onChange && onChange(!checked)}
-      style={style}
-    >
-      <span className="qs-found__box" aria-hidden="true">
-        <Icon name="check" size={13} strokeWidth={3} className="qs-found__check" />
-      </span>
-      <span>{label}</span>
-    </button>
-  );
-}
-
 export function ProgressBar({
   value = 0,
   label,
@@ -316,82 +286,6 @@ export function Stamp({
     <span className={`qs-stamp${toneClass}${className ? ' ' + className : ''}`} style={style}>
       {children}
     </span>
-  );
-}
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-export function ManuscriptCard({
-  index,
-  startTime,
-  endTime,
-  excerpt,
-  mood,
-  moodTone = 'neutral',
-  clipDurationSeconds,
-  terms = [],
-  onTermChange,
-  termHref,
-  activeTerm,
-  onTermSelect,
-  found = false,
-  onFoundChange,
-  style,
-  className,
-}: {
-  index: number;
-  startTime: string;
-  endTime: string;
-  excerpt: string;
-  mood?: string;
-  moodTone?: 'neutral' | 'ember' | 'oxblood' | 'paper';
-  clipDurationSeconds?: number;
-  terms?: string[];
-  onTermChange?: (termIdx: number, value: string) => void;
-  termHref?: (term: string) => string;
-  activeTerm?: number;
-  onTermSelect?: (termIdx: number) => void;
-  found?: boolean;
-  onFoundChange?: (next: boolean) => void;
-  style?: React.CSSProperties;
-  className?: string;
-}) {
-  return (
-    <article className={`qs-mcard${found ? ' qs-mcard--done' : ''}${className ? ' ' + className : ''}`} style={style}>
-      <div className="qs-mcard__head">
-        <span className="qs-mcard__id">
-          <strong>{pad2(index)}</strong> · {startTime}–{endTime}
-        </span>
-        <span className="qs-mcard__meta">
-          {mood ? <Stamp tone={moodTone}>{mood}</Stamp> : null}
-          {clipDurationSeconds ? (
-            <span className="qs-mcard__clock">
-              <Icon name="clock" size={13} />~{clipDurationSeconds}s clip
-            </span>
-          ) : null}
-        </span>
-      </div>
-      <p className="qs-mcard__excerpt">{excerpt}</p>
-      <div className="qs-mcard__terms">
-        {terms.map((term, i) => (
-          <SearchChip
-            key={i}
-            term={term}
-            best={i === 0}
-            href={termHref ? termHref(term) : undefined}
-            onTermChange={onTermChange ? (v) => onTermChange(i, v) : undefined}
-            active={i === activeTerm}
-            onSelect={onTermSelect ? () => onTermSelect(i) : undefined}
-          />
-        ))}
-      </div>
-      <FoundCheckbox checked={found} onChange={onFoundChange} />
-      <span className="qs-mcard__stampbox" aria-hidden="true">
-        <Icon name="circle-check" size={14} />found
-      </span>
-    </article>
   );
 }
 

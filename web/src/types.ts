@@ -3,7 +3,6 @@ export type TabId =
   | 'format'
   | 'blurb'
   | 'promote'
-  | 'make'
   | 'storymap'
   | 'scout'
   | 'help'
@@ -71,16 +70,7 @@ export interface ShotListCard {
   needsRemap: boolean;
   clip?: FootageClip; // the footage chosen for this scene
   edited?: boolean; // the writer changed its searches: keep them when later scenes arrive
-  pending?: false;
 }
-
-export interface PendingCard {
-  pending: true;
-  chunkIndex: number;
-  index: string;
-}
-
-export type DisplayCard = ShotListCard | PendingCard;
 
 export interface CharacterTexture {
   appearance?: string;

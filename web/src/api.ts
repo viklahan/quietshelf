@@ -162,31 +162,6 @@ export async function promoteFootage(params: {
   return (await resp.json()) as { clips: FootageClip[]; has_more: boolean };
 }
 
-export async function promote(script: string, storyMap?: StoryMapData | null): Promise<{
-  title: string;
-  estimated_runtime_seconds: number;
-  segments: RawSegment[];
-}> {
-  const body: { script: string; story_map?: StoryMapData } = { script };
-  if (storyMap) body.story_map = storyMap;
-  const resp = await apiFetch(
-    '/api/promote',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-  );
-  if (!resp.ok) {
-    throw await friendlyError(resp, 'Something went wrong reaching the mapping engine. Try again in a moment.');
-  }
-  return (await resp.json()) as {
-    title: string;
-    estimated_runtime_seconds: number;
-    segments: RawSegment[];
-  };
-}
-
 export interface PromoteStreamHandlers {
   onMeta?: (evt: { total_chunks: number; mappable_words: number; title: string }) => void;
   onChunk: (segments: RawSegment[], chunksDone: number, totalChunks: number, chunkIndex: number) => void;
@@ -201,7 +176,7 @@ export function promoteStream(
   storyMap: StoryMapData | null,
   handlers: PromoteStreamHandlers,
   orientation: '' | 'landscape' | 'portrait' | 'square' = '',
-  /** prefetchClips: ask the server to search each scene's first clips (the #make
+  /** prefetchClips: ask the server to search each scene's first clips (the Promote
    * flow only; it spends the visitor's footage allowance). Off by default. */
   opts: { prefetchClips?: boolean; maxSeconds?: number } = {},
 ): () => void {

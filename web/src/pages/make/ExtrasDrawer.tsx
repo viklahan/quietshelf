@@ -2,19 +2,10 @@ import React from 'react';
 import { Icon } from '../../components/DesignSystem';
 import { loadVoice } from '../../make/audioStore';
 import { clipLinks, fileBase, shotListText } from '../../make/extras';
+import { saveBlob } from '../../make/saveBlob';
 import { sceneVoiceKey } from '../../make/flowState';
 import { floatToWavBlob, stitch } from '../../narration';
 import type { ShotListCard } from '../../types';
-
-function saveBlob(name: string, blob: Blob) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
 
 function csvCell(v: unknown): string {
   const s = String(v ?? '');

@@ -71,7 +71,7 @@ export const GLOBE_FLAGS: GlobeServiceFlag[] = [
     coordsLabel: '34.6°S, 58.4°W',
     monogram: 'P',
     icon: 'film',
-    line: 'Turn your writing into a shot list, thumbnail, and narration.',
+    line: 'Turn a script into a finished video: scenes, clips, a voice.',
     flagHex: '#ba5537',
     trimHex: '#f4dcc0',
     lat: -34.6,

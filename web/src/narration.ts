@@ -8,7 +8,6 @@ export const QS_SEGMENT_GAP_S = 0.35;
 // Narration runs Kokoro-82M ENTIRELY in the browser via kokoro-js: no server,
 // no API key, no quota. The model (~86MB quantized) downloads once from the
 // CDN / HF hub and the browser caches it. Ported from the classic UI.
-export const QS_NARRATE_MAX = 1120; // "about 1,000", with room for the title; words — narration is for final copies
 const QS_KOKORO_CDN = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm';
 const QS_KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 
@@ -203,17 +202,6 @@ export interface Narration {
 
 export type Speakable = Pick<ShotListCard, 'index' | 'excerpt'>;
 
-function narrationKey(segments: Speakable[]): string {
-  return JSON.stringify(segments.map((s) => [s.index, (s.excerpt || '').trim()]));
-}
-
-// The last narration made in this session, so Narrate and the video studio
-// share one recording instead of each spending minutes on its own.
-let lastNarration: Narration | null = null;
-export function narrationFor(segments: Speakable[]): Narration | null {
-  return lastNarration && lastNarration.key === narrationKey(segments) ? lastNarration : null;
-}
-
 let qsGenerateId = 0;
 
 /** Speaks one segment (loading the model first if needed). The text must not be empty. */
@@ -236,31 +224,6 @@ export async function narrateOne(
     sentences: res.sentences || [{ text, seconds: audio.length / sampleRate }],
     sampleRate,
   };
-}
-
-/** Speaks every segment. Resolves null if cancelled. */
-export async function narrate(
-  segments: Speakable[],
-  voice: string,
-  onProgress: (message: string) => void,
-  cancelled: () => boolean,
-  stepLabel: (n: number, of: number) => string = (n, of) => `Narrating segment ${n} of ${of}…`,
-): Promise<Narration | null> {
-  const w = getWorker();
-  if (!w.__loaded) onProgress('Loading the voice model (first time only)…');
-  await ensureLoaded(w, onProgress);
-  const out: Narration = { key: narrationKey(segments), voice, sampleRate: 24000, segments: [] };
-  for (let i = 0; i < segments.length; i++) {
-    if (cancelled()) return null;
-    if (!(segments[i].excerpt || '').trim()) continue;
-    onProgress(stepLabel(i + 1, segments.length));
-    const seg = await narrateOne(segments[i], voice);
-    out.sampleRate = seg.sampleRate || out.sampleRate;
-    out.segments.push(seg);
-  }
-  if (cancelled()) return null;
-  lastNarration = out;
-  return out;
 }
 
 /** The full track, with the read-along timing that matches it sample for sample. */

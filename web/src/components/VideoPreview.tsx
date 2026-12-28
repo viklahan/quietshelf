@@ -5,8 +5,8 @@ import type { ShotListCard } from '../types';
 import { drawFrame, type Picture } from '../videoDraw';
 import { clipTimeAt, clock, type Caption, type PlanScene, type VideoPlan } from '../videoPlan';
 
-// The video preview and timeline, shared by the old Promote video panel and
-// #make's Video step. The preview canvas is drawn at half the output size.
+// The video preview and timeline, for Promote's
+// Video step. The preview canvas is drawn at half the output size.
 
 const PX_PER_SECOND = 26;
 const LOOKAHEAD_SECONDS = 3;

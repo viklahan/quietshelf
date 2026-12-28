@@ -66,18 +66,12 @@ def test_fade_and_captions_survive_a_reload_and_garbage_falls_back():
 
 # --- shared video options -------------------------------------------------------
 
-def test_fade_choices_and_shapes_match_the_old_page():
+def test_fade_choices_and_shapes():
     r = _run(OPTIONS, "return [m.FADES.map(f => [f.label, f.s]), m.VIDEO_SHAPES.map(s => [s.id, s.w, s.h]),"
                       "['vertical','square','horizontal','both','',null].map(x => m.videoSize(x).id)]")
     assert r[0] == [["Cut", 0], ["Short fade", 0.5], ["Long fade", 1]]
     assert r[1] == [["horizontal", 1280, 720], ["vertical", 720, 1280], ["square", 720, 720]]
     assert r[2] == ["vertical", "square", "horizontal", "horizontal", "horizontal", "horizontal"]
-
-
-def test_video_studio_uses_the_shared_options():
-    src = (WEB_SRC / "pages" / "VideoStudio.tsx").read_text(encoding="utf-8")
-    assert "from '../videoOptions'" in src
-    assert "const FADES" not in src and "const SHAPES" not in src
 
 
 # --- extras ---------------------------------------------------------------------
@@ -101,6 +95,13 @@ def test_clip_links_list_only_safe_picked_clips_in_order():
 def test_clip_urls_map_scene_numbers_to_safe_video_files():
     r = _run(EXTRAS, "return Array.from(m.clipUrlsFor([C(1, {clip:K(7)}), C(2), C(3, {clip:K(9, {video_url:'data:x'})})]).entries())")
     assert r == [[1, "https://v/7.mp4"]]
+
+
+def test_other_sites_get_the_same_search():
+    r = _run(EXTRAS, "return m.otherSites('rain & window').map(x => [x.label, x.url])")
+    assert r == [["Pixabay", "https://pixabay.com/videos/search/rain%20%26%20window/"],
+                 ["Coverr", "https://coverr.co/s?q=rain"],
+                 ["Mixkit", "https://mixkit.co/free-stock-video/?q=rain%20%26%20window"]]
 
 
 def test_file_base_is_a_safe_slug_with_a_fallback():

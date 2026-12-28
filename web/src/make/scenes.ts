@@ -1,4 +1,4 @@
-// Pure scene-list logic for the #make flow: stream ordering, remap spans and
+// Pure scene-list logic for Promote: stream ordering, remap spans and
 // castings. No React, no storage: tests run it under Node.
 import type { FootageClip, ShotListCard } from '../types';
 import { safeHttpUrl, type Castings } from '../safeUrl.ts';
@@ -8,7 +8,7 @@ function words(text: string): number {
   return t ? t.split(/\s+/).length : 0;
 }
 
-/** Read-aloud time at 150 words a minute, as the old Promote meter shows it. */
+/** Read-aloud time at 150 words a minute. */
 export function readTime(n: number): string {
   const secs = Math.round((n / 150) * 60);
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -48,34 +48,8 @@ export function orderChunks(
   return { cards: renumber(carryPicks(out, prev)), pending };
 }
 
-/** One steady name per scene. Numbers shift while scenes are still arriving, and a
- *  scene whose key changed would lose its open clips and the box being typed in. */
-export function sceneKeys(scenes: ShotListCard[]): string[] {
-  const seen = new Map<string, number>();
-  return scenes.map((c) => {
-    const n = (seen.get(c.excerpt) || 0) + 1;
-    seen.set(c.excerpt, n);
-    return `${n}:${c.excerpt}`;
-  });
-}
-
-/** Ticks are stored by scene number; move them along when the numbers shift. */
-export function followFound(
-  before: ShotListCard[],
-  found: Record<number, boolean>,
-  after: ShotListCard[]
-): Record<number, boolean> {
-  const keys = sceneKeys(before);
-  const ticked = new Map(before.map((c, i) => [keys[i], !!found[c.index]]));
-  const out: Record<number, boolean> = {};
-  sceneKeys(after).forEach((k, i) => {
-    if (ticked.get(k)) out[after[i].index] = true;
-  });
-  return out;
-}
-
 /** Which stretches to send back for mapping: each run of placeholder scenes, grown
- *  with its neighbours until it holds `minWords` (same growth as the old page). */
+ *  with its neighbours until it holds `minWords`. */
 export function remapSpans(
   scenes: ShotListCard[],
   minWords: number

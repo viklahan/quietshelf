@@ -3,6 +3,12 @@ import type { FootageClip, ShotListCard } from '../types';
 export type Step = 'script' | 'scenes' | 'voice' | 'video';
 export type Shape = 'horizontal' | 'vertical' | 'square';
 
+/** The Story Map a run was grounded in; `fabricated` when the writer asked for an imagined cast. */
+export interface Cast {
+  n: number;
+  fabricated: boolean;
+}
+
 export interface FlowState {
   script: string;
   shape: Shape;
@@ -17,6 +23,8 @@ export interface FlowState {
   selected: number;
   fade: number; // seconds between scenes: one of FADE_CHOICES
   captions: boolean; // words on the video
+  cast: Cast | null; // the Story Map these scenes were grounded in
+  missed: number; // words of the script that ended up in no scene
   maxClip: number; // longest clip to offer, in seconds: one of CLIP_LENGTHS
 }
 
@@ -26,7 +34,8 @@ export type FlowAction =
   | { type: 'grounded'; on: boolean }
   | { type: 'mapStart' }
   | { type: 'scenes'; cards: ShotListCard[] }
-  | { type: 'mapDone'; title: string }
+  | { type: 'cast'; cast: Cast | null }
+  | { type: 'mapDone'; title: string; missed?: number }
   | { type: 'mapFail' }
   | { type: 'pick'; index: number; clip: FootageClip | null }
   | { type: 'durations'; durs: Array<{ index: number; seconds: number }> }
@@ -64,6 +73,8 @@ export function initialFlow(): FlowState {
     selected: 0,
     fade: DEFAULT_FADE,
     captions: true,
+    cast: null,
+    missed: 0,
     maxClip: DEFAULT_MAX_CLIP,
   };
 }
@@ -123,6 +134,11 @@ function cleanScene(c: unknown): ShotListCard | null {
   return card;
 }
 
+function cleanCast(c: unknown): Cast | null {
+  const o = c as Record<string, unknown> | null;
+  return o && typeof o === 'object' && typeof o.n === 'number' ? { n: o.n, fabricated: o.fabricated === true } : null;
+}
+
 export function flowReducer(s: FlowState, a: FlowAction): FlowState {
   switch (a.type) {
     case 'script':
@@ -134,6 +150,8 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
           scenes: [],
           mapping: false,
           partial: false,
+          cast: null,
+          missed: 0,
           voiceKey: '',
           step: 'script',
           selected: 0,
@@ -145,7 +163,9 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
     case 'grounded':
       return { ...s, grounded: a.on };
     case 'mapStart':
-      return { ...s, mapping: true, partial: false, scenes: [], voiceKey: '', selected: 0 };
+      return { ...s, mapping: true, partial: false, missed: 0, scenes: [], voiceKey: '', selected: 0 };
+    case 'cast':
+      return { ...s, cast: a.cast };
     case 'scenes': {
       // Earlier chunks can land after later ones and the list is renumbered, so
       // follow the open scene by its text; fall back to the same position.
@@ -160,6 +180,7 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
         mapping: false,
         partial: false,
         title: a.title,
+        missed: a.missed || 0,
         step: s.step === 'script' ? 'scenes' : s.step,
         selected: s.step === 'script' ? 0 : clampSel(s.selected, s.scenes.length),
       };
@@ -242,11 +263,43 @@ export function loadFlow(raw: string | null): FlowState {
       selected: have && Number.isInteger(st.selected) ? clampSel(st.selected, scenes.length) : base.selected,
       fade: FADE_CHOICES.includes(st.fade) ? st.fade : base.fade,
       captions: typeof st.captions === 'boolean' ? st.captions : base.captions,
+      cast: have ? cleanCast(st.cast) : null,
+      missed: have && Number.isInteger(st.missed) && st.missed > 0 ? st.missed : 0,
       maxClip: CLIP_LENGTHS.includes(st.maxClip) ? st.maxClip : base.maxClip,
     };
   } catch {
     return base;
   }
+}
+
+export const OLD_RESULT_KEY = 'qs.promote.lastresult';
+export const OLD_DRAFT_KEY = 'qs.draft.promote';
+
+/**
+ * Work left on the Promote page this flow replaced: its scenes (picks included), or just its text.
+ * Only into an empty flow. `used` names the old keys whose contents are now in the flow.
+ */
+export function adoptOldPromote(s: FlowState, rawResult: string | null, draft: string | null): { flow: FlowState; used: string[] } {
+  if (s.script.trim() || s.scenes.length) return { flow: s, used: [] };
+  const text = (draft || '').trim() ? (draft as string) : '';
+  let old: { segs?: unknown; groundedBy?: unknown } | null = null;
+  try {
+    old = JSON.parse(rawResult || 'null');
+  } catch {
+    /* unreadable: nothing to bring over */
+  }
+  const scenes = old && Array.isArray(old.segs) ? old.segs.map(cleanScene) : [];
+  if (scenes.length && scenes.every((c) => c)) {
+    const cards = scenes as ShotListCard[];
+    const squash = (t: string) => t.replace(/\s+/g, ' ');
+    // The kept text may have been changed since: then the scenes' own words are the script.
+    const same = !!text && cards.every((c) => squash(text).includes(squash(c.excerpt)));
+    return {
+      flow: { ...s, script: same ? text : cards.map((c) => c.excerpt).join('\n\n'), scenes: cards, cast: cleanCast(old?.groundedBy), step: 'scenes' },
+      used: same ? [OLD_RESULT_KEY, OLD_DRAFT_KEY] : [OLD_RESULT_KEY],
+    };
+  }
+  return text ? { flow: { ...s, script: text }, used: [OLD_DRAFT_KEY] } : { flow: s, used: [] };
 }
 
 export function mainButton(s: FlowState): { label: string; to: Step | 'map' | null; disabled: boolean; why: string } {

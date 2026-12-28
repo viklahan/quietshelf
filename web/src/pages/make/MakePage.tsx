@@ -5,12 +5,15 @@ import * as api from '../../api';
 import { pexelsOrientation, toCard } from '../../make/cards';
 import { cacheKey, putClips } from '../../make/footageCache';
 import {
+  adoptOldPromote,
   countWords,
   FLOW_KEY,
   flowReducer,
   loadFlow,
   MAKE_MAX_WORDS,
   mainButton,
+  OLD_DRAFT_KEY,
+  OLD_RESULT_KEY,
   saveFlow,
   type Step,
 } from '../../make/flowState';
@@ -24,7 +27,7 @@ import { ScenesStep } from './ScenesStep';
 import { VideoStep } from './VideoStep';
 import { VoiceStep } from './VoiceStep';
 
-const CASTINGS_KEY = 'qs.promote.castings'; // shared with Story Map and the old Promote page
+const CASTINGS_KEY = 'qs.promote.castings'; // shared with Story Map
 const STEPS: Array<{ id: Step; label: string }> = [
   { id: 'script', label: 'Script' },
   { id: 'scenes', label: 'Scenes' },
@@ -71,9 +74,10 @@ interface Run {
   pending: number;
 }
 
-/** #make: the four-step video maker: Script, Scenes, Voice, Video. */
+/** Promote: a script to a finished video in four steps: Script, Scenes, Voice, Video. */
 export function MakePage() {
-  const [s, dispatch] = React.useReducer(flowReducer, null, () => loadFlow(readStore(FLOW_KEY)));
+  const [opened] = React.useState(() => adoptOldPromote(loadFlow(readStore(FLOW_KEY)), readStore(OLD_RESULT_KEY), readStore(OLD_DRAFT_KEY)));
+  const [s, dispatch] = React.useReducer(flowReducer, opened.flow);
   const [castings, setCastings] = React.useState<Castings>(loadCastings);
   const [storyMap] = React.useState(loadLastMap);
   const [error, setError] = React.useState('');
@@ -94,6 +98,10 @@ export function MakePage() {
   const orientation = pexelsOrientation(s.shape) as '' | 'landscape' | 'portrait' | 'square';
 
   React.useEffect(() => writeStore(FLOW_KEY, saveFlow(s)), [s]);
+  React.useEffect(() => {
+    // Let go of the old page's copy only once ours is really saved.
+    if (opened.used.length && readStore(FLOW_KEY) === saveFlow(opened.flow)) opened.used.forEach((k) => localStorage.removeItem(k));
+  }, [opened]);
   React.useEffect(() => () => streamRef.current?.(), []);
   React.useEffect(() => {
     if (!run) return undefined;
@@ -155,11 +163,13 @@ export function MakePage() {
     setRun({ started: Date.now(), done: 0, total: 0, pending: 0 });
     const shape = orientation;
     const maxClip = s.maxClip;
+    let mappable = 0;
     streamRef.current = api.promoteStream(
       s.script,
       grounding,
       {
         onMeta(evt) {
+          mappable = evt.mappable_words;
           setRun((r) => (r ? { ...r, total: evt.total_chunks, pending: evt.total_chunks } : r));
         },
         onClips(evt) {
@@ -172,13 +182,17 @@ export function MakePage() {
           keepRef.current = keepRef.current.filter((k) => !o.cards.some((c) => c.excerpt === k.excerpt));
           scenesRef.current = o.cards;
           dispatch({ type: 'scenes', cards: o.cards });
-          if (first) dispatch({ type: 'step', step: 'scenes' });
+          if (first) {
+            dispatch({ type: 'cast', cast: grounding ? { n: grounding.characters.length, fabricated: !!grounding.fabricated } : null });
+            dispatch({ type: 'step', step: 'scenes' });
+          }
           setRun((r) => (r ? { ...r, done, total, pending: o.pending } : r));
         },
         onDone(title) {
           streamRef.current = null;
           setRun(null);
-          dispatch({ type: 'mapDone', title });
+          const mapped = scenesRef.current.reduce((n, c) => n + countWords(c.excerpt), 0);
+          dispatch({ type: 'mapDone', title, missed: Math.max(0, mappable - mapped) });
         },
         onError(msg) {
           streamRef.current = null;
@@ -368,6 +382,8 @@ export function MakePage() {
             scenes={s.scenes}
             selected={s.selected}
             mapping={s.mapping}
+            cast={s.cast}
+            missed={s.missed}
             orientation={orientation}
             maxClip={s.maxClip}
             dispatch={dispatch}

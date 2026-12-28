@@ -88,7 +88,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       return;
     }
     store.updateDesk(markFinal);
-    onNavigate('make');
+    onNavigate('promote');
   }
 
   function download() {
@@ -186,10 +186,10 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
                   <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={download}>Download</Button>
                   <span className="qs-quiethint" role="status">
-                    {blocked || (confirmSend ? 'The video maker already holds a script or scenes. This replaces them.' : 'Read it once out loud first.')}
+                    {blocked || (confirmSend ? 'Promote already holds a script or scenes. This replaces them.' : 'Read it once out loud first.')}
                   </span>
                 </div>
-                {sendFailed ? <p className="qs-note" role="alert">This browser wouldn’t hand the script over. Copy it and paste it into the video maker.</p> : null}
+                {sendFailed ? <p className="qs-note" role="alert">This browser wouldn’t hand the script over. Copy it and paste it into Promote.</p> : null}
               </>
             ) : (
               <p className="qs-quiethint">{busy ? 'Your draft will appear here.' : 'The research is in, but there is no draft yet.'}</p>

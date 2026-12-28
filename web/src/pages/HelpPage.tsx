@@ -40,8 +40,8 @@ const SHOWCASE_SHOTS: ShowcaseShot[] = [
   },
   {
     id: 'promote',
-    title: 'Promote — Trailer Shot List',
-    caption: 'Timed scenes with real clips under each one. Click any search box to see its clips, and choose while later scenes arrive.',
+    title: 'Promote — Script to Finished Video',
+    caption: 'Four steps: script, scenes, voice, video. Pick a clip for each scene, hear the voices, and download the MP4.',
     src: '/assets/showcase/qs_shot_promote.png',
     aspect: 'card',
     studio: 'promote',
@@ -63,17 +63,9 @@ const SHOWCASE_SHOTS: ShowcaseShot[] = [
     studio: 'scout',
   },
   {
-    id: 'make',
-    title: 'Video Maker — Script to MP4',
-    caption: 'Four steps: script, scenes, voice, video. Pick a clip for each scene, hear the voices, and download the MP4.',
-    src: '/assets/showcase/qs_shot_make.png',
-    aspect: 'card',
-    studio: 'make',
-  },
-  {
     id: 'help',
     title: 'Help — Studio Handbook & API Guide',
-    caption: 'A guide to every studio and the video maker, pictures of each page, typography specimens, and a copyable API reference.',
+    caption: 'A guide to every studio, pictures of each page, typography specimens, and a copyable API reference.',
     src: '/assets/showcase/qs_shot_help.png',
     aspect: 'card',
     studio: 'help',
@@ -126,21 +118,22 @@ const STUDIO_GUIDES: Array<{
       'Pick a feeling and its script opens. The original is locked, so picking it again always gives you a clean copy.',
       'Add or take out anything you like, up to 1,000 words. Your changes are kept under Versions when you pick another feeling.',
       'Changed your mind? Go back to any of your last 200 versions.',
-      'When it is right, choose Make the video to open it in the video maker. Copy and Download are beside it. Over 1,000 words, Make the video waits until you cut some.',
+      'When it is right, choose Make the video to open it in Promote. Copy and Download are beside it. Over 1,000 words, Make the video waits until you cut some.',
     ],
   },
   {
     id: 'promote',
     num: '04',
     title: 'Promote',
-    summary: 'Turns a script into timed scenes with clips, a thumbnail, a narration and a finished video.',
-    inputs: 'Script or excerpt (100+ words) or uploaded document + orientation preference',
-    outputs: 'Scenes with clips you choose, 1280×720 PNG thumbnails, WAV narration and an MP4 video',
+    summary: 'Takes a script to a finished video in four steps: Script, Scenes, Voice, Video.',
+    inputs: 'A script from Scout, or your own: 100 to about 1,000 words, pasted or from a file',
+    outputs: 'An MP4 with your clips, a recorded voice and, if you like, the words on screen, plus a thumbnail and the shot list',
     steps: [
-      'Paste your teaser script or extract text from a document.',
-      'Scenes appear one part at a time. Start choosing right away: your clips and searches stay put while the rest arrive.',
-      'Click any search box under a scene to see its clips, or type your own search. Before you start, choose the clip length: 0–5, 0–10, 0–20 or 0–30 seconds.',
-      'Open Thumbnail Studio to drag/resize cover art, Narrate to record a voice in your browser (press Hear it to try each voice first; a green note tells you when it is ready), or Make video to turn your chosen clips, the narration and the text into one MP4.',
+      'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes.',
+      'Scenes: pick a clip for each scene. Click another search box for different clips, or type your own search. Start right away: your choices stay put while later scenes arrive. A clip shorter than its scene repeats.',
+      'Voice: press Hear it to try Michael, Heart and Emma, click a name to choose, then record. The first recording downloads the voice to your browser, so give it a few minutes.',
+      'Video: choose how scenes change and whether the words show, press Play to check it, then Download MP4.',
+      'Other ways to use this, at the bottom, has a thumbnail, the voice on its own and the shot list.',
     ],
   },
   {
@@ -154,21 +147,6 @@ const STUDIO_GUIDES: Array<{
       'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.',
       'Drag cards across the corkboard, click a string to see what is between two people, and click a card to read or edit its profile. Small notes show the places and objects tied to each person.',
       'Save the Story Map JSON to carry your cast cleanly into Blurb and Promote.',
-    ],
-  },
-  {
-    id: 'make',
-    num: '06',
-    title: 'Video Maker',
-    summary: 'Takes a script to a finished video in four steps: Script, Scenes, Voice, Video.',
-    inputs: 'A script from Scout, or your own: 100 to about 1,000 words, pasted or from a file',
-    outputs: 'An MP4 with your clips, a recorded voice and, if you like, the words on screen',
-    steps: [
-      'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes.',
-      'Scenes: pick a clip for each scene. Click another search box for different clips, or type your own search. A clip shorter than its scene repeats.',
-      'Voice: press Hear it to try Michael, Heart and Emma, click a name to choose, then record. The first recording downloads the voice to your browser, so give it a few minutes.',
-      'Video: choose how scenes change and whether the words show, press Play to check it, then Download MP4.',
-      'Other ways to use this, at the bottom, has the shot list, the voice on its own and a thumbnail.',
     ],
   },
 ];
@@ -266,7 +244,7 @@ export function HelpPage({
         </button>
       </section>
 
-      {/* Interactive guide: the five studios and the video maker */}
+      {/* Interactive guide: the five studios */}
       <section className="qs-help-section">
         <div className="qs-help-section__head">
           <h2>How Each Studio Works</h2>
@@ -290,7 +268,7 @@ export function HelpPage({
           <div className="qs-guide-panel__intro">
             <span className="qs-guide-panel__num">{guide.num}.</span>
             <div>
-              <h3>{guide.id === 'make' ? guide.title : `${guide.title} Studio`}</h3>
+              <h3>{guide.title} Studio</h3>
               <p>{guide.summary}</p>
             </div>
             <button

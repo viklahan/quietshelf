@@ -3,9 +3,11 @@ import { Tooltip } from '../../components/SharedUi';
 import { Icon, SearchChip, Stamp } from '../../components/DesignSystem';
 import { FootagePicks } from '../../components/FootagePicks';
 import * as api from '../../api';
+import { saveBlob } from '../../make/saveBlob';
 import { toCard } from '../../make/cards';
 import { prefetch } from '../../make/footageCache';
-import { MAKE_MIN_WORDS, type FlowAction } from '../../make/flowState';
+import { otherSites } from '../../make/extras';
+import { MAKE_MIN_WORDS, type Cast, type FlowAction } from '../../make/flowState';
 import { castingOffers, recordCasting, remapSpans, spliceRemapped } from '../../make/scenes';
 import { safeHttpUrl, type Castings } from '../../safeUrl';
 import type { FootageClip, ShotListCard } from '../../types';
@@ -21,6 +23,8 @@ export function ScenesStep({
   scenes,
   selected,
   mapping,
+  cast,
+  missed,
   orientation,
   maxClip,
   dispatch,
@@ -30,6 +34,8 @@ export function ScenesStep({
   scenes: ShotListCard[];
   selected: number;
   mapping: boolean;
+  cast: Cast | null;
+  missed: number;
   orientation: string; // Pexels orientation, '' = any
   maxClip: number; // seconds
   dispatch: React.Dispatch<FlowAction>;
@@ -39,6 +45,7 @@ export function ScenesStep({
   const scene = scenes[selected];
   const [remapBusy, setRemapBusy] = React.useState(false);
   const [note, setNote] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
   const [searchAt, setSearchAt] = React.useState<Record<string, number>>({}); // by scene text: which search shows its clips
   const scenesRef = React.useRef(scenes);
   scenesRef.current = scenes;
@@ -62,6 +69,22 @@ export function ScenesStep({
     if (clip && card.cast.length) {
       const next = recordCasting(castings, card.cast, clip);
       if (next !== castings) onCastings(next);
+    }
+  }
+
+  async function downloadClip(card: ShotListCard) {
+    const url = safeHttpUrl(card.clip?.video_url);
+    if (!url) return;
+    setSaving(true);
+    setNote('');
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error();
+      saveBlob(`scene-${String(card.index).padStart(2, '0')}-pexels-${card.clip?.id}.mp4`, await resp.blob());
+    } catch {
+      setNote('That clip couldn’t be downloaded. Try again.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -146,6 +169,17 @@ export function ScenesStep({
           </button>
         ) : null}
       </div>
+      {cast ? (
+        <p className="qs-quiethint">
+          Grounded by your story map · {cast.n} {cast.n === 1 ? 'character' : 'characters'}
+          {cast.fabricated ? ' · imagined cast, on your request' : ''}
+        </p>
+      ) : null}
+      {missed && !mapping ? (
+        <p className="qs-quiethint qs-make__warn">
+          <Icon name="circle-alert" size={14} /> {missed.toLocaleString('en-US')} {missed === 1 ? 'word' : 'words'} of your script didn’t make it into a scene, so the voice won’t read {missed === 1 ? 'it' : 'them'}.
+        </p>
+      ) : null}
       {note ? (
         <p className="qs-note" role="status">
           <Icon name="circle-alert" size={16} />
@@ -184,6 +218,12 @@ export function ScenesStep({
           <span className="qs-make__emptyclip">No clip yet — pick one below</span>
         )}
       </div>
+      {clip ? (
+        <button type="button" className="qs-payoff__again" disabled={saving} onClick={() => void downloadClip(scene)}>
+          <Icon name="download" size={13} />
+          {saving ? 'Downloading…' : 'Download this clip'}
+        </button>
+      ) : null}
 
       {offers.map((o) => (
         <p key={o.name} className="qs-make__cast">
@@ -228,6 +268,17 @@ export function ScenesStep({
         selected={clip}
         onPick={remapBusy ? undefined : (c) => pick(scene, c)}
       />
+      {term.trim() ? (
+        <p className="qs-quiethint qs-make__sites">
+          Same search on{' '}
+          {otherSites(term).map((x) => (
+            <a key={x.label} className="qs-casting__link" href={x.url} target="_blank" rel="noreferrer">
+              {x.label} ↗
+            </a>
+          ))}
+          <Tooltip text="Opens the other free video sites in a new tab. Only Pexels clips can go into your video here." />
+        </p>
+      ) : null}
     </section>
   );
 }

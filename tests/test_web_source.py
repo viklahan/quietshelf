@@ -70,7 +70,8 @@ def test_format_page_has_no_inspect_flow():
 
 def test_casting_links_pass_through_safe_url():
     # Castings come from localStorage and loaded map files: untrusted.
-    promote = (WEB / "src" / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
+    make = WEB / "src" / "pages" / "make"
+    promote = "\n".join(p.read_text(encoding="utf-8") for p in make.glob("*.tsx"))
     storymap = (WEB / "src" / "pages" / "StoryMapPage.tsx").read_text(encoding="utf-8")
     assert "href={castings[n].url}" not in promote
     assert "cleanCastings(" in promote and "safeHttpUrl(" in promote
@@ -89,7 +90,7 @@ def test_blurb_grounding_reads_uploaded_file_text():
 def _narration_source() -> str:
     # The studio and the voice engine it shares with the video studio.
     return "\n".join((WEB / "src" / f).read_text(encoding="utf-8")
-                     for f in ("pages/NarrateStudio.tsx", "narration.ts", "components/ReadAlong.tsx"))
+                     for f in ("pages/make/VoiceStep.tsx", "narration.ts", "components/ReadAlong.tsx"))
 
 
 def test_narrate_speaks_instead_of_faking_audio():
@@ -105,12 +106,12 @@ def test_help_and_tour_cover_every_page_and_nothing_that_is_gone():
     src = WEB / "src"
     help_src = (src / "pages" / "HelpPage.tsx").read_text(encoding="utf-8")
     tour = (src / "components" / "SpotlightTour.tsx").read_text(encoding="utf-8")
-    for tab in ["format", "blurb", "promote", "storymap", "scout", "make"]:
+    for tab in ["format", "blurb", "promote", "storymap", "scout"]:
         assert f"tab: '{tab}'" in tour, tab
         assert help_src.count(f"id: '{tab}'") == 2, tab  # a guide and a picture
     for shot in re.findall(r"src: '/(assets/showcase/[^']+)'", help_src):
         assert (WEB / "public" / shot).is_file(), shot
-    for gone in ["Research and write", "Any length", "Different angle", "house style", "Finalize", "Revise", "Insights"]:
+    for gone in ["Research and write", "Any length", "Different angle", "house style", "Finalize", "Revise", "Insights", "Video maker"]:
         assert gone.lower() not in (help_src + tour).lower(), gone
 
 
@@ -137,24 +138,6 @@ def test_react_footer_reads_health_build():
     assert "qs-build" in app_src
     assert ".build" in app_src and ".health()" in app_src
     assert "commit_date" in api_src and "build: string" in api_src
-
-
-def test_promote_keeps_received_cards_when_the_stream_fails():
-    # Review Focus 2 (transport): a dropped stream must not throw away the
-    # segments already on screen, and the shot-list view must show the error.
-    page = (WEB / "src" / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
-    on_error = page[page.index("onError(msg) {"):page.index("streamCleanupRef.current = cleanup;")]
-    assert "chunkBufferRef.current" in on_error
-    done_view = page[page.index("if (phase === 'done') {"):]
-    done_view = done_view[:done_view.index("\n  }\n")]
-    assert "{error ? (" in done_view
-
-
-def test_promote_new_piece_clears_the_error():
-    page = (WEB / "src" / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
-    clear_all = page[page.index("function clearAll"):]
-    clear_all = clear_all[:clear_all.index("\n  }\n")]
-    assert "setError('')" in clear_all
 
 
 def test_narrate_shows_the_story_and_follows_the_voice():

@@ -13,12 +13,12 @@ billing, no paid AI keys.
 - **Blurb** — turn a manuscript into back-cover copy, taglines, and store keywords.
 - **Scout** — start from a feeling (trust, loss, hope…) and leave with a script.
   Pick a feeling and its script opens. Change your copy any way you like, up to
-  1,000 words, then open it in the video maker, copy it or download it. Your last
+  1,000 words, then open it in Promote, copy it or download it. Your last
   200 versions are kept in your browser.
-- **Promote** — turn a written piece into a stock-footage shot list for a promo
-  video. Once you have a shot list, two studios open on top of it:
-  **Thumbnail Studio** (1280×720 YouTube thumbnails — hook extraction, stock or
-  uploaded faces, three layouts, PNG export) and **Narrate** (voice-over drafting).
+- **Promote** — take a script to a finished video in four steps: **Script**,
+  **Scenes** (a Pexels clip for each), **Voice** (recorded in your browser) and
+  **Video** (an MP4, with the words on screen if you like). It also makes
+  1280×720 thumbnails and exports the shot list and the voice on their own.
 - **Story Map** — turn a manuscript into a character/relationship map. A *mirror*:
   it reflects what's on the page and never invents. When there's nothing to
   reflect, the opt-in **Imagine** door lets you ask it to dream a cast up instead

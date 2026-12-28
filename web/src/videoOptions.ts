@@ -1,5 +1,4 @@
-// The video choices both video makers offer (the old Promote video panel and
-// #make's Video step), so the two cannot drift apart.
+// The video choices Promote offers.
 
 export const VIDEO_SHAPES = [
   { id: 'horizontal', label: 'Wide 16:9', w: 1280, h: 720 },
@@ -19,7 +18,6 @@ export const CLIP_LENGTHS = [
   { s: 20, label: '0–20 sec' },
   { s: 30, label: '0–30 sec' },
 ];
-export const DEFAULT_CLIP_LENGTH = 30;
 
 export type VideoSize = (typeof VIDEO_SHAPES)[number];
 

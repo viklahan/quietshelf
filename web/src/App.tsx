@@ -7,7 +7,6 @@ import { Flame } from './components/SharedUi';
 import { HomePage } from './pages/HomePage';
 import { FormatPage } from './pages/FormatPage';
 import { BlurbPage } from './pages/BlurbPage';
-import { PromotePage } from './pages/PromotePage';
 import { MakePage } from './pages/make/MakePage';
 import { StoryMapPage } from './pages/StoryMapPage';
 import { ScoutPage } from './pages/ScoutPage';
@@ -30,7 +29,6 @@ const QS_VALID_TABS: TabId[] = [
   'format',
   'blurb',
   'promote',
-  'make', // the new video flow: reachable by URL only until the swap
   'storymap',
   'scout',
   'help',
@@ -38,7 +36,8 @@ const QS_VALID_TABS: TabId[] = [
 ];
 
 function tabFromLocation(): TabId {
-  const hash = window.location.hash.replace('#', '') as TabId;
+  const raw = window.location.hash.replace('#', '');
+  const hash = (raw === 'make' ? 'promote' : raw) as TabId; // the video maker's old address
   return QS_VALID_TABS.includes(hash) ? hash : 'home';
 }
 
@@ -110,7 +109,7 @@ export function App() {
     window.history.replaceState({ tab }, '', `#${tab}`);
 
     function onPop(e: PopStateEvent) {
-      const stateTab = (e.state && (e.state as { tab?: TabId }).tab) || tabFromLocation();
+      const stateTab = tabFromLocation();
       setToFeedback(0);
       setTab(QS_VALID_TABS.includes(stateTab) ? stateTab : 'home');
       window.scrollTo({ top: 0 });
@@ -125,8 +124,7 @@ export function App() {
     view = <HomePage onNavigate={navigateTo} />;
   } else if (tab === 'format') view = <FormatPage />;
   else if (tab === 'blurb') view = <BlurbPage />;
-  else if (tab === 'promote') view = <PromotePage />;
-  else if (tab === 'make') view = <MakePage />;
+  else if (tab === 'promote') view = <MakePage />;
   else if (tab === 'storymap') view = <StoryMapPage />;
   else if (tab === 'scout') view = <ScoutPage onNavigate={navigateTo} />;
   else if (tab === 'help') {

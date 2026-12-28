@@ -1,8 +1,8 @@
 import React from 'react';
 import { wordAt, type TimedWord } from '../readAlong';
 
-// The read-along highlight, shared by Narrate (old Promote page) and the
-// Voice step of #make: one word lit as the voice speaks it.
+// The read-along highlight, for Promote's
+// Voice step: one word lit as the voice speaks it.
 
 /** Which word is lit, and follow(el, offset) to track a playing <audio> every frame. */
 export function useReadAlong(timeline: TimedWord[]) {

@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.27.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.28.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,16 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.28.0: the four steps are Promote now (not deployed yet)
+
+- The swap planned in `docs/superpowers/specs/2026-12-23-promote-video-flow-design.md` is done:
+  the Promote tab is Script, Scenes, Voice, Video. Scout's Make the video goes there, and old
+  `#make` links lead to it. `PromotePage`, `NarrateStudio` and `VideoStudio` are deleted.
+- Carried over from the old page: links to Pixabay, Coverr and Mixkit, downloading one clip, the
+  "imagined cast" label, and a note when words of the script are in no scene.
+- Work left on the old page (its scenes with picks, or its text) opens in the new one, once.
+- Help and the Tour have one Promote guide; the separate Video Maker entries from 1.27.0 are gone.
 
 ## 1.27.0: Help, Tour and tooltips match the pages (not deployed yet)
 

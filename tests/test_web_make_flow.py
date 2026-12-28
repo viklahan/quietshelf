@@ -88,7 +88,7 @@ def test_load_flow_survives_garbage():
 
 
 def test_durations_rewrite_scene_times():
-    # Same outcome as PromotePage.applyRealDurations: cumulative times from the
+    # Cumulative times from the
     # real recorded lengths; cards without a duration are left alone.
     r = _node(f"const C = {CARD}; let s = {{...m.initialFlow(), scenes:[C(1),C(2),C(3)]}};"
               "s = m.flowReducer(s, {type:'durations', durs:[{index:1,seconds:4.2},{index:3,seconds:61.4}]});"
@@ -217,13 +217,45 @@ def test_map_done_keeps_the_scene_the_writer_moved_to():
 WEB_SRC = Path(__file__).resolve().parents[1] / "web" / "src"
 
 
-def test_app_routes_make_but_nav_does_not_list_it():
+def test_promote_is_the_video_maker_and_old_make_links_reach_it():
     app = (WEB_SRC / "App.tsx").read_text(encoding="utf-8")
-    valid = app.split("const QS_VALID_TABS", 1)[1].split("];", 1)[0]
-    nav = app.split("const QS_TABS", 1)[1].split("];", 1)[0]
-    assert "'make'" in valid
-    assert "make" not in nav
-    assert "<MakePage" in app
+    assert "tab === 'promote') view = <MakePage />" in app
+    assert "raw === 'make' ? 'promote' : raw" in app
+    assert "onNavigate('promote')" in (WEB_SRC / "pages" / "ScoutPage.tsx").read_text(encoding="utf-8")
+    for gone in ("PromotePage", "NarrateStudio", "VideoStudio"):
+        assert not (WEB_SRC / "pages" / f"{gone}.tsx").exists()
+
+
+OLD_CARD = "(i, extra={}) => ({...C(i), excerpt:'Old scene ' + i + ' here.', ...extra})"
+
+
+def test_work_left_on_the_old_promote_page_is_brought_over():
+    r = _node(f"""const C = {CARD}; const O = {OLD_CARD}; const clip = {CLIP};
+      const res = JSON.stringify({{segs:[O(1,{{clip}}), O(2)], groundedBy:{{n:3, fabricated:true}}, found:{{}}}});
+      const a = (f, x, d) => {{ const o = m.adoptOldPromote(f, x, d); return [o.flow.script, o.flow.scenes.length, o.flow.step, o.used, !!o.flow.scenes[0]?.clip, o.flow.cast]; }};
+      const e = m.initialFlow();
+      return [a(e, res, 'Old scene 1 here.\\n\\nOld scene 2 here.'), a(e, res, 'I rewrote it since.'), a(e, null, 'Only a draft.'),
+              a({{...e, script:'mine'}}, res, 'x'), a(e, 'not json', ''), a(e, '{{"segs":[null]}}', null)];""")
+    cast = {"n": 3, "fabricated": True}
+    both = ["qs.promote.lastresult", "qs.draft.promote"]
+    text = "Old scene 1 here.\n\nOld scene 2 here."
+    assert r[0] == [text, 2, "scenes", both, True, cast]
+    # a draft changed since is not lost: it stays where it was
+    assert r[1] == [text, 2, "scenes", both[:1], True, cast]
+    assert r[2] == ["Only a draft.", 0, "script", both[1:], False, None]
+    assert r[3] == ["mine", 0, "script", [], False, None]
+    assert r[4] == r[5] == ["", 0, "script", [], False, None]
+
+
+def test_imagined_cast_and_missed_words_stay_with_the_scenes():
+    r = _node(f"""const C = {CARD}; let s = {{...m.initialFlow(), mapping:true, scenes:[C(1)]}};
+      s = m.flowReducer(s, {{type:'cast', cast:{{n:2, fabricated:true}}}});
+      s = m.flowReducer(s, {{type:'mapDone', title:'T', missed:12}});
+      const back = m.loadFlow(m.saveFlow(s)); const next = m.flowReducer(back, {{type:'script', text:'new'}});
+      return [back.cast, back.missed, next.cast, next.missed];""")
+    assert r == [{"n": 2, "fabricated": True}, 12, None, 0]
+    src = (WEB_SRC / "pages" / "make" / "ScenesStep.tsx").read_text(encoding="utf-8")
+    assert "imagined cast, on your request" in src and "make it into a scene" in src
 
 
 def test_make_pages_use_no_browser_dialogs():
@@ -250,8 +282,6 @@ def _mod(uri: str, body: str):
 def test_pexels_orientation_moved_to_cards():
     assert _mod(CARDS, "return ['horizontal','vertical','square','both',''].map(s.pexelsOrientation)") == \
         ["landscape", "portrait", "square", "", ""]
-    promote = (WEB_SRC / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
-    assert "function pexelsOrientation" not in promote and "pexelsOrientation" in promote
 
 
 def test_order_chunks_renumbers_counts_pending_and_keeps_picks():
@@ -373,15 +403,6 @@ def test_map_fail_does_not_pull_the_writer_back():
 
 AUDIO = (WEB_SRC / "make" / "audioStore.ts").as_uri()
 SEG = "(i, secs, fill=0.1) => ({index:i, seconds:secs, audio:new Float32Array(Math.round(secs*10)).fill(fill), sentences:[{text:'s'+i, seconds:secs}]})"
-
-
-def test_narrate_one_is_used_by_narrate():
-    src = (WEB_SRC / "narration.ts").read_text(encoding="utf-8")
-    assert "export async function narrateOne(" in src
-    body = src[src.index("export async function narrate("):]
-    body = body[:body.index("\n}\n")]
-    assert "narrateOne(" in body
-    assert "workerCall(" not in body  # the per-segment work lives in narrateOne only
 
 
 def test_replace_segment_swaps_one_scene_and_leaves_the_rest():
@@ -516,8 +537,7 @@ def test_voice_and_video_say_when_scenes_cover_part_of_the_script():
 def test_only_the_make_flow_asks_the_server_for_clips():
     src = WEB_SRC / "pages"
     assert "prefetchClips: true" in (src / "make" / "MakePage.tsx").read_text(encoding="utf-8")
-    for p in (src / "PromotePage.tsx", src / "make" / "ScenesStep.tsx"):
-        assert "prefetchClips" not in p.read_text(encoding="utf-8"), p.name
+    assert "prefetchClips" not in (src / "make" / "ScenesStep.tsx").read_text(encoding="utf-8")
     assert "prefetch_clips: !!opts.prefetchClips" in (WEB_SRC / "api.ts").read_text(encoding="utf-8")
 
 
@@ -568,13 +588,10 @@ def test_choices_survive_scenes_that_arrive_later():
       let on = s.orderChunks(late, 2, []).cards;
       on = [{{...on[0], clip:{CLIP}}}, {{...on[1], terms:['mine'], edited:true}}];
       const after = s.orderChunks({{...late, 0:[C(1,{{excerpt:'a'}})]}}, 2, on).cards;
-      return [after.map(c => [c.index, c.excerpt, !!c.clip, c.terms]), s.followFound(on, {{1:true}}, after),
-              s.sceneKeys(on).every(k => s.sceneKeys(after).includes(k)), new Set(s.sceneKeys([C(1,{{excerpt:'x'}}),C(2,{{excerpt:'x'}})])).size];""")
-    assert r == [[[1, "a", False, []], [2, "c", True, ["old"]], [3, "d", False, ["mine"]]], {"2": True}, True, 2]
+      return [after.map(c => [c.index, c.excerpt, !!c.clip, c.terms])];""")
+    assert r == [[[1, "a", False, []], [2, "c", True, ["old"]], [3, "d", False, ["mine"]]]]
 
 
 def test_search_boxes_and_clips_stay_usable_while_scenes_arrive():
     make = (WEB_SRC / "pages" / "make" / "ScenesStep.tsx").read_text(encoding="utf-8")
-    promote = (WEB_SRC / "pages" / "PromotePage.tsx").read_text(encoding="utf-8")
     assert "disabled={mapping}" not in make
-    assert "onPick={isLoading" not in promote

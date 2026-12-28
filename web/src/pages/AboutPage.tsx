@@ -267,7 +267,7 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
       <p className="qs-note" style={{ marginTop: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
         <Icon name="circle-alert" size={16} />
         <span>
-          Blurb, Promote, Story Map and the video maker use outside services, and each one has limits. If
+          Blurb, Promote and Story Map use outside services, and each one has limits. If
           one runs dry, wait for it to start again. Self-hosting{' '}
           <a
             className="qs-casting__link"
@@ -300,7 +300,7 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
         <AboutRow
           icon="film"
           title="Promote"
-          line="Turns your writing into scenes with clips, then a thumbnail, a voice and a finished video."
+          line="Turns a script into a finished video: scenes, clips, a voice and the words on screen."
           onOpen={() => onNavigate('promote')}
         />
         <AboutRow
