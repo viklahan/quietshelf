@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.23.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.24.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,16 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.23.0: seven locked reference scripts (not deployed yet)
+## 1.24.0: a simpler Scout page (not deployed yet)
+
+- The owner found the page confusing. Clicking a feeling now opens its locked script at
+  once; the card and its button are gone, and so are Different angle, Shorter, Longer,
+  Plainer and House style (a saved house style is no longer sent).
+- Research and write is hidden, not removed: `SHOW_RESEARCH` in `ScoutPage.tsx`. The owner
+  will say where it moves. The other angles and the week's reading are hidden with it.
+- Help, Tour and About describe the new page. The Scout picture on Help is still the old page.
+
+## 1.23.0: seven locked reference scripts (live since 2026-12-28)
 
 - `app/services/scout/basics/`: all seven rewritten (Joy is the approved one, tidied; the
   other six by Claude, no AI service used). One truth each, no scenes; each passes every

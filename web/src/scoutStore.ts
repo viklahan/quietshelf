@@ -4,7 +4,7 @@ import * as api from './api';
 import { countWords } from './make/flowState';
 import { busyTitle } from './busyTitle';
 import {
-  addVersion, currentVersion, DESK_KEY, hasEdits, keepEdits, loadDesk, mergeVersions, otherAngles, saveDesk,
+  addVersion, currentVersion, DESK_KEY, hasEdits, keepEdits, loadDesk, mergeVersions, openReference, otherAngles, saveDesk,
   type ScoutAngle, type ScoutDesk, type ScoutResearch,
 } from './scoutDesk';
 
@@ -85,11 +85,11 @@ interface Written {
 }
 
 async function write(label: string, chosen?: ScoutAngle) {
-  const { feeling, research, used, houseStyle } = state.desk;
+  const { feeling, research, used } = state.desk;
   const evidence = (research?.evidence || []).map(({ id, source, text }) => ({ id, source, text }));
   const r = await api.scoutStream<Written & { angle: ScoutAngle }>(
     'script', {
-      feeling, evidence, house_style: houseStyle,
+      feeling, evidence,
       avoid: [...used, ...otherAngles(state.desk).map((a) => a.contradiction)].slice(-20),
       ...(chosen ? { angle: { title: chosen.title, contradiction: chosen.contradiction, moment: chosen.moment, question: chosen.question } } : {}),
     }, progress);
@@ -111,17 +111,21 @@ export const start = (feeling: string) =>
     await write(`${feeling}: first draft`);
   }, 'Done. Your script is ready:');
 
-/** One the best writer finished overnight, with the reading it came from; or a copy of a locked reference script, which has none. */
-export const openReady = (feeling: string) =>
-  run('Opening…', async () => {
-    const r = await api.readyScript<Written & { angle: ScoutAngle; research: ScoutResearch | null; written_at: number }>(feeling.toLowerCase());
-    updateDesk((d) => ({
-      ...addVersion({ ...keepEdits(d), feeling, research: r.research }, {
-        label: `${feeling}: ${r.written_at ? 'written overnight' : 'reference script'}`, title: r.angle.title, script: r.script, angle: r.angle, problems: r.problems, writer: r.writer,
-      }),
-      used: [...(d.feeling.toLowerCase() === feeling.toLowerCase() ? d.used : []), r.angle.contradiction],
-    }));
-  }, 'Opened:');
+let opening = 0;
+/** A feeling was picked: put its script on the desk. Quick, so no lantern; the last pick wins. */
+export async function openFeeling(feeling: string) {
+  if (state.busy) return;
+  const mine = ++opening;
+  set({ error: '', done: '' });
+  try {
+    const r = await api.readyScript<Written & { angle: ScoutAngle }>(feeling.toLowerCase());
+    if (mine === opening && !state.busy) {
+      updateDesk((d) => openReference(d, feeling, { title: r.angle.title, script: r.script, angle: r.angle, problems: r.problems, writer: r.writer }));
+    }
+  } catch (e) {
+    if (mine === opening) set({ error: e instanceof Error ? e.message : 'Could not open that script just now.' });
+  }
+}
 
 export const differentAngle = () =>
   run('Looking for another way in…', async () => {
@@ -138,11 +142,11 @@ export const writeAngle = (angle: ScoutAngle) =>
 export const revise = (instruction: string, from: number, to: number) =>
   run('Rewriting…', async () => {
     updateDesk(keepEdits);
-    const { script, feeling, title, research, houseStyle } = state.desk;
+    const { script, feeling, title, research } = state.desk;
     const whole = from === to;
     const angle = currentVersion(state.desk)?.angle;
     const r = await api.scoutStream<Written>('revise', {
-      feeling: feeling || 'life', instruction, house_style: houseStyle,
+      feeling: feeling || 'life', instruction,
       before: whole ? '' : script.slice(0, from),
       passage: whole ? script : script.slice(from, to),
       after: whole ? '' : script.slice(to),

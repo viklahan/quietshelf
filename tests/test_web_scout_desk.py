@@ -64,6 +64,25 @@ def test_old_versions_say_their_feeling_in_the_label_or_leave_it_alone():
     assert r == ["Faith", "Trust", True]
 
 
+OPEN = """
+const ref = (t, s) => ({ title: t, script: s, angle: null, problems: [], writer: '' });
+let e = m.openReference(m.EMPTY_DESK, 'Trust', ref('Key', 'trust'));
+e = m.openReference(e, 'Loss', ref('Coat', 'loss'));
+"""
+
+
+def test_picking_a_feeling_opens_its_script_without_filling_the_list():
+    r = _node(OPEN + "e = m.openReference(m.openReference(e, 'Trust', ref('Key', 'trust')), 'Trust', ref('Key', 'trust'));"
+              "return [e.feeling, e.title, e.script, e.versions.map(v => v.label)]")
+    assert r == ["Trust", "Key", "trust", ["Trust: reference script", "Loss: reference script"]]
+
+
+def test_picking_a_feeling_again_gives_the_original_and_keeps_your_changes():
+    r = _node(OPEN + "e = m.openReference({ ...e, script: 'loss, mine' }, 'Loss', ref('Coat', 'loss'));"
+              "return [e.script, e.versions.map(v => [v.label, v.feeling, v.script]).at(-1)]")
+    assert r == ["loss", ["Your edit", "Loss", "loss, mine"]]
+
+
 @pytest.mark.parametrize("n,ok", [(799, True), (1000, True), (1001, False), (0, False)])
 def test_only_too_long_or_empty_blocks_finalize(n, ok):
     assert (_node(f"return m.finalizeBlock(words({n}))") == "") is ok

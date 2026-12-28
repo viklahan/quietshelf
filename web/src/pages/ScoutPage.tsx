@@ -2,28 +2,16 @@ import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
 import { BusyLantern, ReadyNote, useCopied } from '../components/SharedUi';
 import {
-  addVersion, countWords, currentVersion, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
+  addVersion, countWords, currentVersion, feelingOf, finalizeBlock, forPromote, hasEdits, keepEdits, makeHasWork,
   MAX_VERSIONS, otherAngles, restore, sendToMake, SCOUT_MAX, SCOUT_MIN, wholeLines, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
-import { readyScripts, type ReadyScript } from '../api';
 import type { TabId } from '../types';
 
 const FEELINGS = ['Trust', 'Loss', 'Faith', 'Hope', 'Sadness', 'Joy', 'Anger'];
-const QUICK = [
-  ['Shorter', 'Make it about 100 words shorter. Cut what repeats.'],
-  ['Longer', 'Make it about 100 words longer. Go deeper into the feeling and say something true about it that is not there yet. Add no new scene.'],
-  ['Plainer', 'Use plainer words and simpler lines throughout.'],
-];
-const OLD_PROMPT_KEY = 'qs-scout-prompt';
-
-function oldPrompt(): string {
-  try {
-    return window.localStorage.getItem(OLD_PROMPT_KEY) || '';
-  } catch {
-    return '';
-  }
-}
+// Research and write is off the page until it moves to its own place (owner, 2026-12-28).
+// Everything behind it still works: true brings back the box, the other angles and the reading.
+const SHOW_RESEARCH: boolean = false;
 
 function EvidenceList({ items, onDrop }: { items: ScoutEvidence[]; onDrop?: (id: number) => void }) {
   return (
@@ -58,22 +46,15 @@ function EvidenceList({ items, onDrop }: { items: ScoutEvidence[]; onDrop?: (id:
 export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const { desk, busy, done, since, steps, error, unsaved } = React.useSyncExternalStore(store.subscribe, store.getState);
   const [feeling, setFeeling] = React.useState(desk.feeling);
+  // A pick shows at once, and settles on whatever the desk really holds.
+  React.useEffect(() => setFeeling(desk.feeling), [desk.feeling, desk.current, error]);
   const [ask, setAsk] = React.useState('');
   const [picked, setPicked] = React.useState<[number, number]>([0, 0]);
   const [confirmSend, setConfirmSend] = React.useState(false);
   const [sendFailed, setSendFailed] = React.useState(false);
   const [copied, copy] = useCopied();
-  const [earlier] = React.useState(oldPrompt);
-  const [ready, setReady] = React.useState<ReadyScript[]>([]);
-  React.useEffect(() => {
-    readyScripts().then(setReady).catch(() => {});
-  }, []);
-
   const version = currentVersion(desk);
   const others = otherAngles(desk);
-  // Not offered again once it is among this desk's versions.
-  const unread = ready.filter((r) => !desk.versions.some((v) => v.angle?.contradiction === r.contradiction));
-  const waiting = ready.find((r) => r.feeling === feeling.trim().toLowerCase());
   const words = countWords(desk.script);
   const blocked = finalizeBlock(desk.script);
   const [from, to] = wholeLines(desk.script, picked[0], picked[1]);
@@ -90,6 +71,11 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   }, [desk.current, desk.script]);
 
   React.useEffect(store.sawDone, [done]);
+
+  function pick(f: string) {
+    setFeeling(f);
+    void store.openFeeling(f);
+  }
 
   function go() {
     const f = feeling.trim();
@@ -146,38 +132,27 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       <div className="qs-pills" role="group" aria-label="Feelings">
         {FEELINGS.map((f) => (
           <button key={f} type="button" disabled={!!busy} aria-pressed={feeling === f}
-            className={`qs-pill${feeling === f ? ' qs-pill--on' : ''}`} onClick={() => setFeeling(f)}>
-            {f}{unread.some((r) => r.feeling === f.toLowerCase()) ? <span className="qs-scout__dot" aria-label=", script ready" /> : null}
-          </button>
+            className={`qs-pill${feeling === f ? ' qs-pill--on' : ''}`} onClick={() => pick(f)}>{f}</button>
         ))}
       </div>
-      {unread.length && !waiting && !busy ? <p className="qs-quiethint"><span className="qs-scout__dot" aria-hidden="true" /> A finished script is waiting. Pick a marked feeling to open it.</p> : null}
-      {waiting && !busy ? (
-        <div className="qs-scout__ready">
-          <div>
-            <span className="qs-scout__meta">{waiting.written_at ? `Written ${new Date(waiting.written_at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ready to open` : 'Reference script · the original is locked'}</span>
-            <b>{waiting.title}</b>
-            <span>{waiting.contradiction}</span>
-            {waiting.written_at ? null : <span className="qs-scout__meta">Your copy is yours to change: add lines, take lines out. The most is 1,000 words.</span>}
-          </div>
-          <Button onClick={() => void store.openReady(feeling.trim())}>{waiting.written_at ? 'Open this script' : 'Open a copy'}</Button>
-        </div>
-      ) : null}
+      <p className="qs-quiethint">Pick a feeling to open its script. The original stays locked; change your copy any way you like, up to 1,000 words.</p>
+      {SHOW_RESEARCH ? (
       <div className="qs-scout__start">
         <input className="qs-input" value={feeling} maxLength={60} disabled={!!busy} aria-label="A feeling"
           placeholder="or type your own" onChange={(e) => setFeeling(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !busy) go(); }} />
-        <Button variant={desk.script || waiting ? 'secondary' : 'primary'} disabled={!!busy || !feeling.trim()} onClick={go}>
+        <Button variant={desk.script ? 'secondary' : 'primary'} disabled={!!busy || !feeling.trim()} onClick={go}>
           Research and write
         </Button>
       </div>
+      ) : null}
       {busy ? (
         <BusyLantern message={busy} since={since} done={steps} note="This can take five minutes or so. Keep this tab open; the rest of the site still works." />
-      ) : (
+      ) : SHOW_RESEARCH ? (
       <p className="qs-quiethint">
         {(desk.script ? `A new run adds a version. Scout keeps your last ${MAX_VERSIONS}.` : 'Scout reads a week of public posts and what people type into search bars, then drafts 800 to 1,000 words. It takes one to three minutes.')}
       </p>
-      )}
+      ) : null}
       {done && !busy ? (
         <div className="qs-scout__finished">
           <ReadyNote>{done}</ReadyNote>
@@ -191,13 +166,13 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         <p className="qs-note" role="alert"><Icon name="circle-alert" size={16} /><span>This browser won’t save your work. Copy the script before you close the page.</span></p>
       ) : null}
 
-      {desk.script || desk.research ? (
+      {desk.script || (SHOW_RESEARCH && desk.research) ? (
         <div className="qs-scout__desk">
           <div>
             {desk.versions.length ? (
               <>
                 {version?.angle ? <p className="qs-scout__angle">The angle: {version.angle.contradiction}{version.angle.why ? <span className="qs-scout__meta">Why: {version.angle.why}</span> : null}</p> : null}
-                {others.length ? (
+                {SHOW_RESEARCH && others.length ? (
                   <details className="qs-scout__others">
                     <summary>{others.length === 1 ? 'Another way in' : `${others.length} other ways in`}</summary>
                     {others.map((a) => (
@@ -239,18 +214,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                     {passage.trim() ? 'Rewrite these lines' : 'Revise'}
                   </Button>
                 </div>
-                <div className="qs-scout__bar">
-                  {passage.trim() ? (
-                    <span className="qs-scout__count">Only the lines you selected will change ({countWords(passage)} words)</span>
-                  ) : (
-                    <>
-                      <button type="button" className="qs-pill" disabled={!!busy || !desk.research?.evidence.length} onClick={() => void store.differentAngle()}>Different angle</button>
-                      {QUICK.map(([label, say]) => (
-                        <button key={label} type="button" className="qs-pill" disabled={!!busy || !desk.script.trim()} onClick={() => void change(say)}>{label}</button>
-                      ))}
-                    </>
-                  )}
-                </div>
+                {passage.trim() ? <p className="qs-quiethint">Only the lines you selected will change ({countWords(passage)} words)</p> : null}
 
                 <div className="qs-scout__bar">
                   {desk.final ? (
@@ -276,25 +240,13 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             ) : (
               <p className="qs-quiethint">{busy ? 'Your draft will appear here.' : 'The research is in, but there is no draft yet.'}</p>
             )}
-            {!busy && desk.research && !desk.versions.length ? (
+            {SHOW_RESEARCH && !busy && desk.research && !desk.versions.length ? (
               <Button variant="primary" onClick={() => void store.differentAngle()}>Write the draft</Button>
             ) : null}
 
-            <details style={{ marginTop: 'var(--space-8)' }}>
-              <summary className="qs-quiethint" style={{ cursor: 'pointer' }}>House style (optional)</summary>
-              <textarea className="qs-input" rows={5} maxLength={6000} value={desk.houseStyle} aria-label="House style"
-                style={{ marginTop: 'var(--space-3)', fontSize: '1rem' }}
-                placeholder="Anything every script should follow. Used from the next draft on."
-                onChange={(e) => store.updateDesk((d) => ({ ...d, houseStyle: e.target.value }))} />
-              {earlier && !desk.houseStyle ? (
-                <button type="button" className="qs-payoff__again" onClick={() => store.updateDesk((d) => ({ ...d, houseStyle: earlier.slice(0, 6000) }))}>
-                  Bring in my old Scout prompt
-                </button>
-              ) : null}
-            </details>
           </div>
 
-          <aside className="qs-scout__side" aria-label="Research and versions">
+          <aside className="qs-scout__side" aria-label="Versions">
             {desk.versions.length > 1 ? (
               <section>
                 <h3>Versions</h3>
@@ -302,16 +254,16 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   {[...desk.versions].reverse().map((v) => (
                     <li key={v.id}>
                       <button type="button" className="qs-scout__version" disabled={!!busy} aria-current={v.id === desk.current}
-                        onClick={() => { store.updateDesk((d) => restore(d, v.id)); setFeeling(store.getState().desk.feeling); }}>
+                        onClick={() => store.updateDesk((d) => restore(d, v.id))}>
                         {v.label}
-                        <span className="qs-scout__meta">{countWords(v.script)} words · {new Date(v.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                        <span className="qs-scout__meta">{feelingOf(v) && !v.label.startsWith(`${feelingOf(v)}:`) ? `${feelingOf(v)} · ` : ''}{countWords(v.script)} words · {new Date(v.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
               </section>
             ) : null}
-            {desk.research ? (
+            {SHOW_RESEARCH && desk.research ? (
               <>
                 {trend ? (
                   <section>

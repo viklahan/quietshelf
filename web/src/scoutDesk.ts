@@ -112,14 +112,24 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function restore(d: ScoutDesk, id: number): ScoutDesk {
   const v = d.versions.find((x) => x.id === id); // first: keeping edits can push the oldest out
   if (!v) return d;
-  const back = { ...keepEdits(d), title: v.title, script: v.script, current: id, final: false };
-  const feeling = feelingOf(v);
-  if (!feeling || same(feeling, d.feeling)) return back;
+  return switchFeeling({ ...keepEdits(d), title: v.title, script: v.script, current: id, final: false }, feelingOf(v));
+}
+
+function switchFeeling(d: ScoutDesk, feeling: string): ScoutDesk {
+  if (!feeling || same(feeling, d.feeling)) return d;
   return {
-    ...back, feeling,
+    ...d, feeling,
     research: d.aside && same(d.aside.feeling, feeling) ? d.aside.research : null,
     aside: d.research ? { feeling: d.feeling, research: d.research } : d.aside,
   };
+}
+
+/** A clean copy of a feeling's locked script. Opened before and unchanged since, that same
+ * version comes back, so clicking around the feelings doesn't fill the list. */
+export function openReference(d: ScoutDesk, feeling: string, r: Pick<ScoutVersion, 'title' | 'script' | 'angle' | 'problems' | 'writer'>): ScoutDesk {
+  const had = d.versions.find((v) => v.script === r.script && v.title === r.title && same(feelingOf(v), feeling));
+  if (had) return restore(d, had.id);
+  return addVersion(switchFeeling(keepEdits(d), feeling), { ...r, label: `${feeling}: reference script` });
 }
 
 /** Every version either tab knows, so neither can erase the other's. */
