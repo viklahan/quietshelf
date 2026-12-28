@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.30.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.30.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,14 +23,22 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.30.0: About, cut and put in order (not deployed yet)
+## 1.30.1: the candles survive a deploy (not deployed yet)
+
+- `app/allowance.py` kept the quota numbers in memory only, so each deploy emptied Groq, Pexels
+  and Gemini. Every change is now saved to `data/allowance.json` (git-ignored, counts and model
+  names only) and read back at startup. The expiry rules are unchanged.
+- The first deploy of this version still starts empty: nothing was saved before it.
+- An unknown candle says "waiting for its next use", not "not used lately", which could be untrue.
+
+## 1.30.0: About, cut and put in order (live 2026-12-28)
 
 - New order: what it is, one line per tool (the five cards are gone), the promise as three
   short points, Call Quotas, feedback, visits, then the lantern and donate button last.
 - Notes on this page use the muted text color, since the faint one was 3.2 to 1.
 - The footer's Send feedback link is hidden on About, where the box already is.
 
-## 1.29.0: Call Quotas, as candles (not deployed yet)
+## 1.29.0: Call Quotas, as candles (live 2026-12-28)
 
 - About's "How much is left" is now **Call Quotas** (`AllowanceMeter.tsx`). Each limit is a candle:
   wax = share left, outline = full, red and unlit = used up, dashed outline with ? = the service

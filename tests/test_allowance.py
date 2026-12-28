@@ -94,3 +94,56 @@ def test_looking_uses_nothing_and_shows_no_keys(monkeypatch):
     assert clips()["left"] == before - 1
     monkeypatch.setenv("ACCESS_CODE", "letmein")
     assert client.get("/api/allowance").status_code == 401
+
+
+def restart(monkeypatch):
+    """What a deploy does: memory is gone, the file stays, the app starts again."""
+    for store in (allowance._told, allowance._calls, allowance._out):
+        store.clear()
+    monkeypatch.setattr(allowance, "_started", allowance.time.time())
+    with TestClient(app) as client:
+        return client.get("/api/allowance").json()
+
+
+def test_the_numbers_survive_a_restart(monkeypatch):
+    model, now = "gemini-3.5-flash", allowance.time.time()
+    monkeypatch.setattr(allowance, "_started", now - 5000)
+    allowance._keep("groq", allowance.config.model_name("groq"), "1000", "940")
+    allowance.pexels_answered({"x-ratelimit-limit": "25000", "x-ratelimit-remaining": "24194", "x-ratelimit-reset": "4102444800"})
+    allowance.gemini_called(model)
+    allowance.gemini_refused(model, {"error": {"details": [{"violations": [{"quotaId": "PerDayPerModel", "quotaValue": "20"}]}]}})
+    before = allowance.snapshot()
+    after = restart(monkeypatch)
+    assert after["services"] == before["services"]
+    assert after["since"] == before["since"] == now - 5000  # the count's start date comes back with the count
+    r = {x["id"]: x for x in after["services"]}
+    assert (r["groq"]["left"], r["pexels"]["left"], r[f"gemini:{model}"]["calls"]) == (940, 24194, 1)
+    allowance.gemini_answered(model)
+    assert {x["id"]: x for x in restart(monkeypatch)["services"]}[f"gemini:{model}"]["left"] is None
+
+
+def test_saved_numbers_still_expire(monkeypatch):
+    allowance._keep("groq", allowance.config.model_name("groq"), "1000", "940")
+    allowance.pexels_answered({"x-ratelimit-limit": "25000", "x-ratelimit-remaining": "10", "x-ratelimit-reset": "5"})
+    saved = json.loads(allowance.FILE.read_text(encoding="utf-8"))
+    for row in saved["told"]:
+        row["at"] -= 90000  # the server was down for more than a day
+    allowance.FILE.write_text(json.dumps(saved), encoding="utf-8")
+    r = {x["id"]: x for x in restart(monkeypatch)["services"]}
+    assert (r["groq"]["left"], r["pexels"]["left"]) == (None, None)
+
+
+@pytest.mark.parametrize("junk", ["", "{", "[]", "null", '{"told": 5, "calls": [], "out": "x", "since": "y"}',
+                                  '{"since": 1, "told": [null, {"service": "groq"}], "calls": {"m": "x"}, "out": {"m": 3}}'])
+def test_a_spoiled_file_means_unknown_not_broken(monkeypatch, junk):
+    allowance.FILE.write_text(junk, encoding="utf-8")
+    after = restart(monkeypatch)
+    assert all(x["left"] is None and not x["calls"] for x in after["services"])
+    assert after["since"] > allowance.time.time() - 60
+
+
+def test_a_failed_save_never_breaks_the_call(monkeypatch, tmp_path):
+    (tmp_path / "a-file").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(allowance, "FILE", tmp_path / "a-file" / "allowance.json")
+    allowance._keep("groq", allowance.config.model_name("groq"), "1000", "940")
+    assert rows()["groq"]["left"] == 940

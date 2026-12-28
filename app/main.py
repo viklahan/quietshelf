@@ -60,6 +60,7 @@ class RevalidateStaticFiles(StaticFiles):
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     provider = validate_startup()
+    allowance.load()
     logger.info("startup build=%s provider=%s model=%s", build_info()["label"], provider.name, config.model_name())
     nightly.start()
     yield

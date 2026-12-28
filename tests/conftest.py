@@ -47,6 +47,14 @@ def _fresh_footage_limiter(monkeypatch):
     monkeypatch.setattr(deps, "_footage_limiter", RateLimiter(limit=config.FOOTAGE_RATE_LIMIT))
 
 
+@pytest.fixture(autouse=True)
+def _own_allowance_file(monkeypatch, tmp_path):
+    """Tests never read or write the real saved quota numbers."""
+    from app import allowance
+
+    monkeypatch.setattr(allowance, "FILE", tmp_path / "allowance.json", raising=False)
+
+
 @pytest.fixture()
 def client():
     from fastapi.testclient import TestClient

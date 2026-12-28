@@ -2,23 +2,32 @@
 
 Nothing here makes a call. Groq and Pexels state what is left in the headers of
 every answer, so those are kept as they pass (checked against both 2026-12-24).
-Gemini states nothing: for it we know our own count since the last restart, and
-that a day's quota is gone once it says so. Anything unknown is None, never a guess.
+Gemini states nothing: for it we know our own count, and that a day's quota is
+gone once it says so. Anything unknown is None, never a guess.
+
+Every change is saved to data/allowance.json and read back at startup, so a deploy
+doesn't forget it. The file holds counts and model names only.
 """
 from __future__ import annotations
 
 import datetime
 import json
+import logging
+import os
 import threading
 import time
+from pathlib import Path
 
 from app import config
 
+logger = logging.getLogger("quietshelf.allowance")
+
+FILE = Path(__file__).resolve().parent.parent / "data" / "allowance.json"
 _DAY = 86400.0
 _lock = threading.Lock()
 _started = time.time()
 _told: dict[tuple[str, str], dict] = {}  # (service, model) -> {limit, left, at, resets_at}
-_calls: dict[str, int] = {}  # Gemini model -> calls since restart
+_calls: dict[str, int] = {}  # Gemini model -> calls since _started
 _out: dict[str, dict] = {}  # Gemini model -> {until, limit}
 
 
@@ -29,6 +38,45 @@ def _int(value: object) -> int | None:
         return None
 
 
+def _save() -> None:
+    """Call with _lock held. A failed save must never break the call being counted."""
+    try:
+        FILE.parent.mkdir(parents=True, exist_ok=True)
+        part = FILE.with_suffix(".part")
+        part.write_text(json.dumps({
+            "since": _started,
+            "told": [{"service": s, "model": m, **row} for (s, m), row in _told.items()],
+            "calls": _calls,
+            "out": _out,
+        }), encoding="utf-8")
+        os.replace(part, FILE)  # whole or not at all
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("saving the quota numbers failed: %s", type(exc).__name__)
+
+
+def load() -> None:
+    """At startup: bring back what was known. A missing or spoiled file means unknown."""
+    global _started
+    try:
+        saved = json.loads(FILE.read_text(encoding="utf-8"))
+        told = {(str(r["service"]), str(r["model"])): {
+            "limit": int(r["limit"]), "left": int(r["left"]), "at": float(r["at"]),
+            "resets_at": _int(r["resets_at"])} for r in saved["told"]}
+        calls = {str(m): int(n) for m, n in saved["calls"].items()}
+        out = {str(m): {"until": float(o["until"]), "limit": _int(o["limit"])} for m, o in saved["out"].items()}
+        since = float(saved["since"])
+    except FileNotFoundError:
+        return
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("the saved quota numbers could not be read: %s", type(exc).__name__)
+        return
+    with _lock:
+        _told.update(told)
+        _calls.update(calls)
+        _out.update(out)
+        _started = since
+
+
 def _keep(service: str, model: str, limit: object, left: object, resets_at: object = None) -> None:
     limit_n, left_n = _int(limit), _int(left)
     if not limit_n or left_n is None:
@@ -36,6 +84,7 @@ def _keep(service: str, model: str, limit: object, left: object, resets_at: obje
     with _lock:
         _told[(service, model)] = {"limit": limit_n, "left": min(left_n, limit_n),
                                    "at": time.time(), "resets_at": _int(resets_at)}
+        _save()
 
 
 def groq_answered(response) -> None:
@@ -69,11 +118,13 @@ def _next_pacific_midnight(now: float) -> float:
 def gemini_called(model: str) -> None:
     with _lock:
         _calls[model] = _calls.get(model, 0) + 1
+        _save()
 
 
 def gemini_answered(model: str) -> None:
     with _lock:
-        _out.pop(model, None)
+        if _out.pop(model, None):
+            _save()
 
 
 def gemini_refused(model: str, details: object) -> None:
@@ -87,6 +138,7 @@ def gemini_refused(model: str, details: object) -> None:
                 with _lock:
                     _out[model] = {"until": _next_pacific_midnight(time.time()),
                                    "limit": _int(v.get("quotaValue"))}
+                    _save()
                 return
 
 

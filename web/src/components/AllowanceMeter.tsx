@@ -107,8 +107,8 @@ function serviceCandle(s: api.AllowanceService): CandleProps {
   return {
     ...base,
     figure: 'Not known',
-    unit: 'not used lately',
-    detail: `${uses} ${s.name} tells us what is left each time it’s used, and it hasn’t been used lately.`,
+    unit: 'waiting for its next use',
+    detail: `${uses} ${s.name} only tells us what is left when it’s used, so this fills in after its next use.`,
   };
 }
 

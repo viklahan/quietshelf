@@ -386,7 +386,7 @@ export interface AllowanceService {
   limit: number | null; // null = the service hasn't told us
   left: number | null;
   as_of: number | null; // seconds; when it told us
-  calls: number | null; // our own count since the site restarted, where that's all there is
+  calls: number | null; // our own count since `since`, where that's all there is
   resets_at: number | null;
 }
 
