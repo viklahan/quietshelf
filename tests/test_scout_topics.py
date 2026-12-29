@@ -115,8 +115,8 @@ SAID = [{"text": f"post {i}", "url": f"u{i}", "date": "d", "likes": 9, "replies"
 def test_sorting_can_only_pick_from_what_was_found(monkeypatch):
     monkeypatch.setattr(topics, "generate_json", lambda *a: topics.Picked(questions=[2, 2, 99, 0], posts=[5, 1, 2, 3]))
     asked, said = topics.sort(T("a", 0, 0), ["q1", "q2"], SAID)
-    assert asked == ["q2"] and [p["text"] for p in said] == ["post 5", "post 1", "post 2"]
-    assert set(said[0]) == {"text", "url", "date"}
+    assert asked == ["q2"] and [p["text"] for p in said] == ["post 5", "post 1", "post 2", "post 3"]
+    assert set(said[0]) == {"text", "url", "date", "source"}
 
 
 def test_failed_sorting_shows_nothing(monkeypatch):
@@ -163,8 +163,10 @@ def test_once_a_day_after_five_in_the_morning():
     at = lambda d, h: datetime.datetime(2026, 12, d, h, tzinfo=zone)  # noqa: E731
     assert topics.due(at(28, 1))  # nothing saved yet
     topics.FILE.parent.mkdir(parents=True)
-    topics.FILE.write_text(json.dumps({"made_at": at(27, 9).timestamp(), "topics": []}), encoding="utf-8")
+    topics.FILE.write_text(json.dumps({"made_at": at(27, 9).timestamp(), "shape": topics.SHAPE, "topics": []}), encoding="utf-8")
     assert [topics.due(at(d, h)) for d, h in ((27, 20), (28, 4), (28, 5), (28, 12))] == [False, False, True, True]
+    topics.FILE.write_text(json.dumps({"made_at": at(27, 9).timestamp(), "topics": []}), encoding="utf-8")
+    assert topics.due(at(27, 10))  # made by an older version
 
 
 def test_no_contact_no_thread(monkeypatch):
@@ -253,3 +255,20 @@ def test_only_the_best_writer_is_asked(monkeypatch):
 
     monkeypatch.setattr(topics.starts.writer, "_best", best)
     assert topics.starts.write({"name": "a", "questions": ["why a"], "posts": []}, []) == GOT and seen == [(True, True)]
+
+
+def test_one_from_each_place_before_a_second_from_any(monkeypatch):
+    said = [{"text": f"{s}{i}", "url": "u", "date": "d", "source": s} for s, n in (("bluesky", 5), ("blog", 2), ("lemmy", 1)) for i in range(n)]
+    monkeypatch.setattr(topics, "generate_json", lambda *a: topics.Picked(posts=list(range(1, 9))))
+    assert [p["text"] for p in topics.sort(T("a", 0, 0), [], said)[1]] == ["bluesky0", "blog0", "lemmy0", "bluesky1"]
+
+
+def test_every_place_is_tidied_filtered_and_never_twice(monkeypatch):
+    blog = {"source": "blog", "url": "https://a.blog/1", "date": "2026-12-20"}
+    monkeypatch.setattr(topics, "posts", lambda c, t: [{"text": "I sat in the silence after everyone had gone home.", "url": "b", "date": "d", "source": "bluesky"}])
+    monkeypatch.setattr(topics.voices, "gather", lambda c, t, talk: [
+        {**blog, "text": "I sat in the silence after everyone had gone home."},
+        {**blog, "text": "I kept silent about the abuse for my whole life until now."},
+        {**blog, "text": "I told @ann my silence was never about her, see https://x.co/1"}])
+    assert [(p["source"], p["text"]) for p in topics.said_about(None, T("a", 0, 0), [])] == [
+        ("bluesky", "I sat in the silence after everyone had gone home."), ("blog", "I told my silence was never about her, see")]

@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from app import allowance, config
 from app.providers.base import ProviderError
 from app.providers.json_engine import generate_json
-from app.services.scout import research, starts, suggest
+from app.services.scout import research, starts, suggest, voices
 from app.services.scout.writer import DATA_RULE
 from app.visits import _now as pacific_now
 
@@ -46,8 +46,9 @@ MIN_DAYS_UP = 5  # of 7: one odd day is not a week
 PAUSE = 0.25  # between articles
 TURNED_AWAY = (5, 20, 60)  # seconds to wait when Wikipedia says slow down
 MAX_QUESTIONS = 6
-MAX_POSTS = 3
-SORT_EACH = 30  # questions, and posts, sent to be sorted
+MAX_POSTS = 4
+SORT_EACH = 32  # questions, and posts, sent to be sorted
+SHAPE = 2  # raise it when a run gathers something new, and a deploy works the topics out again
 POST_CHARS = 240
 MAX_AGE = 8 * 86400  # "this week" stops being true
 MORNING = 5  # Pacific; Wikipedia's count for the day before is in by then
@@ -58,15 +59,18 @@ _stop = threading.Event()
 ENGINES = ("google", "youtube", "bing")
 _ASKS = re.compile(r"(?:why|how|what|when|who|where|is|are|am|do|does|did|can|could|should|will)\b", re.I)
 _SENSITIVE = re.compile(r"\b(?:suicid\w*|kill(?:ing|ed)?|self.?harm\w*|abus\w*|rap(?:e|ed|ist)|molest\w*|assault\w*|anorexi\w*|bulimi\w*|"
-                        r"overdos\w*|porn\w*|sex\w*|nude\w*)\b", re.I)
+                        r"overdos\w*|porn\w*|sex\w*|nude\w*|horny|(?:man-?)?tits|kink\w*)\b", re.I)
 
 SORT_PROMPT = """You are choosing what to show on a public page for writers, under the topic "%s",
 meaning that experience in a person's life and no other sense of the word.
 QUESTIONS were typed into search bars. Choose up to 6 that someone living with this would ask, each
 asking something different, the most human first. Leave out songs, films, books, games, brands,
 products, celebrities, animals, politics, religious rulings, and broken phrases.
-POSTS are public. Choose up to 3 where a real person says something true about living with this. Leave
-out jokes, adverts, politics, fiction, games, song lyrics, crude or hateful language, anything sexual,
+POSTS are public, each from the place named. Choose up to 8, best first, where a real person lets
+you feel what living with this is like: a moment, an ache, something admitted. The topic must be what the
+post is about, not a word in passing. Leave out explaining, advice, tips and slogans, organisations and
+campaigns, anyone selling, coaching or writing fiction or poems, anyone who may be a child or in danger,
+anyone telling of their sexuality, gender or illness, posts that make no sense alone, jokes, adverts, politics, fiction, games, song lyrics, crude or hateful language, anything sexual,
 anything about self-harm or abuse, and anything that names or could identify a private person.
 Fewer is better than weak. Choosing none is a good answer.
 """ + DATA_RULE + """
@@ -180,7 +184,7 @@ def sort(topic: dict, asked: list[str], said: list[dict]) -> tuple[list[str], li
     if not asked and not said:
         return [], []
     listed = json.dumps({"questions": [{"id": i, "text": q} for i, q in enumerate(asked, 1)],
-                         "posts": [{"id": i, "text": p["text"]} for i, p in enumerate(said, 1)]}, ensure_ascii=False)
+                         "posts": [{"id": i, "from": p.get("source", "bluesky"), "text": p["text"]} for i, p in enumerate(said, 1)]}, ensure_ascii=False)
     try:
         got = generate_json(SORT_PROMPT % topic["name"], "EVIDENCE:\n" + listed, Picked)
     except Exception as exc:  # noqa: BLE001 - unsorted is never shown
@@ -191,7 +195,29 @@ def sort(topic: dict, asked: list[str], said: list[dict]) -> tuple[list[str], li
         return [items[i - 1] for i in dict.fromkeys(ids) if 0 < i <= len(items)][:most]
 
     return (take(got.questions, asked, MAX_QUESTIONS),
-            [{"text": p["text"], "url": p["url"], "date": p["date"]} for p in take(got.posts, said, MAX_POSTS)])
+            [{"text": p["text"], "url": p["url"], "date": p["date"], "source": p.get("source", "bluesky")}
+             for p in mixed(take(got.posts, said, len(said)))[:MAX_POSTS]])
+
+
+def mixed(chosen: list[dict]) -> list[dict]:
+    """One from each place before a second from any, otherwise in the order chosen."""
+    seen: dict[str, int] = {}
+    turn = []
+    for p in chosen:
+        source = p.get("source", "bluesky")
+        turn.append(seen.get(source, 0))
+        seen[source] = turn[-1] + 1
+    return [p for _, p in sorted(zip(turn, chosen), key=lambda pair: pair[0])]
+
+
+def said_about(client: httpx.Client, topic: dict, talk: list[dict]) -> list[dict]:
+    """Every place's posts, tidied, none twice. Still unsorted."""
+    found: dict[str, dict] = {}
+    for p in posts(client, topic)[:voices.EACH] + voices.gather(client, topic, talk):
+        text = _tidy(p["text"])
+        if len(text) >= research.MIN_POST_CHARS and not _SENSITIVE.search(p["text"]):
+            found.setdefault(text.lower().lstrip("\u2026")[:80], {**p, "text": text})
+    return list(found.values())
 
 
 def make() -> dict:
@@ -200,14 +226,15 @@ def make() -> dict:
         chosen = rank(count_readers(client, listed))
         if not chosen:
             raise research.ResearchError("no topic had enough readers")
+        talk = voices.forum(client)
         out = []
         for t in chosen:
-            asked, said = sort(t, questions(client, t), posts(client, t))
+            asked, said = sort(t, questions(client, t), said_about(client, t, talk))
             out.append({"name": t["name"], "rising": t["rising"], "change_pct": t["change_pct"], "readers": t["readers"],
                         "before": t["before"], "article": t["article"], "url": t["url"], "questions": asked, "posts": said})
     if not any(t["questions"] or t["posts"] for t in out):
         raise research.ResearchError("nothing could be sorted")
-    return {"made_at": time.time(), "looked_at": len(listed), "topics": out}
+    return {"made_at": time.time(), "shape": SHAPE, "looked_at": len(listed), "topics": out}
 
 
 def _save(made: dict) -> None:
@@ -246,7 +273,7 @@ def current() -> dict:
     got = _saved()
     if not got or time.time() - got["made_at"] > MAX_AGE:
         return {"made_at": None, "looked_at": 0, "topics": []}
-    return {k: v for k, v in got.items() if k != "start_tries"}
+    return {k: v for k, v in got.items() if k not in ("start_tries", "shape")}
 
 
 def fill_starts() -> bool:
@@ -284,7 +311,7 @@ def fill_starts() -> bool:
 
 def due(now: datetime.datetime) -> bool:
     got = _saved()
-    if not got or now.timestamp() - got["made_at"] >= 86400:
+    if not got or got.get("shape") != SHAPE or now.timestamp() - got["made_at"] >= 86400:
         return True
     made = datetime.datetime.fromtimestamp(got["made_at"], now.tzinfo)
     return made.date() < now.date() and now.hour >= MORNING

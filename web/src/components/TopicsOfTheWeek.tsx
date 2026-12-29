@@ -4,6 +4,8 @@ import { Button } from './DesignSystem';
 import { Tooltip } from './SharedUi';
 import type { TopicStart, WeeklyTopic } from '../scoutDesk';
 
+const PLACES: Record<string, string> = { bluesky: 'Bluesky', blog: 'Personal blog', lemmy: 'Lemmy', mastodon: 'Mastodon' };
+
 function updated(madeAt: number): string {
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const made = new Date(madeAt * 1000);
@@ -80,7 +82,7 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: WeeklyTopi
                     {topic.posts.map((p) => (
                       <li key={p.url}>
                         {p.text}
-                        <span className="qs-scout__meta">Bluesky · {p.date} · <a href={p.url} target="_blank" rel="noopener noreferrer nofollow">open</a></span>
+                        <span className="qs-scout__meta">{PLACES[p.source || 'bluesky'] || p.source} · {p.date} · <a href={p.url} target="_blank" rel="noopener noreferrer nofollow">open</a></span>
                       </li>
                     ))}
                   </ul>

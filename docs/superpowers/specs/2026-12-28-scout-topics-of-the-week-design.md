@@ -94,6 +94,11 @@ topic now carries a title, contradiction, moment and question, written once a mo
 writer from the questions and posts above. Scripts are still the writer's own. A full draft a night,
 for V only, waits until V has read a week of these.
 
+## Added in 1.35.0: more places (V asked 2026-12-29)
+
+Only Bluesky was monotonous, and short posts name a feeling without showing it. Tried on five topics:
+WordPress blogs strong; Lemmy good only in its personal communities; Mastodon thin. See `voices.py`.
+
 ## Approaches
 
 - **A. Rank a list of human topics (V's choice).** Every topic has a number. It can't find a topic

@@ -51,7 +51,7 @@ export interface WeeklyTopic {
   article: string;
   url: string;
   questions: string[];
-  posts: { text: string; url: string; date: string }[];
+  posts: { text: string; url: string; date: string; source?: string }[]; // no source: saved before 1.35.0, Bluesky
   start?: TopicStart | null; // absent until the morning's writing reaches it
 }
 export type TopicNote = Pick<WeeklyTopic, 'name' | 'questions' | 'start'>;

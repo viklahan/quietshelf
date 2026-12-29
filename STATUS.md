@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-29 (1.34.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-29 (1.35.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,17 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.34.0: a clearer home page, and where your words go (not deployed yet)
+## 1.35.0: What they say comes from more than Bluesky (not deployed yet)
+
+- `app/services/scout/voices.py` adds personal blogs (WordPress.com's public tag API), three Lemmy communities for
+  talking about your life, and Mastodon. None needs an account. At most 60 days old, always dated and linked.
+- Long posts bury the feeling, so it quotes the passage where the writer says "I" and names what they felt.
+- The AI chooses up to 8; code then takes one from each place before a second from any, four in all.
+- Left alone: posts by anyone who may be a child, mental health and venting communities, long quotations.
+- Ask MetaFilter and Dreamwidth block automated visitors. Reddit needs an approved account, YouTube a free key.
+- `SHAPE` in `topics.py`: raising it makes a deploy work the topics out again instead of waiting for morning.
+
+## 1.34.0: a clearer home page, and where your words go (live 2026-12-29)
 
 - Home has one main button, **Start with your manuscript** (opens Format), with a privacy line under it.
 - The shelf is in two groups, While you're writing and When it's written, and each card says what you leave with.
@@ -32,10 +42,10 @@ that were correct when written and silently outlived their reason.
 - About has **Where your words go**. The AI names come from `/api/health` (`text_goes_to`), so it follows `WATERFALL_ORDER`.
 - **Google's free plan lets it use what it is sent to improve products, and people may read it** (terms effective
   2026-03-23). Gemini is the backup for Blurb, Promote and Story Map. `WATERFALL_ORDER=groq` in the server's `.env`
-  stops that; Scout's morning ideas call Gemini directly and carry on. V's decision, open.
+  stops that; Scout's morning ideas call Gemini directly and carry on. V set it on the server 2026-12-29.
 - Groq's refusals can quote the answer back, so scraps of a manuscript could reach the server's log. Now cut out.
 
-## 1.33.0: each topic of the week comes with a way in (not deployed yet)
+## 1.33.0: each topic of the week comes with a way in (live 2026-12-29)
 
 - `app/services/scout/starts.py`: after the morning's topics are up, Gemini's best writer gives each one a title,
   a contradiction, a moment to open on and a question to turn on. One result for everybody.
