@@ -54,12 +54,15 @@ const STUDIO_GUIDES: Array<{
     title: 'Scout',
     summary: 'Gives you a finished script for a feeling, to change and turn into a video.',
     inputs: 'One of seven feelings: trust, loss, faith, hope, sadness, joy or anger',
-    outputs: 'Your own version of the script, up to 1,000 words',
+    outputs: 'Your own version of the script, up to 1,000 words, ready to become a video in Promote',
     steps: [
       { text: 'Pick a feeling and its script opens. The original is locked, so picking it again always gives you a clean copy.', shot: 'scout-1' },
       { text: 'Add or take out anything you like, up to 1,000 words. The count is under the script.', shot: 'scout-2' },
       { text: 'Changed your mind? Versions keeps your last 200. Click one to go back to it.', shot: 'scout-3' },
       { text: 'When it is right, choose Make the video and it opens in Promote. Over 1,000 words, that waits until you cut some.', shot: 'scout-4' },
+      { text: 'Scenes: press Find my scenes, then pick a clip for each one.', shot: 'promote-2' },
+      { text: 'Voice: press Hear it to try the voices, choose one, then record.', shot: 'promote-3' },
+      { text: 'Video: press Play to check it, then Download MP4. The Promote tab here covers these steps in full.', shot: 'promote-4' },
     ],
   },
   {

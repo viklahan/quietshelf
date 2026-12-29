@@ -113,7 +113,10 @@ def test_help_and_tour_cover_every_page_and_nothing_that_is_gone():
         guide = help_src.split(f"id: '{tab}'")[1].split("],\n")[0]
         shots = re.findall(r"shot: '([^']+)'", guide)
         assert len(shots) >= 4 and len(shots) == guide.count("text: '"), tab
-        assert shots == [f"{tab}-{n}" for n in range(1, len(shots) + 1)], tab
+        own = [s for s in shots if s.startswith(f"{tab}-")]
+        assert own == [f"{tab}-{n}" for n in range(1, len(own) + 1)], tab
+        # Scout's script goes on to a video, so its tab ends with Promote's steps.
+        assert shots[len(own):] == (["promote-2", "promote-3", "promote-4"] if tab == "scout" else []), tab
         for shot in shots:
             assert (WEB / "public" / "assets" / "help" / f"{shot}.webp").is_file(), shot
     for gone in ["Research and write", "Any length", "Different angle", "house style", "Finalize", "Revise", "Insights", "Video maker", "How much is left"]:

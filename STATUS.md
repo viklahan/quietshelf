@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.31.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.31.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,10 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.31.1: Scout's Help tab goes on to the finished video (not deployed yet)
+
+- After Make the video, it shows Scenes, Voice and Video, using Promote's own pictures.
 
 ## 1.31.0: Help shows each tool from start to finish (not deployed yet)
 
