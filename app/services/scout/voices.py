@@ -86,7 +86,9 @@ def read(markup: str) -> tuple[str, str]:
     own = re.sub(r"(?m)^[ \t]*>.*$", " ", "".join(parser.own))  # someone else, quoted in markdown
     own = re.sub(r"!?\[([^\[\]]{0,300})\]\([^()\s]{0,2000}\)", r"\1", own)  # markdown links
     own = re.sub(r"[*_~`]{1,3}|\bu/[\w-]+|(?m:^#{1,6} )", "", own)
-    return re.sub(r"\s+", " ", own).strip(), re.sub(r"\s+", " ", "".join(parser.all))
+    # The same marks go from both, or "_abused_" would be shown as a word the checks never saw.
+    everything = re.sub(r"[*_~`]+", "", "".join(parser.all))
+    return re.sub(r"\s+", " ", own).strip(), re.sub(r"\s+", " ", everything)
 
 
 def about(topic: dict) -> re.Pattern:
@@ -127,7 +129,7 @@ def _item(source: str, post: dict, subject: re.Pattern, since: str) -> dict | No
         return None
     own, everything = read(markup)
     # Judged on the whole post: the excerpt may be the one harmless line in it.
-    whole = f"{post.get('title') or ''} {everything}"
+    whole = f"{read(post.get('title') or '')[1]} {everything} {own}"
     if _YOUNG.search(whole) or SENSITIVE.search(whole) or not (said := passage(own, subject)):
         return None
     return {"source": source, "text": said, "url": url, "date": date}

@@ -48,7 +48,9 @@ def _kept(text, title="", url="https://a.b/1", date="2026-12-20"):
 
 @pytest.mark.parametrize("post", [
     {"text": f"<p>{FELT}</p><p>That was the year of the abuse.</p>"}, {"text": f"<blockquote>He was abusive.</blockquote>{FELT}"},
-    {"text": FELT, "title": "After the assault"}, {"text": FELT + "<p>.</p>" * 20_000}])
+    {"text": FELT, "title": "After the assault"},
+    {"text": f"{FELT} I was _abused_."}, {"text": f"{FELT} I'm **15**."}, {"text": f"{FELT} I was ab*us*ed."},
+    {"text": f"{FELT} I was [ab](https://x.co)used."}, {"text": FELT, "title": "After the <em>_assault_</em>"}, {"text": FELT + "<p>.</p>" * 20_000}])
 def test_the_whole_post_is_judged_not_the_excerpt(post):
     assert _kept(**post) is None
 
