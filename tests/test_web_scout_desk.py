@@ -177,3 +177,46 @@ def test_runners_up_are_offered_until_written_and_old_saves_still_open():
               "const x = m.addVersion(d, {title: 'A', script: 's', label: 'l', angle: {...a('A'), others: [a('B'), a('C')]}});"
               "return [m.otherAngles(x), m.otherAngles({...x, used: ['B']}), m.otherAngles(d)].map((l) => l.map((o) => o.title))")
     assert r == [["B", "C"], ["C"], []]
+
+
+TOPIC = "const topic = { name: 'Trust', questions: ['Why lie?'], posts: [{}], readers: 9 };"
+
+
+def test_writing_about_a_topic_opens_an_empty_page_and_keeps_your_changes():
+    r = _node(OPEN + TOPIC + "e = m.startOwn({ ...e, script: 'loss, mine' }, topic);"
+              "return [e.script, e.title, e.feeling, e.topic, e.versions.at(-1).script]")
+    assert r == ["", "", "Trust", {"name": "Trust", "questions": ["Why lie?"]}, "loss, mine"]
+
+
+def test_a_topics_script_comes_back_with_its_topic_and_a_feeling_drops_it():
+    r = _node(OPEN + TOPIC + "e = m.keepEdits({ ...m.startOwn(e, topic), script: 'about trust' }); const id = e.current;"
+              "const f = m.openReference(e, 'Trust', ref('Key', 'trust')); return [f.script, f.topic, m.restore(f, id).topic.name]")
+    assert r == ["trust", None, "Trust"]
+
+
+def test_your_own_script_is_not_filed_under_the_last_feeling():
+    r = _node(OPEN + "e = m.keepEdits({ ...m.startOwn(e), script: 'my own' }); const id = e.current;"
+              "const f = m.openReference(e, 'Loss', ref('Coat', 'loss')); return [e.feeling, f.feeling, m.restore(f, id).feeling]")
+    assert r == ["", "Loss", ""]
+
+
+def test_a_file_opens_as_a_version_and_costs_nothing():
+    r = _node(OPEN + "e = m.importScript({ ...e, script: 'loss, mine' }, words(1200), 'talk.docx');"
+              "return [e.title, m.countWords(e.script), e.versions.slice(-2).map(v => v.label), m.sendBlock(e.script)]")
+    assert r[:3] == ["", 1200, ["Your edit", "From talk.docx"]] and "Cut 200 " in r[3]
+
+
+def test_a_file_dropped_while_writing_about_a_topic_stays_about_it():
+    assert _node(TOPIC + "return m.importScript(m.startOwn(d, topic), 'x', 'a.txt').versions.at(-1).topic.name") == "Trust"
+
+
+def test_a_desk_saved_before_topics_opens_unchanged():
+    r = _node("const old = { feeling: 'Joy', title: 'T', script: 's', versions: [{ id: 1, label: 'Joy: reference script', at: '', title: 'T', script: 's', angle: null, problems: [], writer: '' }], current: 1 };"
+              "const s = store({ [m.DESK_KEY]: JSON.stringify(old) }); const l = m.loadDesk(s); return [l.feeling, l.script, m.hasEdits(l), m.restore(l, 1).feeling]")
+    assert r == ["Joy", "s", False, "Joy"]
+
+
+def test_a_script_too_short_for_the_video_maker_waits():
+    flow = MODULE.replace("scoutDesk.ts", "make/flowState.ts")
+    assert _node("return [m.sendBlock(words(99)), m.sendBlock(words(100)), f.MAKE_MIN_WORDS]",
+                 f"import * as f from {json.dumps(flow)};") == ["A video needs at least 100 words.", "", 100]

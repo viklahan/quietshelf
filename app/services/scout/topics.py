@@ -1,0 +1,268 @@
+"""Five topics people are thinking about this week, worked out once a day for everyone.
+
+The ranking is counting, not opinion: readers of each topic's Wikipedia article over seven
+days against the seven before. A rise is only claimed when it is bigger than chance and holds on
+most days. The five then get questions people type into search bars and a few public posts,
+sorted by one small AI call per topic; when that fails the topic shows neither.
+
+Off unless SCOUT_CONTACT says who runs the site, because Wikipedia asks for that.
+
+Try it now:  python -m app.services.scout.topics
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import logging
+import math
+import os
+import re
+import threading
+import time
+from pathlib import Path
+
+import httpx
+from pydantic import BaseModel, Field
+
+from app.providers.json_engine import generate_json
+from app.services.scout import research, suggest
+from app.services.scout.writer import DATA_RULE
+from app.visits import _now as pacific_now
+
+logger = logging.getLogger("quietshelf.topics")
+
+LIST = Path(__file__).with_name("topic_list.txt")
+FILE = Path(__file__).resolve().parents[3] / "data" / "scout" / "topics.json"
+HOW_MANY = 5
+MIN_READERS = 500  # below this a few curious people look like a trend
+MIN_SURPRISE = 2.0  # standard deviations: a smaller change is likely chance
+MIN_ANSWERED = 0.8  # of the list; with fewer, the ranking would be of whoever answered
+MIN_DAYS_UP = 5  # of 7: one odd day is not a week
+PAUSE = 0.25  # between articles
+TURNED_AWAY = (5, 20, 60)  # seconds to wait when Wikipedia says slow down
+MAX_QUESTIONS = 6
+MAX_POSTS = 3
+SORT_EACH = 30  # questions, and posts, sent to be sorted
+POST_CHARS = 240
+MAX_AGE = 8 * 86400  # "this week" stops being true
+MORNING = 5  # Pacific; Wikipedia's count for the day before is in by then
+RETRY = 3600
+
+_stop = threading.Event()
+ENGINES = ("google", "youtube", "bing")
+_ASKS = re.compile(r"(?:why|how|what|when|who|where|is|are|am|do|does|did|can|could|should|will)\b", re.I)
+_SENSITIVE = re.compile(r"\b(?:suicid\w*|kill(?:ing|ed)?|self.?harm\w*|abus\w*|rap(?:e|ed|ist)|molest\w*|assault\w*|anorexi\w*|bulimi\w*|"
+                        r"overdos\w*|porn\w*|sex\w*|nude\w*)\b", re.I)
+
+SORT_PROMPT = """You are choosing what to show on a public page for writers, under the topic "%s",
+meaning that experience in a person's life and no other sense of the word.
+QUESTIONS were typed into search bars. Choose up to 6 that someone living with this would ask, each
+asking something different, the most human first. Leave out songs, films, books, games, brands,
+products, celebrities, animals, politics, religious rulings, and broken phrases.
+POSTS are public. Choose up to 3 where a real person says something true about living with this. Leave
+out jokes, adverts, politics, fiction, games, song lyrics, crude or hateful language, anything sexual,
+anything about self-harm or abuse, and anything that names or could identify a private person.
+Fewer is better than weak. Choosing none is a good answer.
+""" + DATA_RULE + """
+Reply with JSON only: {"questions": [ids], "posts": [ids]}"""
+
+
+class Picked(BaseModel):
+    questions: list[int] = Field(default_factory=list)
+    posts: list[int] = Field(default_factory=list)
+
+
+def load_list() -> list[dict]:
+    out = []
+    for line in LIST.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, article, group, phrases = (c.strip() for c in line.split("|"))
+            out.append({"name": name, "article": article, "group": group,
+                        "phrases": [p.strip() for p in phrases.split(";") if p.strip()]})
+    return out
+
+
+def rank(counted: list[dict]) -> list[dict]:
+    """The biggest real rises, then the most read. One topic from each group."""
+    known = [t for t in counted if t["readers"] >= MIN_READERS and t["before"] > 0]
+    for t in known:
+        t["change_pct"] = round(100 * (t["readers"] - t["before"]) / t["before"])
+        t["rising"] = t["change_pct"] > 0 and t["days_up"] >= MIN_DAYS_UP and (t["readers"] - t["before"]) / math.sqrt(t["readers"] + t["before"]) >= MIN_SURPRISE
+    order = sorted((t for t in known if t["rising"]), key=lambda t: (-t["change_pct"], -t["readers"]))
+    order += sorted((t for t in known if not t["rising"]), key=lambda t: -t["readers"])
+    chosen: list[dict] = []
+    for t in order:
+        if len(chosen) < HOW_MANY and t["group"] not in {c["group"] for c in chosen}:
+            chosen.append(t)
+    return chosen
+
+
+def count_readers(client: httpx.Client, topics: list[dict]) -> list[dict]:
+    """One article at a time: nobody is waiting, and Wikipedia turns away a crowd."""
+    counted = []
+    for t in topics:
+        for wait in (PAUSE, *TURNED_AWAY):
+            if _stop.wait(wait):
+                raise research.ResearchError("the site is stopping")
+            try:
+                got = research.article_trend(client, t["article"])
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 429:
+                    continue
+                logger.warning("no readers for %s: %s", t["article"], exc.response.status_code)
+                break
+            except Exception as exc:  # noqa: BLE001 - one article must not sink the rest
+                logger.warning("no readers for %s: %s", t["article"], type(exc).__name__)
+                break
+            # An article with too little history answered; it just has nothing to rank.
+            got = got or {"this_week": 0, "last_week": 0, "days_up": 0, "url": ""}
+            counted.append({**t, "readers": got["this_week"], "before": got["last_week"],
+                            "days_up": got["days_up"], "url": got["url"]})
+            break
+    if len(counted) < MIN_ANSWERED * len(topics):
+        raise research.ResearchError(f"only {len(counted)} of {len(topics)} articles answered")
+    return counted
+
+
+def questions(client: httpx.Client, topic: dict) -> list[str]:
+    """What people type about it. Still unsorted."""
+    name = topic["name"].lower()
+    found: list[list[str]] = []
+    for seed in (f"why {name}", f"how to deal with {name}", f"is {name}", *(f"why {p}" for p in topic["phrases"][:2])):
+        for engine in ENGINES:
+            try:
+                found.append(suggest.fetch_suggestions(client, engine, seed))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("%s gave no questions: %s", engine, type(exc).__name__)
+    out: list[str] = []
+    seen: list[set[str]] = []
+    # A round from each list at a time, so one engine's near-repeats don't fill the page.
+    for i in range(max((len(f) for f in found), default=0)):
+        for q in (f[i].strip() for f in found if i < len(f)):
+            words = set(re.findall(r"\w+", q.lower()))
+            if (len(words) >= 4 and len(q) <= 90 and _ASKS.match(q) and not _SENSITIVE.search(q)
+                    and not any(len(words & s) / len(words | s) > 0.6 for s in seen)):
+                seen.append(words)
+                out.append(re.sub(r"\bi\b", "I", q[:1].upper() + q[1:]))
+    return out[:SORT_EACH]
+
+
+def _tidy(text: str) -> str:
+    """No names and no links; cut at a word."""
+    text = re.sub(r"https?://\S+|\b\w[\w-]*\.(?:com|org|net|social|app)\S*|[@#]\S+", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text if len(text) <= POST_CHARS else text[:POST_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def posts(client: httpx.Client, topic: dict) -> list[dict]:
+    """What people posted this week. Still unsorted."""
+    since = research._now() - datetime.timedelta(days=research.WINDOW_DAYS)
+    found: dict[str, dict] = {}
+    for phrase in topic["phrases"]:
+        try:
+            for p in research.fetch_posts(client, phrase, since):
+                text = _tidy(p["text"])
+                if len(text) >= research.MIN_POST_CHARS and not _SENSITIVE.search(p["text"]):
+                    found.setdefault(text.lower(), {**p, "text": text})
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("bluesky failed: %s", type(exc).__name__)
+    return sorted(found.values(), key=lambda p: -(p["likes"] + 2 * p["replies"]))[:SORT_EACH]
+
+
+def sort(topic: dict, asked: list[str], said: list[dict]) -> tuple[list[str], list[dict]]:
+    """Keep what is truly about the topic. Can only remove; if it fails, nothing is shown."""
+    if not asked and not said:
+        return [], []
+    listed = json.dumps({"questions": [{"id": i, "text": q} for i, q in enumerate(asked, 1)],
+                         "posts": [{"id": i, "text": p["text"]} for i, p in enumerate(said, 1)]}, ensure_ascii=False)
+    try:
+        got = generate_json(SORT_PROMPT % topic["name"], "EVIDENCE:\n" + listed, Picked)
+    except Exception as exc:  # noqa: BLE001 - unsorted is never shown
+        logger.warning("%s was not sorted, so nothing is shown: %s", topic["name"], type(exc).__name__)
+        return [], []
+
+    def take(ids: list[int], items: list, most: int) -> list:
+        return [items[i - 1] for i in dict.fromkeys(ids) if 0 < i <= len(items)][:most]
+
+    return (take(got.questions, asked, MAX_QUESTIONS),
+            [{"text": p["text"], "url": p["url"], "date": p["date"]} for p in take(got.posts, said, MAX_POSTS)])
+
+
+def make() -> dict:
+    listed = load_list()
+    with httpx.Client(follow_redirects=True) as client:
+        chosen = rank(count_readers(client, listed))
+        if not chosen:
+            raise research.ResearchError("no topic had enough readers")
+        out = []
+        for t in chosen:
+            asked, said = sort(t, questions(client, t), posts(client, t))
+            out.append({"name": t["name"], "rising": t["rising"], "change_pct": t["change_pct"], "readers": t["readers"],
+                        "before": t["before"], "article": t["article"], "url": t["url"], "questions": asked, "posts": said})
+    if not any(t["questions"] or t["posts"] for t in out):
+        raise research.ResearchError("nothing could be sorted")
+    return {"made_at": time.time(), "looked_at": len(listed), "topics": out}
+
+
+def refresh() -> bool:
+    """Work out today's five and save them. Whatever fails, the last good ones stay."""
+    try:
+        made = make()
+        FILE.parent.mkdir(parents=True, exist_ok=True)
+        part = FILE.with_suffix(".part")
+        part.write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
+        os.replace(part, FILE)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("today's topics failed, keeping the last ones: %s: %.200s", type(exc).__name__, exc)
+        return False
+    logger.info("topics: %s", ", ".join(t["name"] for t in made["topics"]))
+    return True
+
+
+def _saved() -> dict | None:
+    try:
+        got = json.loads(FILE.read_text(encoding="utf-8"))
+        return got if float(got["made_at"]) and isinstance(got["topics"], list) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def current() -> dict:
+    got = _saved()
+    if not got or time.time() - got["made_at"] > MAX_AGE:
+        return {"made_at": None, "looked_at": 0, "topics": []}
+    return got
+
+
+def due(now: datetime.datetime) -> bool:
+    got = _saved()
+    if not got or now.timestamp() - got["made_at"] >= 86400:
+        return True
+    made = datetime.datetime.fromtimestamp(got["made_at"], now.tzinfo)
+    return made.date() < now.date() and now.hour >= MORNING
+
+
+def _loop() -> None:
+    wait = 5.0
+    while not _stop.wait(wait):
+        wait = 60.0
+        if due(pacific_now()) and not refresh():
+            wait = RETRY
+
+
+def start() -> None:
+    if not os.getenv("SCOUT_CONTACT", "").strip():
+        logger.info("no topics of the week: SCOUT_CONTACT is not set")
+        return
+    _stop.clear()
+    threading.Thread(target=_loop, name="scout-topics", daemon=True).start()
+
+
+def stop() -> None:
+    _stop.set()
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    raise SystemExit(0 if refresh() else 1)

@@ -9,6 +9,7 @@ export const SHOW_RESEARCH: boolean = false;
 
 export const SCOUT_MIN = 800;
 export const SCOUT_MAX = 1000;
+const SEND_MIN = 100; // the video maker needs this many (MAKE_MIN_WORDS)
 export const DESK_KEY = 'qs.scout.desk';
 export const MAX_VERSIONS = 200;
 
@@ -38,6 +39,19 @@ export interface ScoutAngle {
   evidence_ids: number[];
   others?: ScoutAngle[]; // the runners-up Scout found in the same reading
 }
+/** One of the five topics of the week, as the server saves it. */
+export interface WeeklyTopic {
+  name: string;
+  rising: boolean;
+  change_pct: number;
+  readers: number;
+  before: number;
+  article: string;
+  url: string;
+  questions: string[];
+  posts: { text: string; url: string; date: string }[];
+}
+export type TopicNote = Pick<WeeklyTopic, 'name' | 'questions'>;
 export interface ScoutVersion {
   id: number;
   label: string;
@@ -48,10 +62,12 @@ export interface ScoutVersion {
   problems: string[];
   stale?: boolean; // edited by hand since the problems were found
   writer: string;
-  feeling?: string; // absent on versions saved before 1.22.3
+  feeling?: string; // absent on versions saved before 1.22.3; '' is the writer's own
+  topic?: TopicNote | null; // the topic of the week it was written about
 }
 export interface ScoutDesk {
   feeling: string;
+  topic?: TopicNote | null; // kept beside the script as a reminder
   research: ScoutResearch | null;
   aside?: { feeling: string; research: ScoutResearch } | null; // the last other feeling's reading
   title: string;
@@ -95,7 +111,7 @@ export function addVersion(
   // Clock-based, so two tabs don't both make "version 2".
   const id = d.versions.reduce((m, v) => Math.max(m, v.id + 1), Date.now());
   const v: ScoutVersion = {
-    angle: currentVersion(d)?.angle ?? null, feeling: d.feeling, problems: [], writer: '', at: new Date().toISOString(), ...next, id,
+    angle: currentVersion(d)?.angle ?? null, feeling: d.feeling, topic: d.topic ?? null, problems: [], writer: '', at: new Date().toISOString(), ...next, id,
   };
   return { ...d, title: v.title, script: v.script, versions: [...d.versions, v].slice(-MAX_VERSIONS), current: id, final: false };
 }
@@ -119,11 +135,12 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function restore(d: ScoutDesk, id: number): ScoutDesk {
   const v = d.versions.find((x) => x.id === id); // first: keeping edits can push the oldest out
   if (!v) return d;
-  return switchFeeling({ ...keepEdits(d), title: v.title, script: v.script, current: id, final: false }, feelingOf(v));
+  const back = { ...keepEdits(d), topic: v.topic ?? null, title: v.title, script: v.script, current: id, final: false };
+  return switchFeeling(back, v.feeling === '' ? '' : feelingOf(v) || d.feeling);
 }
 
 function switchFeeling(d: ScoutDesk, feeling: string): ScoutDesk {
-  if (!feeling || same(feeling, d.feeling)) return d;
+  if (same(feeling, d.feeling)) return d;
   return {
     ...d, feeling,
     research: d.aside && same(d.aside.feeling, feeling) ? d.aside.research : null,
@@ -136,7 +153,18 @@ function switchFeeling(d: ScoutDesk, feeling: string): ScoutDesk {
 export function openReference(d: ScoutDesk, feeling: string, r: Pick<ScoutVersion, 'title' | 'script' | 'angle' | 'problems' | 'writer'>): ScoutDesk {
   const had = d.versions.find((v) => v.script === r.script && v.title === r.title && same(feelingOf(v), feeling));
   if (had) return restore(d, had.id);
-  return addVersion(switchFeeling(keepEdits(d), feeling), { ...r, label: `${feeling}: reference script` });
+  return addVersion({ ...switchFeeling(keepEdits(d), feeling), topic: null }, { ...r, label: `${feeling}: reference script` });
+}
+
+/** An empty page, for the writer's own script or one about a topic. What was there is a version first. */
+export function startOwn(d: ScoutDesk, topic: TopicNote | null = null): ScoutDesk {
+  const note = topic && { name: topic.name, questions: topic.questions };
+  return { ...switchFeeling(keepEdits(d), topic?.name ?? ''), topic: note, title: '', script: '', current: 0, final: false };
+}
+
+/** A script from a file. Writing about a topic, it stays about that topic. */
+export function importScript(d: ScoutDesk, script: string, fileName: string): ScoutDesk {
+  return addVersion(startOwn(d, d.topic), { title: '', script, label: `From ${fileName}`, angle: null });
 }
 
 /** Every version either tab knows, so neither can erase the other's. */
@@ -177,6 +205,7 @@ export function sendBlock(script: string): string {
   // The title isn't counted: forPromote keeps it to 69 characters, and the video maker has room.
   const over = countWords(script) - SCOUT_MAX;
   if (!script.trim()) return 'There is no script yet.';
+  if (countWords(script) < SEND_MIN) return `A video needs at least ${SEND_MIN} words.`;
   if (over > 0) return `The most is 1,000 words. Cut ${over} and it is ready.`;
   return '';
 }

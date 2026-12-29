@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.31.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.32.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,16 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.32.0: Scout shows five topics of the week, and you can write or import there (not deployed yet)
+
+- Scout is research and the script; Promote makes the voice and video. Its button is now **Create video**.
+- `app/services/scout/topics.py`: once a day, counts Wikipedia readers for the topics in `topic_list.txt`, this
+  week against last. A rise is claimed only with 500+ readers, above chance, and up on 5 of 7 days.
+  Then questions (Google, YouTube, Bing) and posts (Bluesky), sorted by one small AI call per topic.
+- Saved in `data/scout/topics.json`. A failed run keeps the last one and tries again in an hour; hidden after 8 days.
+- **Needs `SCOUT_CONTACT` in the server's `.env`.** Without it the topics don't show and the rest works.
+- The script box is always open: write, paste or drop a file. Topic, title and versions stay in this browser.
 
 ## 1.31.1: Scout's Help tab goes on to the finished video (not deployed yet)
 

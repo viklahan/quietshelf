@@ -1,6 +1,6 @@
 # Scout: five topics of the week, then your own script
 
-Status: waiting for V's approval. Target version 1.32.0.
+Status: approved by V on 2026-12-28, built as 1.32.0. What the first real runs changed is marked (built).
 
 ## Why
 
@@ -44,17 +44,19 @@ It would be a failure if a topic were invented, a rise were really noise, or the
 
 ## Where the topics come from
 
-- `app/services/scout/topics.py` holds about 150 human topics. Each has a name, its Wikipedia article,
+- `app/services/scout/topics.py` holds 135 human topics (built: weaker entries came off). Each has a name, its Wikipedia article,
   a few ways people say it ("haven't spoken to my mother"), and a group, so two versions of one idea
   never both appear.
 - **Ranking is counting, in code, with no AI.** Readers of the article over 7 days against the 7
   before. To count as rising, a topic needs at least 500 readers this week and a change bigger than
   chance: `(now - before) / sqrt(now + before) >= 2`. The biggest percentage rises win.
+  (built) It must also beat last week's middle day on 5 of 7 days, so one odd day is not a rise.
 - If fewer than five pass, the rest are the most-read topics, marked "Much read", with no rise claimed.
 - Then, for those five only: search questions from Google, YouTube and Bing (kept only when they are
-  questions, so song titles drop out), and Bluesky posts from the last 7 days.
-- Posts are noisy: "silent treatment" also found a fishing game. One small AI call per topic sorts them
-  (`writer.sift`, already built). If it fails, that topic shows **no posts**, never unsorted ones.
+  questions), and Bluesky posts from the last 7 days.
+- Posts are noisy: "silent treatment" also found a fishing game. One small AI call per topic sorts them.
+  (built) The same call sorts the questions, which had Dumbledore and pop songs in them. If it fails,
+  that topic shows **neither**, never unsorted ones.
 
 | Source | Decision | Why |
 |---|---|---|
@@ -101,7 +103,7 @@ It would be a failure if a topic were invented, a rise were really noise, or the
 
 - Ranking tests with fixed numbers: under 500 readers, a rise within chance, fewer than five risers,
   two topics from one group, a source that fails.
-- Failed sorting shows no posts. A failed run keeps yesterday's. A spoiled file shows no topics.
+- Failed sorting shows no posts or questions. A failed run keeps yesterday's. A spoiled file shows no topics.
 - Existing drafts open unchanged. A file over 1,000 words opens and blocks Create video.
 - In a browser, desktop and phone, dark and light: topic, write, import, Create video, script in Promote.
 - One real run on this PC before release, and V reads the five topics.

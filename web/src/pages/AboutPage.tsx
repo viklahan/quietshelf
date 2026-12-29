@@ -185,7 +185,7 @@ const TOOLS: Array<{ tab: TabId; icon: string; name: string; line: string }> = [
   { tab: 'format', icon: 'book-open', name: 'Format', line: 'your manuscript, typeset as an EPUB' },
   { tab: 'blurb', icon: 'feather', name: 'Blurb', line: 'back-cover copy, taglines and keywords' },
   { tab: 'storymap', icon: 'search', name: 'Story Map', line: 'your characters and how they connect' },
-  { tab: 'scout', icon: 'sparkles', name: 'Scout', line: 'a script that starts from a feeling' },
+  { tab: 'scout', icon: 'sparkles', name: 'Scout', line: 'what people are thinking about, and a place to write' },
   { tab: 'promote', icon: 'film', name: 'Promote', line: 'a script turned into a finished video' },
 ];
 
@@ -233,7 +233,7 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
             it is marked Imagined, and the mark follows it into Blurb and Promote.
           </li>
           <li>
-            <strong>Scout is the exception.</strong> It hands you a script to change and make your own.
+            <strong>Scout is the exception.</strong> It can hand you a finished script to change and make your own.
           </li>
         </ul>
       </section>

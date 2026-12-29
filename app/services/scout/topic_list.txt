@@ -1,0 +1,138 @@
+# name | Wikipedia article | group | how people say it (2 or 3, for finding posts)
+# One line per topic. The article must be about that very topic: its reader numbers are shown as the topic's own.
+# Left out on purpose: suicide, self-harm, abuse, eating disorders, illness, holidays.
+Family estrangement | Family estrangement | estrangement | haven't spoken to my mother; cut off my family; my dad and I don't talk
+Silent treatment | Silent treatment | silence | giving me the silent treatment; stopped talking to me; ignoring me for days
+Loneliness | Loneliness | alone | so lonely lately; no one to call; I feel so alone
+Solitude | Solitude | alone | I like being alone; time to myself; happy on my own
+Grief | Grief | grief | I still miss him; I still miss her; grief hits
+Mourning | Mourning | grief | first year without; still mourning; the funeral was
+Nostalgia | Nostalgia | past | I miss the old days; takes me right back; wish I could go back
+Homesickness | Homesickness | home | I'm so homesick; I miss home; far from home
+Forgiveness | Forgiveness | forgiving | trying to forgive; I finally forgave; can't forgive myself
+Resentment | Resentment | anger | I resent; years of resentment; still bitter about
+Anger | Anger | anger | so angry at; still angry about; tired of being angry
+Revenge | Revenge | anger | I wanted revenge; get back at them; the best revenge
+Jealousy | Jealousy | envy | I get so jealous; jealous of my; jealous of her
+Envy | Envy | envy | everyone else has; I envy people who; happy for them but
+Guilt | Guilt (emotion) | guilt | I feel so guilty; the guilt of; guilty for resting
+Shame | Shame | guilt | so ashamed of; I was ashamed; carry that shame
+Embarrassment | Embarrassment | guilt | I still cringe; so embarrassed; most embarrassing thing
+Regret | Regret | past | my biggest regret; I regret not; I should have said
+Remorse | Remorse | guilt | I wish I hadn't; I'm sorry I never; never apologised
+Apologising | Apology (act) | forgiving | never said sorry; finally apologised; I owe an apology
+Boredom | Boredom | boredom | so bored of; bored with my life; bored on a Sunday
+Burnout | Occupational burnout | work | so burnt out; completely burned out; I'm exhausted from work
+Overwork | Overwork | work | working too much; always working; can't switch off from work
+Quitting a job | Resignation | work | I quit my job; handed in my notice; leaving my job
+Losing a job | Layoff | work | I got laid off; lost my job; been unemployed
+Job hunting | Job hunting | work | applied to so many jobs; another rejection email; looking for work
+Work and life | Work–life balance | work | no work life balance; miss my kids because of work; work is not my life
+Retirement | Retirement | later | since I retired; about to retire; retired and
+Ambition | Ambition | striving | lost my ambition; I used to be ambitious; is this enough
+Failure | Failure | striving | I feel like a failure; I failed at; afraid to fail
+Perfectionism | Perfectionism (psychology) | striving | never good enough; it has to be perfect; my perfectionism
+Impostor syndrome | Impostor syndrome | striving | feel like a fraud; imposter syndrome; they'll find out
+Procrastination | Procrastination | striving | I keep putting off; procrastinating again; why can't I start
+Self-doubt | Doubt | striving | I doubt myself; second guessing myself; not sure I can
+Self-esteem | Self-esteem | self | hate how I look; low self esteem; learning to like myself
+Self-compassion | Self-compassion | self | be kinder to myself; too hard on myself; gentle with myself
+Putting others first | Altruism | self | I always put others first; gave up everything for; nobody asked how I am
+Comparing yourself | Social comparison theory | envy | comparing myself to; everyone is ahead of me; behind in life
+Body image | Body image | self | hate my body; making peace with my body; my body changed
+Shyness | Shyness | shy | I've always been shy; too shy to; so shy
+Social anxiety | Social anxiety | shy | cancelled plans again; dread parties; anxious around people
+Introversion | Extraversion and introversion | shy | I'm an introvert; need to recharge; drained by people
+Trust | Trust (sentiment) | trust | hard to trust; broke my trust; trust anyone anymore
+Betrayal | Betrayal | trust | I felt betrayed; stabbed me in the back; never saw it coming
+Infidelity | Infidelity | trust | he cheated on me; she cheated on me; found out about the affair
+Lying | Lie | trust | he lied to me; she lied to me; I lied about
+Secrets | Secrecy | trust | never told anyone; kept it a secret; family secret
+Heartbreak | Broken heart | breakup | broke my heart; still heartbroken; heartbreak is
+Breakups | Breakup | breakup | we broke up; since the breakup; my ex and I
+Divorce | Divorce | breakup | getting divorced; since the divorce; my parents divorced
+Unrequited love | Unrequited love | love | doesn't love me back; in love with someone who; never told them
+Falling in love | Falling in love | love | falling in love; I think I love; fell for him
+Long-distance love | Long-distance relationship | love | long distance is hard; miles apart; miss my partner
+Marriage | Marriage | marriage | married for years; my marriage is; we've been married
+Being single | Single person | alone | single again; still single; happy being single
+Dating | Dating | love | dating is exhausting; first date in years; dating apps are
+Being ghosted | Ghosting (behavior) | silence | I got ghosted; he ghosted me; never texted back
+Attachment | Attachment theory | attachment | anxious attachment; avoidant attachment; I push people away
+Codependency | Codependency | attachment | I lose myself in; can't be alone; need to be needed
+Emotional distance | Emotional detachment | attachment | I feel numb; feel nothing anymore; emotionally unavailable
+Intimacy | Intimate relationship | attachment | afraid to let people in; let someone in; really known by
+Vulnerability | Vulnerability | attachment | hard to open up; finally opened up; let my guard down
+Friendship | Friendship | friends | my oldest friend; best friends since; friend I can call
+Reunions | Class reunion | friends | hadn't seen in years; met up with an old friend; school reunion
+Parenthood | Parenting | parents | being a parent is; my kids are; tired parent
+Empty nest | Empty nest syndrome | parents | last kid left; the house is so quiet; kids moved out
+Growing up | Coming of age | childhood | nobody tells you growing up; I miss being a kid; when I was a kid
+Only children | Only child | siblings | I'm an only child; being an only child; no siblings
+Sibling rivalry | Sibling rivalry | siblings | my sister and I; my brother and I; the favourite child
+Birth order | Birth order | siblings | oldest daughter; middle child; youngest of
+Grandparents | Grandparent | grandparents | my grandmother used to; my grandfather used to; my grandma's house
+Stepfamilies | Stepfamily | family | my stepdad; my stepmom; blended family
+Being adopted | Adoption | family | I was adopted; my adoptive parents; my birth mother
+Caregiving | Caregiver | care | looking after my mom; caring for my dad; I'm her caregiver
+Ageing | Ageing | later | getting older; my parents are getting old; I turned
+Midlife | Midlife crisis | later | midlife crisis; halfway through my life; is this it
+Your twenties | Quarter-life crisis | later | lost in my twenties; supposed to have it figured out; turning thirty
+Memory | Memory | past | I can't remember; the memory of; still remember the
+Forgetting | Forgetting | past | starting to forget; forgot her voice; forgot his voice
+Mortality | Memento mori | meaning | life is short; none of us are here; time is running
+Wisdom | Wisdom | meaning | wish I knew sooner; older and wiser; what I'd tell my younger self
+Meaning | Meaning of life | meaning | what's the point; looking for meaning; what is it all for
+Existential dread | Existential crisis | meaning | existential crisis; why are we here; lying awake thinking
+Happiness | Happiness | joy | finally happy; happy for the first time; I forgot how to be happy
+Joy | Joy | joy | small joys; I forgot what joy; pure joy
+Contentment | Contentment | joy | this is enough; content with my life; quiet life
+Gratitude | Gratitude | joy | so grateful for; thankful for the little; grateful I still
+Awe | Awe | joy | took my breath away; looked up at the stars; felt so small
+Laughter | Laughter | joy | laughed until I cried; haven't laughed like; miss his laugh
+Hope | Hope | hope | losing hope; still holding on; a little hope
+Optimism | Optimism | hope | trying to stay positive; it will get better; this year will be
+Disappointment | Disappointment | hope | so disappointed in; let me down; expected more
+Sadness | Sadness | sadness | so tired of being sad; pretending I'm fine; sad today
+Crying | Crying | sadness | cried in the car; haven't cried in; cried at work
+Melancholy | Melancholia | sadness | bittersweet; quiet sadness; Sunday evening feeling
+Faith | Faith | faith | lost my faith; trying to believe; restored my faith
+Prayer | Prayer | faith | I still pray; stopped praying; prayed for the first time
+Doubt in faith | Religious disaffiliation | faith | left the church; raised religious; don't believe anymore
+Courage | Courage | courage | bravest thing I; finally had the courage; scared but did it
+Fear | Fear | courage | I'm afraid of; so scared of; living in fear
+Fear of missing out | Fear of missing out | envy | wasn't invited; everyone is out; missing out on
+Rejection | Social rejection | rejection | got rejected; they didn't pick me; never chosen
+Belonging | Belongingness | rejection | never fit in; finally found my people; don't belong
+Peer pressure | Peer pressure | rejection | everyone else was; went along with; said yes to fit in
+Standing up for yourself | Assertiveness | boundaries | can't say no; people pleaser; stood up for myself
+Boundaries | Personal boundaries | boundaries | set boundaries; learning to say no; crossed the line
+Gossip | Gossip | trust | talking behind my back; heard what they said; office gossip
+Kindness | Kindness | kindness | a stranger helped me; small kindness; someone was kind
+Compassion | Compassion | kindness | just listened to me; sat with me; they showed up
+Empathy | Empathy | kindness | I feel everything; put yourself in; absorb everyone's
+Generosity | Generosity | kindness | gave me their last; paid for my; never asked for anything back
+Loyalty | Loyalty | trust | stayed by my side; always been there; stuck with me
+Pride | Pride | pride | so proud of; too proud to ask; proud of myself
+Humility | Humility | pride | I was wrong; admit I was wrong; learned the hard way
+Patience | Patience | waiting | tired of waiting; lost my patience; waiting for news
+Uncertainty | Uncertainty | waiting | don't know what's next; not knowing is; everything is uncertain
+Habits | Habit | change | trying to break the habit; old habits; every single day I
+Discipline | Self-control | change | no self control; gave in again; kept my promise to myself
+Moving house | Relocation (personal) | home | moving out of; packing up the house; last night in this
+Culture shock | Culture shock | home | new country; don't speak the language; feel like a foreigner
+Debt | Debt | money | finally paid off; drowning in debt; owe so much
+Phone habit | Problematic smartphone use | screens | always on my phone; deleted the app; put my phone down
+Social media | Digital media use and mental health | screens | quit social media; scrolling at night; posting for
+Online friends | Online community | friends | my online friends; never met in person; people on here
+Sleeplessness | Insomnia | night | can't sleep; awake at 3am; lying awake
+Dreams | Dream | night | dreamed about my; had a dream about; same dream again
+Daydreaming | Daydreaming | night | daydreaming about; in my head; imagine a different life
+Silence | Silence | silence | the quiet after; miss the noise; sat in silence
+Winter blues | Seasonal affective disorder | winter | winter is so hard; dark by five; no sun for
+Losing a pet | Animal loss | pets | lost my dog; lost my cat; had to say goodbye to my dog
+Photographs | Photo album | past | old photos of; found a photo; no photos of us
+Closure | Closure (psychology) | breakup | never got closure; need closure; no explanation
+Moving on | Acceptance | breakup | finally moving on; can't move on; trying to let go
+Resilience | Psychological resilience | courage | I got through; still standing; kept going
+Asking for help | Help-seeking | courage | asked for help; hard to ask for help; didn't want to be a burden

@@ -7,6 +7,7 @@ import type {
   StoryPromptsData,
   ThemeInfo,
 } from './types';
+import type { WeeklyTopic } from './scoutDesk';
 
 const BASE = '';
 
@@ -492,6 +493,12 @@ export async function feedbackReceived(code: string): Promise<Feedback[]> {
   const resp = await apiFetch('/api/feedback', { headers: ownerHeader(code) });
   if (!resp.ok) throw await friendlyError(resp, 'Could not load the feedback just now.');
   return ((await resp.json()) as { feedback: Feedback[] }).feedback;
+}
+
+export async function scoutTopics(): Promise<{ made_at: number | null; looked_at: number; topics: WeeklyTopic[] }> {
+  const resp = await apiFetch('/api/scout/topics');
+  if (!resp.ok) throw await friendlyError(resp, 'Could not load the topics just now.');
+  return (await resp.json()) as { made_at: number | null; looked_at: number; topics: WeeklyTopic[] };
 }
 
 export async function readyScript<T>(feeling: string): Promise<T> {

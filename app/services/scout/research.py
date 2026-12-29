@@ -81,12 +81,15 @@ def fetch_posts(client: httpx.Client, phrase: str, since: datetime) -> list[dict
 
 def fetch_trend(client: httpx.Client, feeling: str) -> dict | None:
     """Readers of the feeling's article, last 7 whole days against the 7 before."""
+    return article_trend(client, article_for(feeling))
+
+
+def article_trend(client: httpx.Client, article: str) -> dict | None:
     contact = os.getenv("SCOUT_CONTACT", "").strip()
     if not contact:
         # Wikimedia refuses automated clients that do not say who runs them.
         # Whose address to give is the site owner's decision, so: off until set.
         return None
-    article = article_for(feeling)
     end = _now() - timedelta(days=1)
     r = client.get(PAGEVIEWS_URL.format(
         article=quote(article.replace(" ", "_"), safe=""),
@@ -102,6 +105,8 @@ def fetch_trend(client: httpx.Client, feeling: str) -> dict | None:
     return {"article": article,
             "url": "https://en.wikipedia.org/wiki/" + quote(article.replace(" ", "_")),
             "this_week": now, "last_week": before,
+            # Days this week that beat last week's middle day: one odd day is not a week.
+            "days_up": sum(v > sorted(views[:7])[3] for v in views[7:]),
             "change_pct": round(100 * (now - before) / before)}
 
 

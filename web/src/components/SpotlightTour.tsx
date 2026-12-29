@@ -64,7 +64,7 @@ const TOUR_STEPS: TourStep[] = [
     selector: '.qs-page',
     chapter: '06. Scout Studio',
     title: 'Start from a feeling, leave with a script',
-    body: 'Pick a feeling and its script opens, ready to change. Add lines or take lines out. Then press Make the video to take it to Promote, or copy or download the script.',
+    body: 'See five topics people are thinking about this week, or pick a feeling and open its finished script. Write your own or bring a file. Then press Create video to take it to Promote.',
     tip: 'The originals are locked, so you can’t spoil them. Pick the feeling again for a clean copy; your own changes stay under Versions.',
   },
   {

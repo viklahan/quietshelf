@@ -16,6 +16,7 @@ os.environ.pop("MODEL_NAME", None)
 # this keeps .env's real Pexels key out of tests. Tests that need one setenv it.
 os.environ["PEXELS_API_KEY"] = ""
 os.environ["SCOUT_NIGHTLY"] = "0"
+os.environ["SCOUT_CONTACT"] = ""  # no topics of the week worked out behind the tests
 os.environ["OWNER_CODE"] = ""  # likewise: tests never count into a real file
 
 VALID_SCRIPT = ("the quick brown fox jumps over the lazy dog again and again " * 15).strip()

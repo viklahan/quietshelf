@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.deps import client_ip, require_access, scout_guard, scout_revise_guard, scout_script_guard
 from app.providers.base import ProviderError
 from app.providers.json_engine import JSONParseError
-from app.services.scout import feelings, nightly, research, writer
+from app.services.scout import feelings, nightly, research, topics, writer
 
 logger = logging.getLogger("quietshelf.scout")
 
@@ -32,6 +32,8 @@ router = APIRouter(prefix="/api/scout", tags=["scout"], dependencies=[Depends(sc
 
 # Reading what was written overnight costs nothing, so it uses up nobody's allowance.
 ready_router = APIRouter(prefix="/api/scout/ready", tags=["scout"], dependencies=[Depends(require_access)])
+
+topics_router = APIRouter(prefix="/api/scout/topics", tags=["scout"], dependencies=[Depends(require_access)])
 
 HEARTBEAT_SECONDS = 10
 GIVE_UP_SECONDS = 540  # two strong writers may each time out once, on two steps
@@ -179,6 +181,12 @@ def ready_script(feeling: str) -> dict:
     if not (got := nightly.one(feeling.lower())):
         raise HTTPException(status_code=404, detail="That script has been put away. Scout can write a new one.")
     return got
+
+
+@topics_router.get("")
+def topics_of_the_week() -> dict:
+    """Read from the day's saved answer: no wait, and nobody's allowance is used."""
+    return topics.current()
 
 
 def find_evidence(feeling: str, progress: writer.Progress) -> dict:

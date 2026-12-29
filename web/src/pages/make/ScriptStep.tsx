@@ -1,7 +1,7 @@
 import React from 'react';
 import { Icon, ScriptTextarea } from '../../components/DesignSystem';
 import { GroundRow, mapFitsText, Tooltip } from '../../components/SharedUi';
-import * as api from '../../api';
+import { ScriptDrop } from '../../components/ScriptDrop';
 import { countWords, MAKE_MAX_WORDS, MAKE_MIN_WORDS, type Shape } from '../../make/flowState';
 import { readTime } from '../../make/scenes';
 import type { StoryMapData } from '../../types';
@@ -12,7 +12,6 @@ const SHAPES: Array<{ id: Shape; label: string }> = [
   { id: 'vertical', label: 'Tall 9:16' },
   { id: 'square', label: 'Square' },
 ];
-const FILE_TYPES = ['docx', 'rtf', 'txt'];
 
 /** Step 1: the script, its shape, and the Story Map opt-in. */
 export function ScriptStep({
@@ -38,38 +37,9 @@ export function ScriptStep({
   storyMap: StoryMapData | null;
   onNewPiece: () => void;
 }) {
-  const fileRef = React.useRef<HTMLInputElement | null>(null);
-  const [fileNote, setFileNote] = React.useState('');
-  const [reading, setReading] = React.useState(false);
-  const [over, setOver] = React.useState(false);
+  const [piece, setPiece] = React.useState(0); // a new piece forgets the last file's note
   const [askClear, setAskClear] = React.useState(false);
   const words = countWords(script);
-
-  function readFile(f: File | undefined) {
-    if (!f) return;
-    const ext = (f.name.split('.').pop() || '').toLowerCase();
-    if (!FILE_TYPES.includes(ext)) {
-      setFileNote('I can only read Word (.docx), RTF, or plain text files. Try one of those?');
-      return;
-    }
-    setFileNote('');
-    setReading(true);
-    api
-      .promoteExtract(f)
-      .then((res) => {
-        onScript(res.text || '');
-        if ((res.word_count || 0) < MAKE_MIN_WORDS) {
-          setFileNote(`That file looks short — make sure it has at least ${MAKE_MIN_WORDS} words.`);
-        }
-      })
-      .catch((err) => {
-        setFileNote(err instanceof Error ? err.message : 'Could not read that file. Try copying the text directly.');
-      })
-      .finally(() => {
-        setReading(false);
-        if (fileRef.current) fileRef.current.value = '';
-      });
-  }
 
   return (
     <div className="qs-make__script">
@@ -90,41 +60,13 @@ export function ScriptStep({
             ≈ <strong>{readTime(words)}</strong> read aloud
           </span>
         </div>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".docx,.rtf,.txt"
-          className="qs-make__file"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(e) => readFile(e.target.files?.[0])}
+        <ScriptDrop
+          key={piece}
+          onText={(text, count) => {
+            onScript(text);
+            return count < MAKE_MIN_WORDS ? `That file looks short — make sure it has at least ${MAKE_MIN_WORDS} words.` : '';
+          }}
         />
-        <button
-          type="button"
-          className={`qs-drop qs-make__drop${over ? ' qs-drop--over' : ''}`}
-          disabled={reading}
-          onClick={() => fileRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            readFile(e.dataTransfer.files?.[0]);
-          }}
-        >
-          <Icon name="file-text" size={22} />
-          <span className="qs-drop__line">{reading ? 'Reading your file…' : 'Or drop a file here'}</span>
-          <span className="qs-drop__hint">Word, RTF, or text</span>
-        </button>
-        {fileNote ? (
-          <p className="qs-note" role="status">
-            <Icon name="circle-alert" size={16} />
-            <span>{fileNote}</span>
-          </p>
-        ) : null}
       </div>
 
       <aside className="qs-make__side" aria-label="Video settings">
@@ -173,7 +115,7 @@ export function ScriptStep({
                 className="qs-payoff__again"
                 onClick={() => {
                   setAskClear(false);
-                  setFileNote('');
+                  setPiece((n) => n + 1);
                   onNewPiece();
                 }}
               >
