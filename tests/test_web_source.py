@@ -108,11 +108,24 @@ def test_help_and_tour_cover_every_page_and_nothing_that_is_gone():
     tour = (src / "components" / "SpotlightTour.tsx").read_text(encoding="utf-8")
     for tab in ["format", "blurb", "promote", "storymap", "scout"]:
         assert f"tab: '{tab}'" in tour, tab
-        assert help_src.count(f"id: '{tab}'") == 2, tab  # a guide and a picture
-    for shot in re.findall(r"src: '/(assets/showcase/[^']+)'", help_src):
-        assert (WEB / "public" / shot).is_file(), shot
+        assert help_src.count(f"id: '{tab}'") == 1, tab
+        # Every step has its own picture, so a tool's tab shows its whole process.
+        guide = help_src.split(f"id: '{tab}'")[1].split("],\n")[0]
+        shots = re.findall(r"shot: '([^']+)'", guide)
+        assert len(shots) >= 4 and len(shots) == guide.count("text: '"), tab
+        assert shots == [f"{tab}-{n}" for n in range(1, len(shots) + 1)], tab
+        for shot in shots:
+            assert (WEB / "public" / "assets" / "help" / f"{shot}.webp").is_file(), shot
     for gone in ["Research and write", "Any length", "Different angle", "house style", "Finalize", "Revise", "Insights", "Video maker", "How much is left"]:
         assert gone.lower() not in (help_src + tour).lower(), gone
+
+
+def test_the_page_entrance_does_not_trap_fixed_panels():
+    # A transform kept after the animation pins position:fixed children (Story
+    # Map's profile panel) to the page column and not the window.
+    css = (WEB / "src" / "styles" / "index.css").read_text(encoding="utf-8")
+    rule = re.search(r"^\.qs-page \{.*?\}", css, re.M | re.S).group(0)
+    assert "qs-rise" in rule and " backwards" in rule and " both" not in rule
 
 
 def test_help_curl_examples_match_the_python_api():

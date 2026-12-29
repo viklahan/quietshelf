@@ -4,73 +4,11 @@ import { Icon } from '../components/DesignSystem';
 import { CopyButton } from '../components/SharedUi';
 import type { TabId } from '../types';
 
-interface ShowcaseShot {
-  id: string;
-  title: string;
-  caption: string;
-  src: string;
-  aspect: 'wide' | 'card';
-  studio?: TabId;
+interface GuideStep {
+  text: string;
+  /** A picture of this step, in /assets/help. */
+  shot: string;
 }
-
-const SHOWCASE_SHOTS: ShowcaseShot[] = [
-  {
-    id: 'home',
-    title: 'Home — 360° Antique Service Globe',
-    caption: 'Live Home screen featuring the interactive 360° parchment and brass library globe with five planted studio flags.',
-    src: '/assets/showcase/qs_shot_home.png',
-    aspect: 'wide',
-    studio: 'home',
-  },
-  {
-    id: 'format',
-    title: 'Format — EPUB 3 Book Builder',
-    caption: 'Drop a manuscript, set title and author, and choose bundled open-source literary typography themes.',
-    src: '/assets/showcase/qs_shot_format.png',
-    aspect: 'card',
-    studio: 'format',
-  },
-  {
-    id: 'blurb',
-    title: 'Blurb — Back-Cover Copy & Jacket',
-    caption: 'Compare three generated back-cover takes on a live paperback jacket preview with ISBN barcode and taglines.',
-    src: '/assets/showcase/qs_shot_blurb.png',
-    aspect: 'card',
-    studio: 'blurb',
-  },
-  {
-    id: 'promote',
-    title: 'Promote — Script to Finished Video',
-    caption: 'Four steps: script, scenes, voice, video. Pick a clip for each scene, hear the voices, and download the MP4.',
-    src: '/assets/showcase/qs_shot_promote.png',
-    aspect: 'card',
-    studio: 'promote',
-  },
-  {
-    id: 'storymap',
-    title: 'Story Map — Character Corkboard',
-    caption: 'Draggable character cards pinned onto a dark corkboard with live SVG relationship threads and roles.',
-    src: '/assets/showcase/qs_shot_storymap.png',
-    aspect: 'card',
-    studio: 'storymap',
-  },
-  {
-    id: 'scout',
-    title: 'Scout — From a Feeling to a Script',
-    caption: 'Pick a feeling, open its script, and change it until it is yours.',
-    src: '/assets/showcase/qs_shot_scout.png',
-    aspect: 'card',
-    studio: 'scout',
-  },
-  {
-    id: 'help',
-    title: 'Help — Studio Handbook & API Guide',
-    caption: 'A guide to every studio, pictures of each page, typography specimens, and a copyable API reference.',
-    src: '/assets/showcase/qs_shot_help.png',
-    aspect: 'card',
-    studio: 'help',
-  },
-];
 
 const STUDIO_GUIDES: Array<{
   id: TabId;
@@ -79,7 +17,7 @@ const STUDIO_GUIDES: Array<{
   summary: string;
   inputs: string;
   outputs: string;
-  steps: string[];
+  steps: GuideStep[];
 }> = [
   {
     id: 'format',
@@ -89,9 +27,11 @@ const STUDIO_GUIDES: Array<{
     inputs: '.txt, .rtf, or .docx manuscript + optional custom cover image',
     outputs: 'Validated .epub archive, 3D cover preview, and in-browser OpenBook reader',
     steps: [
-      'Drop your manuscript file and enter your book title and author name.',
-      'Choose one of four bundled literary themes: Classic Literary, Cozy, Modern Clean, or Children’s.',
-      'Select an atmospheric cover or upload your own artwork, then build and inspect pages live.',
+      { text: 'Drop in your manuscript, then add the title and author.', shot: 'format-1' },
+      { text: 'Choose a feeling for the pages: Classic Literary, Cozy, Modern Clean or Children’s.', shot: 'format-2' },
+      { text: 'Pick a cover. Ask for three that suit your story, upload your own, or skip this and get a simple one.', shot: 'format-3' },
+      { text: 'Press Begin. Your book comes back bound, with every word as you wrote it.', shot: 'format-4' },
+      { text: 'Click the book to turn its pages, then download the EPUB.', shot: 'format-5' },
     ],
   },
   {
@@ -102,9 +42,10 @@ const STUDIO_GUIDES: Array<{
     inputs: 'Pasted manuscript excerpt (50+ words) or uploaded file + optional Story Map grounding',
     outputs: 'Three distinct back-cover takes, taglines, query paragraph, comps, and store keywords',
     steps: [
-      'Paste a chapter or upload your draft; if you created a Story Map, ground your cast automatically.',
-      'Choose a tone (Warm, Literary, Punchy, or Mysterious) and a length (Short, Medium, or Full).',
-      'Compare three takes on the live book jacket preview and keep your favorites.',
+      { text: 'Paste a chapter or upload your draft. If you made a Story Map, your cast comes along.', shot: 'blurb-1' },
+      { text: 'Choose how it should sound and how long it should be, then Find my words.', shot: 'blurb-2' },
+      { text: 'Compare three takes on a real back cover, and keep the ones you like.', shot: 'blurb-3' },
+      { text: 'Taglines, a store description and keywords are underneath, each with its own Copy.', shot: 'blurb-4' },
     ],
   },
   {
@@ -115,10 +56,10 @@ const STUDIO_GUIDES: Array<{
     inputs: 'One of seven feelings: trust, loss, faith, hope, sadness, joy or anger',
     outputs: 'Your own version of the script, up to 1,000 words',
     steps: [
-      'Pick a feeling and its script opens. The original is locked, so picking it again always gives you a clean copy.',
-      'Add or take out anything you like, up to 1,000 words. Your changes are kept under Versions when you pick another feeling.',
-      'Changed your mind? Go back to any of your last 200 versions.',
-      'When it is right, choose Make the video to open it in Promote. Copy and Download are beside it. Over 1,000 words, Make the video waits until you cut some.',
+      { text: 'Pick a feeling and its script opens. The original is locked, so picking it again always gives you a clean copy.', shot: 'scout-1' },
+      { text: 'Add or take out anything you like, up to 1,000 words. The count is under the script.', shot: 'scout-2' },
+      { text: 'Changed your mind? Versions keeps your last 200. Click one to go back to it.', shot: 'scout-3' },
+      { text: 'When it is right, choose Make the video and it opens in Promote. Over 1,000 words, that waits until you cut some.', shot: 'scout-4' },
     ],
   },
   {
@@ -129,11 +70,11 @@ const STUDIO_GUIDES: Array<{
     inputs: 'A script from Scout, or your own: 100 to about 1,000 words, pasted or from a file',
     outputs: 'An MP4 with your clips, a recorded voice and, if you like, the words on screen, plus a thumbnail and the shot list',
     steps: [
-      'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes.',
-      'Scenes: pick a clip for each scene. Click another search box for different clips, or type your own search. Start right away: your choices stay put while later scenes arrive. A clip shorter than its scene repeats.',
-      'Voice: press Hear it to try Michael, Heart and Emma, click a name to choose, then record. The first recording downloads the voice to your browser, so give it a few minutes.',
-      'Video: choose how scenes change and whether the words show, press Play to check it, then Download MP4.',
-      'Other ways to use this, at the bottom, has a thumbnail, the voice on its own and the shot list.',
+      { text: 'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes.', shot: 'promote-1' },
+      { text: 'Scenes: pick a clip for each scene. Click another search box for different clips, or type your own search. Start right away: your choices stay put while later scenes arrive. A clip shorter than its scene repeats.', shot: 'promote-2' },
+      { text: 'Voice: press Hear it to try Michael, Heart and Emma, click a name to choose, then record. The first recording downloads the voice to your browser, so give it a few minutes.', shot: 'promote-3' },
+      { text: 'Video: choose how scenes change and whether the words show, press Play to check it, then Download MP4.', shot: 'promote-4' },
+      { text: 'Other ways to use this, at the bottom, has a thumbnail, the voice on its own and the shot list.', shot: 'promote-5' },
     ],
   },
   {
@@ -144,9 +85,11 @@ const STUDIO_GUIDES: Array<{
     inputs: 'Excerpt (10+ words), uploaded draft, or saved Story Map JSON',
     outputs: 'Draggable corkboard, Notion copy format, reusable JSON, and Imagine prompt seeds',
     steps: [
-      'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.',
-      'Drag cards across the corkboard, click a string to see what is between two people, and click a card to read or edit its profile. Small notes show the places and objects tied to each person.',
-      'Save the Story Map JSON to carry your cast cleanly into Blurb and Promote.',
+      { text: 'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.', shot: 'storymap-1' },
+      { text: 'Your cast goes up on the corkboard. Drag the cards anywhere. Small notes show the places and objects tied to each person.', shot: 'storymap-2' },
+      { text: 'Click a string to see what is between two people.', shot: 'storymap-3' },
+      { text: 'Click a card to read or edit that person’s profile.', shot: 'storymap-4' },
+      { text: 'Switch to List to read it straight through. Save map keeps your cast for Blurb and Promote.', shot: 'storymap-5' },
     ],
   },
 ];
@@ -203,6 +146,8 @@ const API_EXAMPLES = [
   },
 ];
 
+const shotUrl = (shot: string) => `/assets/help/${shot}.webp`;
+
 export function HelpPage({
   onNavigate,
   onStartTour,
@@ -211,26 +156,29 @@ export function HelpPage({
   onStartTour: () => void;
 }) {
   const [activeGuide, setActiveGuide] = React.useState<TabId>('format');
-  const [lightbox, setLightbox] = React.useState<ShowcaseShot | null>(null);
+  const [open, setOpen] = React.useState<number | null>(null) /* the step shown full screen */;
   const [failedImages, setFailedImages] = React.useState<Record<string, boolean>>({});
 
+  const guide = STUDIO_GUIDES.find((g) => g.id === activeGuide) || STUDIO_GUIDES[0];
+  const last = guide.steps.length - 1;
+
   React.useEffect(() => {
-    if (!lightbox) return;
+    if (open === null) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setLightbox(null);
+      if (e.key === 'Escape') setOpen(null);
+      if (e.key === 'ArrowRight') setOpen((i) => (i === null ? i : Math.min(last, i + 1)));
+      if (e.key === 'ArrowLeft') setOpen((i) => (i === null ? i : Math.max(0, i - 1)));
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lightbox]);
-
-  const guide = STUDIO_GUIDES.find((g) => g.id === activeGuide) || STUDIO_GUIDES[0];
+  }, [open, last]);
 
   return (
     <div className="qs-page qs-help">
       {/* Split Editorial Hero */}
       <section className="qs-help-hero" data-tour="help-hero">
         <div className="qs-help-hero__copy">
-          <p className="qs-kicker">Help · Documentation · GitHub Showcase</p>
+          <p className="qs-kicker">Help · How to use it</p>
           <h1 className="qs-page-title">The Quiet Shelf Handbook</h1>
           <p className="qs-page-lead">
             Everything you need to take a raw draft from first outline to finished EPUB, back-cover
@@ -238,7 +186,7 @@ export function HelpPage({
             references.
           </p>
         </div>
-        <button type="button" className="qs-btn qs-btn--primary" onClick={onStartTour}>
+        <button type="button" className="qs-btn qs-btn--primary qs-btn--md" onClick={onStartTour}>
           <Icon name="compass" size={15} />
           <span>Start Guided Tour</span>
         </button>
@@ -292,67 +240,35 @@ export function HelpPage({
             </div>
           </div>
 
+          <p className="qs-muted-mono">Start to finish, {guide.steps.length} steps. Click a picture to see it larger.</p>
           <ol className="qs-guide-steps">
             {guide.steps.map((s, idx) => (
-              <li key={idx}>
+              <li key={s.shot}>
+                <button
+                  type="button"
+                  className="qs-guide-steps__shot"
+                  aria-label={`See step ${idx + 1} larger`}
+                  onClick={() => setOpen(idx)}
+                >
+                  {failedImages[s.shot] ? (
+                    <span className="qs-img-fallback">
+                      <Icon name="image" size={24} />
+                    </span>
+                  ) : (
+                    <img
+                      src={shotUrl(s.shot)}
+                      alt=""
+                      width={1200}
+                      height={750}
+                      onError={() => setFailedImages((prev) => ({ ...prev, [s.shot]: true }))}
+                    />
+                  )}
+                </button>
                 <span className="qs-guide-steps__idx">0{idx + 1}</span>
-                <span>{s}</span>
+                <span>{s.text}</span>
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      {/* Live Application Screenshots with Fullscreen Lightbox */}
-      <section className="qs-help-section">
-        <div className="qs-help-section__head">
-          <h2>Application Screenshots</h2>
-          <span className="qs-muted-mono">Click any screenshot to inspect full screen</span>
-        </div>
-
-        <div className="qs-gallery-grid">
-          {SHOWCASE_SHOTS.map((shot) => (
-            <figure
-              key={shot.id}
-              className={`qs-gallery-card${shot.aspect === 'wide' ? ' is-wide' : ''}`}
-            >
-              <button
-                type="button"
-                className="qs-gallery-card__imgbtn"
-                onClick={() => setLightbox(shot)}
-              >
-                {failedImages[shot.id] ? (
-                  <div className="qs-img-fallback">
-                    <Icon name="image" size={24} />
-                    <span>{shot.title}</span>
-                  </div>
-                ) : (
-                  <img
-                    src={shot.src}
-                    alt={shot.title}
-                    referrerPolicy="no-referrer"
-                    onError={() => setFailedImages((prev) => ({ ...prev, [shot.id]: true }))}
-                  />
-                )}
-              </button>
-              <figcaption className="qs-gallery-card__cap">
-                <div>
-                  <h3>{shot.title}</h3>
-                  <p>{shot.caption}</p>
-                </div>
-                {shot.studio && (
-                  <button
-                    type="button"
-                    className="qs-gallery-card__go"
-                    onClick={() => onNavigate(shot.studio!)}
-                  >
-                    Open
-                    <Icon name="arrow-right" size={12} />
-                  </button>
-                )}
-              </figcaption>
-            </figure>
-          ))}
         </div>
       </section>
 
@@ -446,27 +362,37 @@ export function HelpPage({
       </section>
 
       {/* Outside the page, whose entrance animation would keep it under the menu. */}
-      {lightbox && createPortal(
+      {open !== null && createPortal(
         <div
           className="qs-lightbox"
           role="dialog"
           aria-modal="true"
-          aria-label={lightbox.title}
-          onClick={() => setLightbox(null)}
+          aria-label={`${guide.title}, step ${open + 1}`}
+          onClick={() => setOpen(null)}
         >
           <div className="qs-lightbox__inner" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               className="qs-lightbox__close"
-              onClick={() => setLightbox(null)}
-              aria-label="Close full-screen preview"
+              onClick={() => setOpen(null)}
+              aria-label="Close full-screen picture"
             >
               <Icon name="x" size={18} />
             </button>
-            <img src={lightbox.src} alt={lightbox.title} referrerPolicy="no-referrer" />
+            <img src={shotUrl(guide.steps[open].shot)} alt={guide.steps[open].text} />
             <div className="qs-lightbox__meta">
-              <h3>{lightbox.title}</h3>
-              <p>{lightbox.caption}</p>
+              <h3>
+                {guide.title}, step {open + 1} of {guide.steps.length}
+              </h3>
+              <p>{guide.steps[open].text}</p>
+              <div className="qs-lightbox__nav">
+                <button type="button" className="qs-btn qs-btn--secondary qs-btn--sm" disabled={open === 0} onClick={() => setOpen(open - 1)}>
+                  Back
+                </button>
+                <button type="button" className="qs-btn qs-btn--secondary qs-btn--sm" disabled={open === last} onClick={() => setOpen(open + 1)}>
+                  Next
+                </button>
+              </div>
             </div>
           </div>
         </div>,

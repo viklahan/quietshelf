@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.30.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-28 (1.31.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,19 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.31.0: Help shows each tool from start to finish (not deployed yet)
+
+- Help's gallery was one fixed set of seven pictures whatever tab was picked. It is gone: each
+  step in a tool's tab has its own picture (`web/public/assets/help/<tool>-<step>.webp`, 23 in
+  all), and the larger view has Back and Next. A UI change to a tool means retaking its pictures.
+- The pictures are of the real app. Blurb's text and Promote's scene list are stand-ins written
+  by hand, so no AI was spent on them; the clips, the voice and the video are real.
+- Story Map's profile panel opened mid-screen on wide windows: `.qs-page` kept its entrance
+  transform, which pins `position: fixed` children to the page column. Now it lets go.
+- Checked while taking them: six scenes recorded with Michael and exported to MP4 (56 s,
+  1280x720, H.264, with sound) in Chrome on the Legion. First real run since 1.28.0.
+- Parked by V: visitors' own ElevenLabs account, uploading a recording, a larger PC-only voice.
 
 ## 1.30.1: the candles survive a deploy (not deployed yet)
 
