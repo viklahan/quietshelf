@@ -161,3 +161,9 @@ def test_narrate_shows_the_story_and_follows_the_voice():
     assert "TextSplitterStream" in src      # sentence-by-sentence: measured boundaries
     assert "buildTimeline(" in src and "wordAt(" in src
     assert "qs-readalong" in src
+
+
+def test_every_tool_is_on_the_home_shelf_once():
+    home = (Path(__file__).resolve().parents[1] / "web/src/pages/HomePage.tsx").read_text(encoding="utf-8")
+    groups = home.split("const GROUPS", 1)[1].split("];\n\n", 1)[0]
+    assert sorted(re.findall(r"'([a-z]+)'", groups)) == ["blurb", "format", "promote", "scout", "storymap"]

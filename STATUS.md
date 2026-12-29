@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-29 (1.33.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-29 (1.34.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,18 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.34.0: a clearer home page, and where your words go (not deployed yet)
+
+- Home has one main button, **Start with your manuscript** (opens Format), with a privacy line under it.
+- The shelf is in two groups, While you're writing and When it's written, and each card says what you leave with.
+- Point at a flag and its card lights up, and the other way round. The globe turns to a flag that is round the back.
+- Faint text now measures 4.5 to 1 or better in both themes (it was 3.2 in dark, 4.1 in light).
+- About has **Where your words go**. The AI names come from `/api/health` (`text_goes_to`), so it follows `WATERFALL_ORDER`.
+- **Google's free plan lets it use what it is sent to improve products, and people may read it** (terms effective
+  2026-03-23). Gemini is the backup for Blurb, Promote and Story Map. `WATERFALL_ORDER=groq` in the server's `.env`
+  stops that; Scout's morning ideas call Gemini directly and carry on. V's decision, open.
+- Groq's refusals can quote the answer back, so scraps of a manuscript could reach the server's log. Now cut out.
 
 ## 1.33.0: each topic of the week comes with a way in (not deployed yet)
 

@@ -371,6 +371,7 @@ export interface HealthInfo {
   build: string; // e.g. "1.2.0+abc1234" or "1.2.0+abc1234-dirty"
   commit_date: string | null;
   counts_visits?: boolean;
+  text_goes_to?: string[]; // AI services that Blurb, Promote and Story Map may send text to
 }
 
 export async function health(): Promise<HealthInfo> {

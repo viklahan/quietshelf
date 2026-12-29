@@ -84,3 +84,24 @@ def test_transient_provider_failure_still_says_try_again():
     assert response.status_code == 502
     assert body["error"] == "upstream_error"
     assert "minute" in body["message"].lower()
+
+
+def test_health_says_who_may_be_sent_peoples_text(client, monkeypatch):
+    """About's privacy note is written from this, so it must follow the settings."""
+    monkeypatch.setenv("LLM_PROVIDER", "waterfall")
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("CEREBRAS_API_KEY", "")
+    monkeypatch.setenv("WATERFALL_ORDER", "groq,cerebras,gemini")
+    assert client.get("/api/health").json()["text_goes_to"] == ["groq", "gemini"]
+    monkeypatch.setenv("WATERFALL_ORDER", "groq")
+    assert client.get("/api/health").json()["text_goes_to"] == ["groq"]
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    assert client.get("/api/health").json()["text_goes_to"] == ["ollama"]
+
+
+def test_a_refused_answer_is_never_repeated_into_the_log():
+    from app.providers.groq import _said
+
+    said = _said("Error code: 400 - {'error': {'code': 'json_validate_failed', 'failed_generation': '{\"line\": \"Ada\nshut the door\"}'}}")
+    assert "json_validate_failed" in said and "Ada" not in said and "door" not in said

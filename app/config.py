@@ -171,6 +171,15 @@ def waterfall_order() -> list[str]:
     return list(DEFAULT_WATERFALL_ORDER)
 
 
+def writing_services() -> list[str]:
+    """Who may be sent the text people paste into Blurb, Promote and Story Map."""
+    active = provider_name()
+    if active != "waterfall":
+        return [active]
+    keys = {"gemini": gemini_api_key, "groq": groq_api_key, "cerebras": cerebras_api_key, "openrouter": openrouter_api_key}
+    return [p for p in waterfall_order() if p not in keys or keys[p]()]
+
+
 def ollama_host() -> str:
     return os.getenv("OLLAMA_HOST", DEFAULT_OLLAMA_HOST).strip().rstrip("/")
 

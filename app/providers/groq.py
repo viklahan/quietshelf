@@ -6,6 +6,7 @@ app self-heals instead of failing hard on a silent catalog change.
 """
 from __future__ import annotations
 
+import re
 import logging
 
 import groq as groq_sdk
@@ -24,6 +25,12 @@ from app.providers.pacing import acquire_slot
 NO_RESPONSE_FORMAT_PREFIXES = ("groq/compound",)
 
 logger = logging.getLogger("quietshelf.groq")
+
+
+def _said(exc: object) -> str:
+    """Groq's own words for a refusal, without the answer it quotes back: that can hold
+    lines of somebody's manuscript, and this text goes to the server's log."""
+    return re.sub(r"""['"]failed_generation['"].*""", "\u2026", str(exc), flags=re.S)
 
 
 class GroqProvider(Provider):
@@ -106,7 +113,7 @@ class GroqProvider(Provider):
                 # the ladder must hear that too, or it never engages (August
                 # 2026: every call 400'd on a dead primary while four healthy
                 # fallbacks sat unused).
-                msg = str(exc)
+                msg = _said(exc)
                 low = msg.lower()
                 # "Failed to validate JSON" is not a dead model and not a dead
                 # provider - it is a fact about THIS REQUEST. It fires when the
@@ -131,13 +138,13 @@ class GroqProvider(Provider):
             except groq_sdk.APIError as exc:
                 # Always carry the provider's own words - a class name is a
                 # symptom, the message is the diagnosis.
-                raise ProviderError(f"Groq API error: {type(exc).__name__}: {str(exc)[:300]}") from exc
+                raise ProviderError(f"Groq API error: {type(exc).__name__}: {_said(exc)[:300]}") from exc
 
         if rate_limited:
             # Every model was throttled — the waterfall should treat this as a
             # rate limit (retryable, cools down) rather than a hard error.
             raise ProviderRateLimited(
-                f"All Groq models rate-limited. Tried: {models_to_try}. Last: {last_exc}"
+                f"All Groq models rate-limited. Tried: {models_to_try}. Last: {_said(last_exc)}"
             )
         if json_rejected:
             # Every model refused to close the JSON schema for this prompt.
@@ -150,8 +157,8 @@ class GroqProvider(Provider):
             raise ProviderError(
                 f"Groq could not return valid JSON for this request on any model "
                 f"(tried {len(models_to_try)}). Usually an oversized chunk; a "
-                f"smaller request normally succeeds. Last: {str(last_exc)[:200]}"
+                f"smaller request normally succeeds. Last: {_said(last_exc)[:200]}"
             )
         raise ProviderError(
-            f"No working Groq model found. Tried: {models_to_try}. Last: {last_exc}"
+            f"No working Groq model found. Tried: {models_to_try}. Last: {_said(last_exc)}"
         )

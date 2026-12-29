@@ -189,7 +189,43 @@ const TOOLS: Array<{ tab: TabId; icon: string; name: string; line: string }> = [
   { tab: 'promote', icon: 'film', name: 'Promote', line: 'a script turned into a finished video' },
 ];
 
-export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate: (tab: TabId) => void; countsVisits: boolean; toFeedback: number }) {
+const SERVICES: Record<string, string> = {
+  groq: 'Groq', gemini: 'Google Gemini', cerebras: 'Cerebras', openrouter: 'OpenRouter', ollama: 'Ollama, on this server’s own computers',
+};
+
+/** Read against the code and the services' own terms on 2026-12-29. Change one, check the other. */
+function WhereWordsGo({ asked, to }: { asked: number; to?: string[] }) {
+  const ref = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => {
+    if (asked) ref.current?.scrollIntoView({ block: 'start' });
+  }, [asked]);
+  const names = (to || []).map((id) => SERVICES[id] || id);
+  return (
+    <section ref={ref} className="qs-about__words">
+      <h2 className="qs-lead">Where your words go</h2>
+      <ul className="qs-about__promise">
+        <li>
+          <strong>We don’t keep a copy.</strong> A file you bring is deleted once it has been read or your book is
+          built. Drafts are saved in your own browser.
+        </li>
+        <li>
+          <strong>Format works on our own server.</strong> Only “Suggest covers” sends the title and a short passage out, to the same AI service as below.
+        </li>
+        <li>
+          <strong>Blurb, Promote and Story Map send your text to an AI service</strong> to do their work
+          {names.length ? `: ${names[0]}${names.length > 1 ? `, or ${names.slice(1).join(' or ')} when that is busy` : ''}` : ''}.
+          {to?.includes('groq') ? ' Groq says it doesn’t keep what it is sent, except for up to 30 days when it looks into an error or abuse.' : ''}
+          {to?.includes('gemini') ? ' Google may use what it is sent on its free plan to improve its products, and people there may read it.' : ''}
+          {' '}Promote also sends a few search words to Pexels to find clips.
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+export function AboutPage({ onNavigate, countsVisits, toFeedback, toPrivacy, textGoesTo }: {
+  onNavigate: (tab: TabId) => void; countsVisits: boolean; toFeedback: number; toPrivacy: number; textGoesTo?: string[];
+}) {
   const [lanternState, setLanternState] = React.useState<'dim' | 'lit' | 'roar'>(getLanternState);
   const [showThanks, setShowThanks] = React.useState(false);
 
@@ -237,6 +273,8 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback }: { onNavigate
           </li>
         </ul>
       </section>
+
+      <WhereWordsGo asked={toPrivacy} to={textGoesTo} />
 
       <AllowanceMeter />
 

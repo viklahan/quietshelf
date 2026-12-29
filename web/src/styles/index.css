@@ -331,7 +331,7 @@
   --text-body:   var(--paper-100);
   --text-bright: var(--paper-200);
   --text-muted:  var(--paper-400);
-  --text-faint:  var(--paper-600);
+  --text-faint:  #978b76; /* 4.5 to 1 or better on every surface */
 
   --accent:        var(--ember-500);
   --accent-hover:  var(--ember-400);
@@ -464,7 +464,7 @@ html[data-theme="light"] {
   --text-body:   var(--paper-100);
   --text-bright: var(--paper-200);
   --text-muted:  var(--paper-400);
-  --text-faint:  var(--paper-600);
+  --text-faint:  #695f51;
 
   --accent:        var(--ember-500);
   --accent-hover:  var(--ember-400);
@@ -1019,7 +1019,11 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-step:last-child { margin-bottom: 0; }
 
 .qs-home { text-align: left; }
-.qs-home__hero { margin-bottom: var(--space-16); }
+.qs-home__hero { margin-bottom: var(--space-10); }
+.qs-home__hero .qs-btn { margin-top: var(--space-6); }
+.qs-home__privacy { font-family: var(--font-body); font-size: var(--fs-small); color: var(--text-muted); margin: var(--space-4) 0 0; }
+.qs-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--ember-400); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.qs-about__words { scroll-margin-top: 90px; }
 .qs-home__name { font-family: var(--font-display); font-weight: var(--fw-display); font-size: clamp(2.2rem, 5vw, 3rem); letter-spacing: 0.01em; line-height: 1.05; color: var(--text-body); margin: 0; }
 .qs-home__tag { font-family: var(--font-display); font-style: italic; font-size: var(--fs-title); color: var(--ember-400); margin: var(--space-3) 0 0 0; }
 .qs-home__intro { font-family: var(--font-body); font-size: var(--fs-script); line-height: var(--lh-body); color: var(--text-muted); max-width: 46ch; margin: var(--space-6) 0 0 0; text-wrap: pretty; }
@@ -1027,19 +1031,24 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-shelfwrap { margin: 0 auto; max-width: 560px; }
 .qs-shelfwrap--lg { max-width: 520px; }
 .qs-shelfwrap--cards { max-width: 1080px; margin-top: var(--space-12); }
-.qs-shelfwrap--cards .qs-shelf__books { align-items: stretch; gap: var(--space-3); padding: 0 var(--space-3); }
+.qs-shelfwrap--cards .qs-shelf__books { align-items: stretch; gap: var(--space-8); padding: 0 var(--space-3); }
 .qs-shelfcard { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-4) var(--space-4); min-height: 230px; background: var(--surface-card); border: 1px solid var(--edge-strong); border-bottom: 0; border-left: 6px solid var(--spine); border-radius: 3px 5px 0 0; color: var(--ember-400); text-decoration: none; transition: transform var(--dur-fast) var(--ease-quiet), background var(--dur-fast) var(--ease-quiet); }
-.qs-shelfcard:hover, .qs-shelfcard:focus-visible { background: var(--surface-raised); transform: translateY(-8px); }
+.qs-shelfcard:hover, .qs-shelfcard:focus-visible, .qs-shelfcard.is-lit { background: var(--surface-raised); transform: translateY(-8px); }
+.qs-shelfgroup { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.qs-shelfgroup__cards { flex: 1; display: flex; align-items: stretch; gap: var(--space-3); }
+.qs-shelfcard__gives { align-self: flex-start; padding: 2px 7px; border: 1px solid var(--edge-strong); border-radius: 999px; font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; }
 .qs-shelfcard__name { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.15; color: var(--text-body); }
 .qs-shelfcard__line { font-family: var(--font-body); font-size: var(--fs-small); line-height: 1.5; color: var(--text-muted); }
 .qs-shelfcard__go { display: inline-flex; align-items: center; gap: 7px; margin-top: auto; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); text-transform: uppercase; }
 @media (max-width: 860px) {
-  .qs-shelfwrap--cards .qs-shelf__books { flex-direction: column; }
+  .qs-shelfwrap--cards .qs-shelf__books { flex-direction: column; gap: var(--space-8); }
+  .qs-shelfgroup { flex: none; }
+  .qs-shelfgroup__cards { flex-direction: column; }
   .qs-shelfcard { flex: none; min-height: 0; border-bottom: 1px solid var(--edge-strong); border-radius: 3px 5px 5px 3px; }
-  .qs-shelfcard:hover, .qs-shelfcard:focus-visible { transform: none; }
+  .qs-shelfcard:hover, .qs-shelfcard:focus-visible, .qs-shelfcard.is-lit { transform: none; }
 }
-@media (prefers-reduced-motion: reduce) { .qs-shelfcard { transition: none; } .qs-shelfcard:hover, .qs-shelfcard:focus-visible { transform: none; } }
-.qs-shelfcap { text-align: center; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); text-transform: uppercase; color: var(--text-faint); margin: 0 0 var(--space-6) 0; }
+@media (prefers-reduced-motion: reduce) { .qs-shelfcard { transition: none; } .qs-shelfcard:hover, .qs-shelfcard:focus-visible, .qs-shelfcard.is-lit { transform: none; } }
+.qs-shelfcap { text-align: center; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); text-transform: uppercase; color: var(--text-muted); margin: 0 0 var(--space-6) 0; }
 .qs-shelf { position: relative; }
 .qs-shelf__books { display: flex; align-items: flex-end; justify-content: center; gap: 8px; min-height: 150px; padding: 0 var(--space-8); position: relative; z-index: 2; }
 .qs-shelf__plank { position: relative; height: 16px; border-radius: 2px; background: var(--ink-700); border-top: 1px solid var(--edge-strong); box-shadow: 0 1px 0 var(--ink-600) inset, 0 18px 30px -18px rgba(16, 13, 10, 0.95); }
@@ -2964,7 +2973,6 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
   font: 11px/1 var(--font-mono, ui-monospace, monospace);
   letter-spacing: 0.04em;
   color: var(--text-muted);
-  opacity: 0.55;
   user-select: all;
 }
 
@@ -2984,7 +2992,7 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-readalong__num {
   margin-right: var(--space-2);
   font-size: 0.75em;
-  color: var(--paper-600);
+  color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
 .qs-readalong__w { border-radius: 3px; transition: background-color 80ms linear, color 80ms linear; }

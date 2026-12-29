@@ -105,6 +105,7 @@ def health() -> dict:
         "commit": build_info()["commit"],
         "build": build_info()["label"],
         "commit_date": build_info()["commit_date"],
+        "text_goes_to": config.writing_services(),
         "counts_visits": bool(config.owner_code()),
     }
 

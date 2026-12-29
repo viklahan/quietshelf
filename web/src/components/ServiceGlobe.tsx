@@ -14,6 +14,7 @@ export interface GlobeServiceFlag {
   monogram: string;
   icon: string;
   line: string;
+  gives: string; // what you leave with, in a word or two
   flagHex: string;
   trimHex: string;
   lat: number;
@@ -30,6 +31,7 @@ export const GLOBE_FLAGS: GlobeServiceFlag[] = [
     monogram: 'F',
     icon: 'book-open',
     line: 'Turn your manuscript into a real EPUB 3 book.',
+    gives: 'EPUB',
     flagHex: '#9c332b',
     trimHex: '#ecd2a2',
     lat: 55.9,
@@ -44,6 +46,7 @@ export const GLOBE_FLAGS: GlobeServiceFlag[] = [
     monogram: 'B',
     icon: 'feather',
     line: 'Find the words to describe your book on the back cover.',
+    gives: 'Back cover',
     flagHex: '#c5893b',
     trimHex: '#f6e7c6',
     lat: 35.0,
@@ -58,6 +61,7 @@ export const GLOBE_FLAGS: GlobeServiceFlag[] = [
     monogram: 'S',
     icon: 'sparkles',
     line: 'Find what matters this week and leave with a script.',
+    gives: 'Script',
     flagHex: '#cf9e42',
     trimHex: '#fff3d6',
     lat: 40.7,
@@ -72,6 +76,7 @@ export const GLOBE_FLAGS: GlobeServiceFlag[] = [
     monogram: 'P',
     icon: 'film',
     line: 'Turn a script into a finished video: scenes, clips, a voice.',
+    gives: 'Video',
     flagHex: '#ba5537',
     trimHex: '#f4dcc0',
     lat: -34.6,
@@ -86,6 +91,7 @@ export const GLOBE_FLAGS: GlobeServiceFlag[] = [
     monogram: 'M',
     icon: 'search',
     line: 'Pin who’s in your story on a corkboard and trace their threads.',
+    gives: 'Corkboard',
     flagHex: '#598267',
     trimHex: '#e6edd9',
     lat: -33.9,
@@ -760,9 +766,13 @@ interface LabelProjection {
 // People who ask their device for less motion get the same globe, holding still.
 const wantsStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
+/** `lit` is the studio being pointed at, here or on the shelf below. */
+export function ServiceGlobe({ onNavigate, lit: hoveredId, onLit: setHoveredId }: {
+  onNavigate: (tab: TabId) => void;
+  lit: TabId | null;
+  onLit: React.Dispatch<React.SetStateAction<TabId | null>>;
+}) {
   const mountRef = React.useRef<HTMLDivElement | null>(null);
-  const [hoveredId, setHoveredId] = React.useState<TabId | null>(null);
   const [atlasTheme, setAtlasTheme] = React.useState<AtlasThemeId>('parchment');
   const [autoSpin, setAutoSpin] = React.useState<boolean>(() => !wantsStill());
   const [webglFallback, setWebglFallback] = React.useState<boolean>(false);
@@ -1093,6 +1103,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
     let lastTime = performance.now();
     let elapsed = 0;
     let lastLabelSync = 0;
+    let shown: Record<string, LabelProjection> = {};
     const labelLift: Record<string, number> = {};
 
     function afterDraw(cb: () => void) {
@@ -1142,8 +1153,10 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
       }
 
       // Gentle 360° turntable spin when idle and auto-spin enabled
-      if (cfg.autoSpin && !cfg.hoveredId && !isSoftwareGl) {
-        globeSpinGroup.rotation.y += delta * 0.14;
+      // It rests on a flag you point at. One picked on the shelf may be round the back: turn to it.
+      const asked = cfg.hoveredId ? shown[cfg.hoveredId] : null;
+      if (cfg.autoSpin && !(asked && asked.visible && asked.depthOpacity >= 0.2) && !isSoftwareGl) {
+        globeSpinGroup.rotation.y += delta * (cfg.hoveredId ? 1.4 : 0.14);
       }
 
       // Animate waving cloth pennants and hover glow
@@ -1219,6 +1232,7 @@ export function ServiceGlobe({ onNavigate }: { onNavigate: (tab: TabId) => void 
           labelLift[id] = (labelLift[id] ?? room) + (room - (labelLift[id] ?? room)) * 0.25;
           label.y += labelLift[id];
         }
+        shown = nextMap;
         setLabelPositions(nextMap);
       }
 

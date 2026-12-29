@@ -70,6 +70,7 @@ export function App() {
       .catch(() => {});
   }, []);
 
+  const [toPrivacy, setToPrivacy] = React.useState(0); // times Home's privacy link was clicked
   const [toFeedback, setToFeedback] = React.useState(0); // times "Send feedback" was clicked
   const counting = !!health?.counts_visits;
   React.useEffect(() => {
@@ -121,7 +122,7 @@ export function App() {
 
   let view: React.ReactNode = null;
   if (tab === 'home') {
-    view = <HomePage onNavigate={navigateTo} />;
+    view = <HomePage onNavigate={navigateTo} onPrivacy={() => { setToPrivacy((n) => n + 1); navigateTo('about'); }} />;
   } else if (tab === 'format') view = <FormatPage />;
   else if (tab === 'blurb') view = <BlurbPage />;
   else if (tab === 'promote') view = <MakePage />;
@@ -129,7 +130,7 @@ export function App() {
   else if (tab === 'scout') view = <ScoutPage onNavigate={navigateTo} />;
   else if (tab === 'help') {
     view = <HelpPage onNavigate={navigateTo} onStartTour={() => setTourOpen(true)} />;
-  } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} countsVisits={counting} toFeedback={toFeedback} />;
+  } else if (tab === 'about') view = <AboutPage onNavigate={navigateTo} countsVisits={counting} toFeedback={toFeedback} toPrivacy={toPrivacy} textGoesTo={health?.text_goes_to} />;
 
   return (
     <div className="qs-app">
@@ -185,7 +186,6 @@ export function App() {
             className={`qs-nav__tab${tab === 'about' ? ' qs-nav__tab--active' : ''}`}
             onClick={() => navigateTo('about')}
             aria-current={tab === 'about' ? 'page' : undefined}
-            style={{ opacity: 0.78 }}
           >
             <Icon name="info" size={15} className="qs-nav__ico qs-nav__ico--compact" />
             <span>About</span>
