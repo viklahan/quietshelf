@@ -58,8 +58,7 @@ START_TRIES = 3  # a topic a day; kept in the file, so a restart can't spend the
 _stop = threading.Event()
 ENGINES = ("google", "youtube", "bing")
 _ASKS = re.compile(r"(?:why|how|what|when|who|where|is|are|am|do|does|did|can|could|should|will)\b", re.I)
-_SENSITIVE = re.compile(r"\b(?:suicid\w*|kill(?:ing|ed)?|self.?harm\w*|abus\w*|rap(?:e|ed|ist)|molest\w*|assault\w*|anorexi\w*|bulimi\w*|"
-                        r"overdos\w*|porn\w*|sex\w*|nude\w*|horny|(?:man-?)?tits|kink\w*)\b", re.I)
+_SENSITIVE = voices.SENSITIVE
 
 SORT_PROMPT = """You are choosing what to show on a public page for writers, under the topic "%s",
 meaning that experience in a person's life and no other sense of the word.

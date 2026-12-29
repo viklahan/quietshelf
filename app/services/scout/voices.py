@@ -7,10 +7,11 @@ is the passage where the writer speaks for themselves about the topic, word for 
 from __future__ import annotations
 
 import datetime
-import html
+import functools
 import logging
 import re
 import time
+from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
 import httpx
@@ -27,13 +28,16 @@ COMMUNITIES = ("goodoffmychest@lemmy.world", "casualconversation@piefed.social",
 KEEP_DAYS = 60  # slower places than Bluesky; every date is shown
 PASSAGE = 235  # characters
 SHORTEST = 60
+LONGEST = 100_000  # characters of markup
 EACH = 8  # from each place, for the sorting
-PAUSE = 1.0  # between Lemmy pages
+PAUSE = 60.0  # seconds between Lemmy requests: what its robots.txt asks for
 
 _ME = re.compile(r"\b(?:I|me|my|myself)\b")
 _FELT = re.compile(r"\b(?:fe(?:el|els|lt|eling|elings)|hurts?|cr(?:y|ied|ying)|tears|afraid|scared|asham\w*|miss(?:ed|ing)?|wish\w*|"
                    r"lov(?:e|ed)|hat(?:e|ed)|alone|lonely|tired|angry|sad|happy|joy|grie\w+|guilt\w*|hop(?:e|ed)|heart|numb|"
                    r"relie\w+|proud|sorry|realiz\w+|used to)\b", re.I)
+SENSITIVE = re.compile(r"\b(?:suicid\w*|kill(?:ing|ed)?|self.?harm\w*|abus\w*|rap(?:e|ed|ist)|molest\w*|assault\w*|anorexi\w*|bulimi\w*|"
+                       r"overdos\w*|porn\w*|sex\w*|nude\w*|horny|(?:man-?)?tits|kink\w*)\b", re.I)
 # Somebody who may be a child: the whole post is left alone, not only the line that says so.
 _YOUNG = re.compile(r"\b(?:[89]|1[0-7])\s?(?:yo\b|y/o|years?[ -]old|[mf]\b)|\bI(?:'m|\u2019m| am) (?:[89]|1[0-7])\b|"
                     r"\b(?:middle|high) ?school|\bmy teachers?\b|\bhomework\b|\b(?:9|10|11|12)th grade", re.I)
@@ -41,12 +45,48 @@ _PETS = re.compile(r"\b(?:dogs?|pups?|pupp(?:y|ies)|cats?|kittens?|kitty|foster 
 _SMALL = {"being", "with", "from", "that", "your", "about", "over"}
 
 
-def plain(markup: str) -> str:
-    text = re.sub(r"(?is)<(script|style|figure|blockquote)\b.*?</\1>", " ", markup or "")
-    text = re.sub(r"(?m)^\s*>.*$", " ", text)  # someone else, quoted
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)  # markdown links
-    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
-    return re.sub(r"\s+", " ", re.sub(r"[*_~`]{1,3}|^#+ ", "", text)).strip()
+class _Text(HTMLParser):
+    """The words of a post. A tag inside a line adds no space, so "@<span>ann</span>" stays one word."""
+
+    BLOCKS = {"p", "br", "div", "li", "ul", "ol", "tr", "td", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "section", "article", "img"}
+    LEFT_OUT = {"script", "style", "figure", "blockquote"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.own: list[str] = []
+        self.all: list[str] = []
+        self.inside: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.LEFT_OUT:
+            self.inside.append(tag)
+        if tag in self.BLOCKS or tag in self.LEFT_OUT:
+            self._add("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.inside:
+            self.inside.remove(tag)
+        if tag in self.BLOCKS or tag in self.LEFT_OUT:
+            self._add("\n")
+
+    def _add(self, text):
+        self.all.append(text)
+        if not self.inside:
+            self.own.append(text)
+
+    handle_data = _add
+
+
+@functools.lru_cache(maxsize=512)
+def read(markup: str) -> tuple[str, str]:
+    """A post's own words on one line, and everything in it, quotations too, for the checks."""
+    parser = _Text()
+    parser.feed(markup)
+    parser.close()
+    own = re.sub(r"(?m)^[ \t]*>.*$", " ", "".join(parser.own))  # someone else, quoted in markdown
+    own = re.sub(r"!?\[([^\[\]]{0,300})\]\([^()\s]{0,2000}\)", r"\1", own)  # markdown links
+    own = re.sub(r"[*_~`]{1,3}|\bu/[\w-]+|(?m:^#{1,6} )", "", own)
+    return re.sub(r"\s+", " ", own).strip(), re.sub(r"\s+", " ", "".join(parser.all))
 
 
 def about(topic: dict) -> re.Pattern:
@@ -80,12 +120,17 @@ def passage(text: str, subject: re.Pattern) -> str:
     return best
 
 
-def _item(source: str, text: str, url: str, date: str, subject: re.Pattern, since: str) -> dict | None:
-    text = plain(text)
-    if (date[:10] < since or not url.startswith(("https://", "http://")) or _YOUNG.search(text)
-            or not (said := passage(text, subject))):
+def _item(source: str, post: dict, subject: re.Pattern, since: str) -> dict | None:
+    url, date, markup = post["url"], post["date"][:10], post["text"]
+    # Too long to read whole is too long to vouch for.
+    if date < since or not url.startswith(("https://", "http://")) or len(markup) > LONGEST:
         return None
-    return {"source": source, "text": said, "url": url, "date": date[:10]}
+    own, everything = read(markup)
+    # Judged on the whole post: the excerpt may be the one harmless line in it.
+    whole = f"{post.get('title') or ''} {everything}"
+    if _YOUNG.search(whole) or SENSITIVE.search(whole) or not (said := passage(own, subject)):
+        return None
+    return {"source": source, "text": said, "url": url, "date": date}
 
 
 def _get(client: httpx.Client, url: str, params: dict):
@@ -95,25 +140,26 @@ def _get(client: httpx.Client, url: str, params: dict):
 
 
 def forum(client: httpx.Client) -> list[dict]:
-    """The communities' latest posts and replies, read once for all five topics."""
-    out = []
+    """The communities' latest posts and replies, read once for all five topics. Takes about five minutes."""
+    out, asked = [], False
     for name in COMMUNITIES:
-        for kind, pages in (("post", 2), ("comment", 3)):
-            for page in range(1, pages + 1):
-                try:
-                    got = _get(client, FORUM_URL.format(kind=kind),
-                               {"community_name": name, "sort": "New", "limit": 50, "page": page, "type_": "All"})
-                    for p in got[f"{kind}s"]:
-                        x = p[kind]
-                        if not (x.get("nsfw") or x.get("removed") or x.get("deleted")):
-                            out.append({"text": x.get("body") or x.get("content") or "", "url": x["ap_id"], "date": x["published"]})
-                except Exception as exc:  # noqa: BLE001 - one page must not sink the rest
-                    logger.warning("lemmy %s failed: %s", name, type(exc).__name__)
+        for kind in ("post", "comment"):
+            if asked:
                 time.sleep(PAUSE)
+            asked = True
+            try:
+                got = _get(client, FORUM_URL.format(kind=kind),
+                           {"community_name": name, "sort": "New", "limit": 50, "type_": "All"})
+                for p in got[f"{kind}s"]:
+                    x = p[kind]
+                    if not (x.get("nsfw") or x.get("removed") or x.get("deleted")):
+                        out.append({"title": x.get("name"), "text": x.get("body") or x.get("content") or "", "url": x["ap_id"], "date": x["published"]})
+            except Exception as exc:  # noqa: BLE001 - one community must not sink the rest
+                logger.warning("lemmy %s failed: %s", name, type(exc).__name__)
     return out
 
 
-def _blogs(client: httpx.Client, topic: dict) -> list[tuple[str, str, str]]:
+def _blogs(client: httpx.Client, topic: dict) -> list[dict]:
     out = []
     names = (topic["name"], re.sub(r"\s*\(.*\)", "", topic["article"]))
     for tag in dict.fromkeys(re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in names):
@@ -121,14 +167,15 @@ def _blogs(client: httpx.Client, topic: dict) -> list[tuple[str, str, str]]:
             got = _get(client, BLOGS_URL.format(tag=tag), {"number": 25})
         except httpx.TimeoutException:  # whole posts are heavy; a second ask is usually quick
             got = _get(client, BLOGS_URL.format(tag=tag), {"number": 10})
-        out += [(p.get("content") or "", p.get("URL") or "", p.get("date") or "") for p in got["posts"]]
+        out += [{"title": p.get("title"), "text": p.get("content") or "", "url": p.get("URL") or "", "date": p.get("date") or ""}
+                for p in got["posts"]]
     return out
 
 
-def _mastodon(client: httpx.Client, topic: dict) -> list[tuple[str, str, str]]:
+def _mastodon(client: httpx.Client, topic: dict) -> list[dict]:
     tag = re.sub(r"[^a-z0-9]", "", topic["name"].lower())
     # Blogs that post themselves here have an address without the @; they are found above.
-    return [(p["content"], p["url"], p["created_at"]) for p in _get(client, MASTODON_URL.format(tag=tag), {"limit": 40})
+    return [{"title": p.get("spoiler_text"), "text": p["content"], "url": p["url"], "date": p["created_at"]} for p in _get(client, MASTODON_URL.format(tag=tag), {"limit": 40})
             if p.get("language") == "en" and not p.get("sensitive") and not p["account"].get("bot") and "/@" in (p.get("url") or "")]
 
 
@@ -138,10 +185,10 @@ def gather(client: httpx.Client, topic: dict, talk: list[dict]) -> list[dict]:
     since = (research._now() - datetime.timedelta(days=KEEP_DAYS)).date().isoformat()
     out: list[dict] = []
     for source, fetch in (("blog", lambda: _blogs(client, topic)), ("mastodon", lambda: _mastodon(client, topic)),
-                          ("lemmy", lambda: [(p["text"], p["url"], p["date"]) for p in talk])):
+                          ("lemmy", lambda: talk)):
         try:
-            found = [i for text, url, date in fetch()
-                     if not (topic["article"] == "Adoption" and _PETS.search(text)) and (i := _item(source, text, url, date, subject, since))]
+            found = [i for p in fetch()
+                     if not (topic["article"] == "Adoption" and _PETS.search(p["text"])) and (i := _item(source, p, subject, since))]
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s failed for %s: %s", source, topic["name"], type(exc).__name__)
             continue

@@ -27,8 +27,10 @@ that were correct when written and silently outlived their reason.
 
 - `app/services/scout/voices.py` adds personal blogs (WordPress.com's public tag API), three Lemmy communities for
   talking about your life, and Mastodon. None needs an account. At most 60 days old, always dated and linked.
+- Lemmy's robots.txt asks for 60 seconds between requests, so it gets 6 a day, a minute apart (about 5 minutes).
 - Long posts bury the feeling, so it quotes the passage where the writer says "I" and names what they felt.
 - The AI chooses up to 8; code then takes one from each place before a second from any, four in all.
+- The whole post and its title are checked for abuse, self-harm, sex and age, not only the excerpt shown.
 - Left alone: posts by anyone who may be a child, mental health and venting communities, long quotations.
 - Ask MetaFilter and Dreamwidth block automated visitors. Reddit needs an approved account, YouTube a free key.
 - `SHAPE` in `topics.py`: raising it makes a deploy work the topics out again instead of waiting for morning.

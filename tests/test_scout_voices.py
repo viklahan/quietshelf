@@ -1,10 +1,11 @@
 """Posts from blogs, Lemmy and Mastodon. No network: every place is replaced."""
 import datetime
+import time
 
 import httpx
 import pytest
 
-from app.services.scout import research, voices
+from app.services.scout import research, topics, voices
 
 TOPIC = {"name": "Silence", "article": "Silence", "phrases": ["the quiet after"]}
 ABOUT = voices.about(TOPIC)
@@ -37,8 +38,33 @@ def test_what_is_not_the_writers_own_about_the_topic_is_left(text):
     ("I'm 15 and nobody knows.", "2026-12-20", "https://a.b/1"), ("It started in high school today.", "2026-12-20", "https://a.b/1"),
     ("", "2026-10-01", "https://a.b/1"), ("", "2026-12-20", "javascript:alert(1)")])
 def test_children_old_posts_and_odd_links_are_left_alone(extra, date, url):
-    assert voices._item("blog", FELT, "https://a.b/1", "2026-12-20", ABOUT, "2026-10-30")
-    assert voices._item("blog", f"{FELT} {extra}", url, date, ABOUT, "2026-10-30") is None
+    assert _kept(FELT)
+    assert _kept(f"{FELT} {extra}", url=url, date=date) is None
+
+
+def _kept(text, title="", url="https://a.b/1", date="2026-12-20"):
+    return voices._item("blog", {"title": title, "text": text, "url": url, "date": date}, ABOUT, "2026-10-30")
+
+
+@pytest.mark.parametrize("post", [
+    {"text": f"<p>{FELT}</p><p>That was the year of the abuse.</p>"}, {"text": f"<blockquote>He was abusive.</blockquote>{FELT}"},
+    {"text": FELT, "title": "After the assault"}, {"text": FELT + "<p>.</p>" * 20_000}])
+def test_the_whole_post_is_judged_not_the_excerpt(post):
+    assert _kept(**post) is None
+
+
+def test_a_name_or_link_split_by_tags_still_goes():
+    link = '<a href="https://x.co/deep"><span class="invisible">https://</span><span class="ellipsis">x.co/deep</span><span class="invisible">er</span></a>'
+    name = '<span class="h-card"><a href="https://m.s/@ann" class="u-url mention">@<span>ann</span></a></span>'
+    said = _kept(f"<p>{name} I sat in silence for two hours and I felt my heart go numb {link} today</p>")["text"]
+    assert topics._tidy(said) == "I sat in silence for two hours and I felt my heart go numb today"
+
+
+@pytest.mark.parametrize("bit", ["[", "<blockquote>", "\n", "[a](", "<", "&", "!["])
+def test_hostile_markup_is_quick(bit):
+    started = time.perf_counter()
+    voices.read(bit * (voices.LONGEST // len(bit)))
+    assert time.perf_counter() - started < 3
 
 
 def _client(broken=""):
@@ -78,4 +104,4 @@ def test_the_forum_leaves_out_what_was_removed():
         x = {"body" if kind == "post" else "content": "words", "ap_id": "https://l.world/1", "published": "2026-12-20"}
         return httpx.Response(200, json={f"{kind}s": [{kind: x}, {kind: {**x, "deleted": True}}, {kind: {**x, "nsfw": True}}]})
     got = voices.forum(httpx.Client(transport=httpx.MockTransport(answer)))
-    assert len(got) == 5 * len(voices.COMMUNITIES) and got[0]["text"] == "words"
+    assert len(got) == 2 * len(voices.COMMUNITIES) and got[0]["text"] == "words"
