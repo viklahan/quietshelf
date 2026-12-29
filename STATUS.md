@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-28 (1.32.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-29 (1.33.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,19 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.32.0: Scout shows five topics of the week, and you can write or import there (not deployed yet)
+## 1.33.0: each topic of the week comes with a way in (not deployed yet)
+
+- `app/services/scout/starts.py`: after the morning's topics are up, Gemini's best writer gives each one a title,
+  a contradiction, a moment to open on and a question to turn on. One result for everybody.
+- Uses about 5 of that model's 20 free calls a day. A round ends when Google is busy and tries again in an hour,
+  at most 3 rounds a topic a day; the count is in `topics.json`, so a restart can't spend them again.
+- Nobody reads them before they go up, so code refuses links, numbers, sources, sensitive subjects and
+  six words in a row from a post. A refused one is simply not shown.
+- **Write about this** fills in the title and puts the rest beside the script. The script stays empty.
+- Call Quotas counts these calls. Needs `SCOUT_CONTACT` and `GEMINI_API_KEY`, both already on the server.
+- First real run (2026-12-29, the live site's five topics): all five kept, 6 requests, 2.5 minutes.
+
+## 1.32.0: Scout shows five topics of the week, and you can write or import there (live 2026-12-28)
 
 - Scout is research and the script; Promote makes the voice and video. Its button is now **Create video**.
 - `app/services/scout/topics.py`: once a day, counts Wikipedia readers for the topics in `topic_list.txt`, this

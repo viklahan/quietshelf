@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
 import { ScriptDrop } from '../components/ScriptDrop';
-import { TopicsOfTheWeek } from '../components/TopicsOfTheWeek';
+import { TopicsOfTheWeek, WayIn } from '../components/TopicsOfTheWeek';
 import { BusyLantern, ReadyNote, Tooltip, useCopied } from '../components/SharedUi';
 import {
   countWords, currentVersion, feelingOf, forPromote, hasEdits, makeHasWork,
@@ -218,6 +218,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
               <section>
                 <h3>You are writing about</h3>
                 <p className="qs-topics__name">{desk.topic.name}</p>
+                {desk.topic.start ? <WayIn start={desk.topic.start} /> : null}
                 <ul className="qs-topics__asks">{desk.topic.questions.map((q) => <li key={q}>{q}</li>)}</ul>
               </section>
             ) : null}

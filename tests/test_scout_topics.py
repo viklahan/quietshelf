@@ -171,3 +171,85 @@ def test_no_contact_no_thread(monkeypatch):
     monkeypatch.setenv("SCOUT_CONTACT", " ")
     monkeypatch.setattr(topics.threading, "Thread", lambda **k: pytest.fail("started"))
     topics.start()
+
+
+GOT = {"title": "Quiet Rooms That Feel Like Blame", "contradiction": "You asked for peace, and now that it is here you listen for what is wrong.",
+       "moment": "The house empties and you put the kettle on for company.", "question": "Who taught you that quiet means trouble?"}
+
+
+@pytest.fixture
+def five(monkeypatch):
+    """Two topics saved today, a Gemini key, and a writer that answers."""
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr(topics.allowance, "_out", {})
+    asked = []
+    monkeypatch.setattr(topics.starts, "write", lambda t, avoid: asked.append((t["name"], avoid)) or dict(GOT))
+    topics._save({"made_at": time.time(), "looked_at": 135, "topics": [
+        {"name": n, "questions": ["why"], "posts": [{"text": "p"}]} for n in "ab"]})
+    return asked
+
+
+def _starts():
+    return [bool(t.get("start")) for t in topics.current()["topics"]]
+
+
+def test_each_topic_gets_one_way_in_and_no_more_calls_that_day(five):
+    assert topics.fill_starts() and _starts() == [True, True]
+    assert five == [("a", []), ("b", [GOT["contradiction"]])]
+    assert topics.fill_starts() and len(five) == 2
+    assert "start_tries" not in topics.current()
+
+
+def test_a_busy_writer_is_left_alone_and_tries_run_out_even_across_restarts(five, monkeypatch):
+    calls = []
+
+    def busy(t, avoid):
+        calls.append(t["name"])
+        raise topics.ProviderError("503")
+
+    monkeypatch.setattr(topics.starts, "write", busy)
+    assert not topics.fill_starts() and calls == ["a"]  # one refusal ends the round
+    while not topics.fill_starts():
+        pass
+    assert sorted(calls) == ["a"] * topics.START_TRIES + ["b"] * topics.START_TRIES and _starts() == [False, False]
+
+
+def test_a_spent_day_or_no_key_makes_no_calls(five, monkeypatch):
+    monkeypatch.setattr(topics.allowance, "used_up", lambda m: True)
+    assert not topics.fill_starts()
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    assert topics.fill_starts() and not five
+
+
+@pytest.mark.parametrize("change", [
+    {"title": "Quiet"}, {"question": "Think about it."}, {"moment": "See https://x.co for more."},
+    {"contradiction": "Studies say 40% of people feel this."}, {"moment": "They read about abuse and go quiet."},
+    {"moment": "And my dad and I have not talked in years."}])
+def test_a_way_in_that_fails_its_checks_is_not_shown(five, monkeypatch, change):
+    made = topics._saved()
+    made["topics"][0]["posts"] = [{"text": "my dad and I have not talked in ages"}]
+    topics._save(made)
+    monkeypatch.setattr(topics.starts, "write", lambda t, a: {**GOT, **change} if t["name"] == "a" else dict(GOT))
+    topics.fill_starts()
+    assert _starts() == [False, True]
+
+
+def test_yesterdays_way_in_stands_until_todays_is_written(five, monkeypatch):
+    topics.fill_starts()
+    monkeypatch.setattr(topics, "make", lambda: {"made_at": time.time() + 1, "looked_at": 135, "topics": [
+        {"name": n, "questions": ["why"], "posts": []} for n in "bc"]})
+    assert topics.refresh() and _starts() == [True, False]
+    five.clear()
+    topics.fill_starts()
+    assert {n for n, _ in five} == {"b", "c"}
+
+
+def test_only_the_best_writer_is_asked(monkeypatch):
+    seen = []
+
+    def best(system, user, json_mode, usable):
+        seen.append((topics.starts.writer._mood.best_only, "a" in user))
+        return usable(json.dumps(GOT)), "m"
+
+    monkeypatch.setattr(topics.starts.writer, "_best", best)
+    assert topics.starts.write({"name": "a", "questions": ["why a"], "posts": []}, []) == GOT and seen == [(True, True)]

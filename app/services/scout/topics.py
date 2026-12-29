@@ -5,6 +5,9 @@ days against the seven before. A rise is only claimed when it is bigger than cha
 most days. The five then get questions people type into search bars and a few public posts,
 sorted by one small AI call per topic; when that fails the topic shows neither.
 
+Once they are up, each gets a way in (starts.py) from Gemini's free daily calls. That can fail
+or wait without holding the topics back.
+
 Off unless SCOUT_CONTACT says who runs the site, because Wikipedia asks for that.
 
 Try it now:  python -m app.services.scout.topics
@@ -24,8 +27,10 @@ from pathlib import Path
 import httpx
 from pydantic import BaseModel, Field
 
+from app import allowance, config
+from app.providers.base import ProviderError
 from app.providers.json_engine import generate_json
-from app.services.scout import research, suggest
+from app.services.scout import research, starts, suggest
 from app.services.scout.writer import DATA_RULE
 from app.visits import _now as pacific_now
 
@@ -47,6 +52,7 @@ POST_CHARS = 240
 MAX_AGE = 8 * 86400  # "this week" stops being true
 MORNING = 5  # Pacific; Wikipedia's count for the day before is in by then
 RETRY = 3600
+START_TRIES = 3  # a topic a day; kept in the file, so a restart can't spend them again
 
 _stop = threading.Event()
 ENGINES = ("google", "youtube", "bing")
@@ -204,14 +210,23 @@ def make() -> dict:
     return {"made_at": time.time(), "looked_at": len(listed), "topics": out}
 
 
+def _save(made: dict) -> None:
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    part = FILE.with_suffix(".part")
+    part.write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
+    os.replace(part, FILE)
+
+
 def refresh() -> bool:
     """Work out today's five and save them. Whatever fails, the last good ones stay."""
     try:
         made = make()
-        FILE.parent.mkdir(parents=True, exist_ok=True)
-        part = FILE.with_suffix(".part")
-        part.write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
-        os.replace(part, FILE)
+        # Still a topic today: yesterday's way in stands until today's is written.
+        had = {t["name"]: t["start"] for t in (_saved() or {"topics": []})["topics"] if t.get("start")}
+        for t in made["topics"]:
+            if t["name"] in had:
+                t["start"] = had[t["name"]]
+        _save(made)
     except Exception as exc:  # noqa: BLE001
         logger.warning("today's topics failed, keeping the last ones: %s: %.200s", type(exc).__name__, exc)
         return False
@@ -231,7 +246,40 @@ def current() -> dict:
     got = _saved()
     if not got or time.time() - got["made_at"] > MAX_AGE:
         return {"made_at": None, "looked_at": 0, "topics": []}
-    return got
+    return {k: v for k, v in got.items() if k != "start_tries"}
+
+
+def fill_starts() -> bool:
+    """Give each topic today's way in, saving as each one arrives. False: some are left, try later."""
+    made = _saved()
+    if not made or not config.gemini_api_key():
+        return True
+    tries = made.setdefault("start_tries", {})
+
+    def waiting() -> list[dict]:
+        return [t for t in made["topics"] if (t.get("questions") or t.get("posts")) and tries.get(t["name"], 0) < START_TRIES
+                and (t.get("start") or {}).get("made_at", 0) < made["made_at"]]
+
+    # The least tried first, so one stubborn topic doesn't hold up the others.
+    for t in sorted(waiting(), key=lambda t: tries.get(t["name"], 0)):
+        if _stop.is_set() or allowance.used_up(config.scout_writer_models()[0]):
+            break
+        tries[t["name"]] = tries.get(t["name"], 0) + 1
+        _save(made)  # before the call: a crash must not make it free
+        used = [o["start"]["contradiction"] for o in made["topics"] if o.get("start")]
+        try:
+            got = starts.write(t, used)
+        except ProviderError:
+            logger.warning("%s has no way in yet: the best writer is unavailable", t["name"])
+            break
+        wrong = starts.problem(got, [p["text"] for p in t["posts"]]) or (_SENSITIVE.search(" ".join(got.values())) and "sensitive")
+        if wrong:
+            logger.warning("%s: way in not kept, %s", t["name"], wrong)
+            continue
+        t["start"] = {**got, "made_at": time.time()}
+        _save(made)
+        logger.info("%s: %s", t["name"], got["title"])
+    return not waiting()
 
 
 def due(now: datetime.datetime) -> bool:
@@ -243,11 +291,20 @@ def due(now: datetime.datetime) -> bool:
 
 
 def _loop() -> None:
-    wait = 5.0
+    wait, starts_at = 5.0, 0.0
     while not _stop.wait(wait):
         wait = 60.0
-        if due(pacific_now()) and not refresh():
-            wait = RETRY
+        if due(pacific_now()):
+            if not refresh():
+                wait = RETRY
+            starts_at = 0.0
+        if time.time() >= starts_at:
+            try:
+                done = fill_starts()
+            except Exception:  # noqa: BLE001 - the topics must still come tomorrow
+                logger.exception("the ways in failed")
+                done = False
+            starts_at = 0.0 if done else time.time() + RETRY
 
 
 def start() -> None:
@@ -265,4 +322,4 @@ def stop() -> None:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    raise SystemExit(0 if refresh() else 1)
+    raise SystemExit(0 if refresh() and fill_starts() else 1)

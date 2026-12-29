@@ -39,6 +39,8 @@ export interface ScoutAngle {
   evidence_ids: number[];
   others?: ScoutAngle[]; // the runners-up Scout found in the same reading
 }
+/** A suggested way into a topic, written each morning. */
+export type TopicStart = Pick<ScoutAngle, 'title' | 'contradiction' | 'moment' | 'question'>;
 /** One of the five topics of the week, as the server saves it. */
 export interface WeeklyTopic {
   name: string;
@@ -50,8 +52,9 @@ export interface WeeklyTopic {
   url: string;
   questions: string[];
   posts: { text: string; url: string; date: string }[];
+  start?: TopicStart | null; // absent until the morning's writing reaches it
 }
-export type TopicNote = Pick<WeeklyTopic, 'name' | 'questions'>;
+export type TopicNote = Pick<WeeklyTopic, 'name' | 'questions' | 'start'>;
 export interface ScoutVersion {
   id: number;
   label: string;
@@ -156,10 +159,10 @@ export function openReference(d: ScoutDesk, feeling: string, r: Pick<ScoutVersio
   return addVersion({ ...switchFeeling(keepEdits(d), feeling), topic: null }, { ...r, label: `${feeling}: reference script` });
 }
 
-/** An empty page, for the writer's own script or one about a topic. What was there is a version first. */
+/** An empty page, for the writer's own script or one about a topic, titled if the topic suggests one. What was there is a version first. */
 export function startOwn(d: ScoutDesk, topic: TopicNote | null = null): ScoutDesk {
-  const note = topic && { name: topic.name, questions: topic.questions };
-  return { ...switchFeeling(keepEdits(d), topic?.name ?? ''), topic: note, title: '', script: '', current: 0, final: false };
+  const note = topic && { name: topic.name, questions: topic.questions, start: topic.start };
+  return { ...switchFeeling(keepEdits(d), topic?.name ?? ''), topic: note, title: topic?.start?.title ?? '', script: '', current: 0, final: false };
 }
 
 /** A script from a file. Writing about a topic, it stays about that topic. */

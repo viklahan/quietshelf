@@ -178,8 +178,9 @@ def snapshot() -> dict:
             rows.append(_told_row(_row("groq", "Groq", writing, "day"), _told.get(("groq", model)), now))
         if config.gemini_api_key():
             uses: dict[str, str] = {}
+            ideas = bool(os.getenv("SCOUT_CONTACT", "").strip())  # the topics' ways in (scout/topics.py)
             for i, model in enumerate(config.scout_writer_models()):
-                uses[model] = "Scout’s scripts" if i == 0 else "Scout, as a backup"
+                uses[model] = ("Scout’s morning ideas" if ideas else "Scout’s scripts") if i == 0 else "Scout, as a backup"
             if "gemini" in order:
                 model = config.model_name("gemini")
                 uses[model] = f"{uses[model]}; {writing}" if model in uses else writing

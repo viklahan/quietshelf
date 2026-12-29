@@ -87,6 +87,13 @@ It would be a failure if a topic were invented, a rise were really noise, or the
 - "Make the video" becomes "Create video".
 - The old "Research and write" code stays switched off and untouched. Deleting it is a separate change.
 
+## Added in 1.33.0: a way in (V approved 2026-12-29)
+
+Gemini's free calls reset daily and went unused, and **Write about this** opened an empty page. Each
+topic now carries a title, contradiction, moment and question, written once a morning by the best
+writer from the questions and posts above. Scripts are still the writer's own. A full draft a night,
+for V only, waits until V has read a week of these.
+
 ## Approaches
 
 - **A. Rank a list of human topics (V's choice).** Every topic has a number. It can't find a topic

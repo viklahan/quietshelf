@@ -2,13 +2,26 @@ import React from 'react';
 import * as api from '../api';
 import { Button } from './DesignSystem';
 import { Tooltip } from './SharedUi';
-import type { WeeklyTopic } from '../scoutDesk';
+import type { TopicStart, WeeklyTopic } from '../scoutDesk';
 
 function updated(madeAt: number): string {
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const made = new Date(madeAt * 1000);
   const days = Math.round((day(new Date()) - day(made)) / 86400000);
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : made.toLocaleDateString([], { month: 'long', day: 'numeric' });
+}
+
+/** Beside the topic and, once writing, beside the script. */
+export function WayIn({ start }: { start: TopicStart }) {
+  return (
+    <div className="qs-wayin">
+      <h3>A way in <Tooltip text="An idea AI writes each morning from the questions and posts here. Use it, change it or ignore it." /></h3>
+      <p className="qs-topics__name">{start.title}</p>
+      <p>{start.contradiction}</p>
+      <p><b>A moment to open on</b> {start.moment}</p>
+      <p><b>The question underneath</b> {start.question}</p>
+    </div>
+  );
 }
 
 /** Five topics, worked out once a day by the server. Nothing to show means nothing shown. */
@@ -45,6 +58,14 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: WeeklyTopi
       <div id="qs-topic">
         {topic ? (
           <div className="qs-topics__open">
+            {topic.start ? <WayIn start={topic.start} /> : null}
+            <div className="qs-scout__bar">
+              <Button variant="secondary" disabled={disabled} onClick={() => onWrite(topic)}>Write about this</Button>
+              <span className="qs-quiethint">
+                {topic.readers.toLocaleString()} readers this week, {topic.before.toLocaleString()} last week, for{' '}
+                <a href={topic.url} target="_blank" rel="noopener noreferrer">“{topic.article}” on Wikipedia</a>.
+              </span>
+            </div>
             <div className="qs-topics__cols">
               {topic.questions.length ? (
                 <div>
@@ -65,13 +86,6 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: WeeklyTopi
                   </ul>
                 </div>
               ) : null}
-            </div>
-            <div className="qs-scout__bar">
-              <Button variant="secondary" disabled={disabled} onClick={() => onWrite(topic)}>Write about this</Button>
-              <span className="qs-quiethint">
-                {topic.readers.toLocaleString()} readers this week, {topic.before.toLocaleString()} last week, for{' '}
-                <a href={topic.url} target="_blank" rel="noopener noreferrer">“{topic.article}” on Wikipedia</a>.
-              </span>
             </div>
           </div>
         ) : null}

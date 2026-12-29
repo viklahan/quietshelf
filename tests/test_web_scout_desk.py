@@ -220,3 +220,10 @@ def test_a_script_too_short_for_the_video_maker_waits():
     flow = MODULE.replace("scoutDesk.ts", "make/flowState.ts")
     assert _node("return [m.sendBlock(words(99)), m.sendBlock(words(100)), f.MAKE_MIN_WORDS]",
                  f"import * as f from {json.dumps(flow)};") == ["A video needs at least 100 words.", "", 100]
+
+
+def test_a_topics_way_in_comes_along_and_only_fills_the_title():
+    r = _node(TOPIC + "topic.start = { title: 'Half Open', contradiction: 'c', moment: 'm', question: 'q?' };"
+              "const e = m.startOwn(m.EMPTY_DESK, topic); const s = store(); s.setItem(m.DESK_KEY, JSON.stringify(e));"
+              "return [e.title, e.script, m.loadDesk(s).topic.start.question, m.startOwn(e).versions.length, m.startOwn(e).title, m.importScript(e, 'x', 'a').title]")
+    assert r == ["Half Open", "", "q?", 0, "", ""]

@@ -56,7 +56,7 @@ const STUDIO_GUIDES: Array<{
     inputs: 'A topic of the week, one of seven feelings, or a script of your own, written here or from a file',
     outputs: 'A finished script, up to 1,000 words, ready to become a video in Promote',
     steps: [
-      { text: 'Open one of the week’s five topics to see what people ask and say about it. Write about this gives you an empty page with the questions beside it.', shot: 'scout-1' },
+      { text: 'Open one of the week’s five topics for a way in and what people ask and say about it. Write about this gives you a titled, empty page with all of it beside you.', shot: 'scout-1' },
       { text: 'Or pick a feeling and its finished script opens. The original is locked, so picking it again always gives you a clean copy.', shot: 'scout-2' },
       { text: 'Write in the box or drop in a Word, RTF or text file, up to 1,000 words. Versions keeps your last 200, so you can always go back.', shot: 'scout-3' },
       { text: 'When it is ready, choose Create video. It opens in Promote, where you pick clips, record a voice and make the video.', shot: 'scout-4' },

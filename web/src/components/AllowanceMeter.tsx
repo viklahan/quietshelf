@@ -114,14 +114,15 @@ function serviceCandle(s: api.AllowanceService): CandleProps {
 
 const isGemini = (s: api.AllowanceService) => s.id.startsWith('gemini:');
 const forStudios = (s: api.AllowanceService) => s.used_for.includes('Blurb');
+const forIdeas = (s: api.AllowanceService) => s.used_for.includes('morning ideas');
 /** While Scout's research is hidden, visitors can't reach the models only it uses. */
-const geminiRows = (all: api.AllowanceService[]) => all.filter((s) => isGemini(s) && (SHOW_RESEARCH || forStudios(s)));
+const geminiRows = (all: api.AllowanceService[]) => all.filter((s) => isGemini(s) && (SHOW_RESEARCH || forStudios(s) || forIdeas(s)));
 
 /** Gemini's models share one candle: which one answers is no concern of a visitor. */
 function geminiCandle(rows: api.AllowanceService[], since: number): CandleProps {
   const calls = rows.reduce((n, r) => n + (r.calls || 0), 0);
   const out = rows.filter((r) => r.left === 0);
-  const usedFor = [SHOW_RESEARCH && 'Scout’s scripts', rows.some(forStudios) && 'Blurb, Promote and Story Map']
+  const usedFor = [SHOW_RESEARCH && 'Scout’s scripts', rows.some(forIdeas) && 'Scout’s morning ideas', rows.some(forStudios) && 'Blurb, Promote and Story Map']
     .filter(Boolean)
     .join(', and for ');
   if (out.length === rows.length)
