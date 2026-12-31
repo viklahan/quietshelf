@@ -95,6 +95,8 @@ export interface Character {
   importance: number;
   personality?: string;
   arc?: string;
+  /** Small picture: image data made in the browser, or one of the sample's own files. */
+  image?: string;
   texture?: CharacterTexture;
   relationships?: CharacterRelationship[];
 }

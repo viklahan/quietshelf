@@ -24,3 +24,24 @@ export function cleanCastings(raw: unknown): Castings {
   }
   return out;
 }
+
+// Character pictures come from map files too. Only image data held inside the
+// file, or the sample cast's own files, may be shown: a web address would tell
+// its owner who opened the map.
+const PICTURE_DATA = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const SAMPLE_PICTURE = /^\/assets\/cast\/[a-z]+\.webp$/;
+const PICTURE_MAX = 400_000;
+
+export function safePicture(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > PICTURE_MAX) return undefined;
+  return PICTURE_DATA.test(value) || SAMPLE_PICTURE.test(value) ? value : undefined;
+}
+
+export function cleanPictures<M extends { characters: Array<{ image?: string }> }>(map: M): M {
+  return { ...map, characters: map.characters.map((c) => ({ ...c, image: safePicture(c && c.image) })) };
+}
+
+/** The map without its pictures: what Blurb and Promote read, and send on. */
+export function withoutPictures<M extends { characters: Array<{ image?: string }> }>(map: M): M {
+  return { ...map, characters: map.characters.map((c) => ({ ...c, image: undefined })) };
+}

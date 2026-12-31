@@ -56,3 +56,34 @@ def test_clean_castings_drops_unsafe_and_malformed_entries():
 
 def test_clean_castings_handles_non_objects():
     assert _node('[m.cleanCastings(null), m.cleanCastings([1]), m.cleanCastings("x")]') == [{}, {}, {}]
+
+
+# --- character pictures --------------------------------------------------------
+
+@pytest.mark.parametrize("ok", [
+    "data:image/jpeg;base64,/9j/4AAQ==", "data:image/webp;base64,UklGRg==", "/assets/cast/nora.webp",
+])
+def test_pictures_held_in_the_map_are_kept(ok):
+    assert _node(f"m.safePicture({json.dumps(ok)})") == ok
+
+
+@pytest.mark.parametrize("bad", [
+    "https://tracker.example/p.png", "//tracker.example/p.png", "data:image/svg+xml;base64,PHN2Zz4=",
+    "data:text/html;base64,PGI+", "/assets/cast/../../api/x.webp", "javascript:alert(1)", 7, None,
+])
+def test_pictures_from_anywhere_else_are_dropped(bad):
+    got = _node(f"m.cleanPictures({{characters: [{{name: 'A', image: {json.dumps(bad)}}}]}})")
+    assert got == {"characters": [{"name": "A"}]}
+
+
+def test_an_enormous_picture_is_dropped():
+    assert _node("m.safePicture('data:image/png;base64,' + 'A'.repeat(500000)) === undefined") is True
+
+
+def test_pictures_never_reach_the_copy_blurb_and_promote_send():
+    assert _node("m.withoutPictures({characters: [{name: 'A', image: '/assets/cast/nora.webp'}]})") == {
+        "characters": [{"name": "A"}]}
+    ui = (ROOT / "web" / "src" / "components" / "SharedUi.tsx").read_text(encoding="utf-8")
+    assert "JSON.stringify(withoutPictures(m))" in ui
+    page = (ROOT / "web" / "src" / "pages" / "StoryMapPage.tsx").read_text(encoding="utf-8")
+    assert "cleanPictures(raw)" in page

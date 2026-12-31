@@ -11,7 +11,8 @@ import * as api from '../api';
 import { SAMPLE_MAP, SAMPLE_STORY, SAMPLE_TITLE } from '../sampleStory';
 import { buildPins, buildThreads, charId, drawStrings, layoutCork, layoutPins, notePosition, placeLabels } from '../corkboard';
 import type { Box, StoryPin } from '../corkboard';
-import { cleanCastings } from '../safeUrl';
+import { cleanCastings, cleanPictures } from '../safeUrl';
+import { readPicture } from '../picture';
 import type {
   Character,
   CharacterTexture,
@@ -285,7 +286,7 @@ function CorkBoard({
           return (
             <div
               key={id}
-              className={`qs-pincard${selectedId === id ? ' qs-pincard--sel' : ''}`}
+              className={`qs-pincard${c.image ? ' qs-pincard--face' : ''}${selectedId === id ? ' qs-pincard--sel' : ''}`}
               style={{ left: `${p.x}px`, top: `${p.y}px` }}
               onPointerDown={(e) => down(id, e)}
               onPointerMove={move}
@@ -301,10 +302,15 @@ function CorkBoard({
               }}
             >
               <span className="qs-pincard__pin" aria-hidden="true" />
-              <h4 className="qs-pincard__name">{c.name}</h4>
-              <div className="qs-pincard__meta">
-                <Stamp tone={roleTone(c.role)}>{c.role || 'supporting'}</Stamp>
-                <Importance n={c.importance} />
+              <div className="qs-pincard__top">
+                {c.image ? <img className="qs-pincard__face" src={c.image} alt="" draggable={false} /> : null}
+                <div className="qs-pincard__who">
+                  <h4 className="qs-pincard__name">{c.name}</h4>
+                  <div className="qs-pincard__meta">
+                    <Stamp tone={roleTone(c.role)}>{c.role || 'supporting'}</Stamp>
+                    <Importance n={c.importance} />
+                  </div>
+                </div>
               </div>
               {texLine ? <p className="qs-pincard__tex">{texLine}</p> : null}
             </div>
@@ -369,20 +375,69 @@ function CorkBoard({
   );
 }
 
+/** Add, change or remove a character's picture. The file never leaves the browser. */
+function PictureControl({ ch, onPicture }: { ch: Character; onPicture: (image: string | undefined) => void }) {
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const [problem, setProblem] = React.useState('');
+
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    setProblem('');
+    try {
+      onPicture(await readPicture(f));
+    } catch {
+      setProblem('I couldn’t open that picture. Try a JPG, PNG or WebP.');
+    }
+  }
+
+  return (
+    <div className="qs-char__picrow">
+      <input ref={inputRef} type="file" accept="image/*" onChange={pick} style={QS_SM_HIDDEN_INPUT} tabIndex={-1} aria-hidden="true" />
+      <button
+        type="button"
+        className="qs-payoff__again"
+        aria-label={`${ch.image ? 'Change' : 'Add'} picture for ${ch.name}`}
+        onClick={() => inputRef.current?.click()}
+      >
+        {ch.image ? 'Change picture' : 'Add picture'}
+      </button>
+      {ch.image ? (
+        <button
+          type="button"
+          className="qs-payoff__again"
+          aria-label={`Remove picture for ${ch.name}`}
+          onClick={() => {
+            setProblem('');
+            onPicture(undefined);
+          }}
+        >
+          Remove
+        </button>
+      ) : null}
+      {problem ? <span role="alert">{problem}</span> : null}
+    </div>
+  );
+}
+
 function CharacterCard({
   ch,
   names,
   imagined,
+  onPicture,
 }: {
   ch: Character;
   names: Record<string, string>;
   imagined: boolean;
+  onPicture?: (image: string | undefined) => void;
 }) {
   const texture = ch.texture || {};
   const textureRows = QS_TEXTURE_LABELS.filter(([k]) => texture[k]);
   const rels = ch.relationships || [];
   return (
     <section className={`qs-char${imagined ? ' qs-char--imagined' : ''}`}>
+      {ch.image ? <img className="qs-char__face" src={ch.image} alt={`Picture of ${ch.name}`} /> : null}
       <div className="qs-char__head">
         <h3 className="qs-char__name">{ch.name}</h3>
         <span className="qs-char__meta">
@@ -419,6 +474,7 @@ function CharacterCard({
           ))}
         </ul>
       ) : null}
+      {onPicture ? <PictureControl ch={ch} onPicture={onPicture} /> : null}
     </section>
   );
 }
@@ -816,11 +872,12 @@ export function StoryMapPage() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const m = JSON.parse(String(reader.result || '')) as StoryMapData;
-        if (!m || !Array.isArray(m.characters) || !m.characters.length) {
+        const raw = JSON.parse(String(reader.result || '')) as StoryMapData;
+        if (!raw || !Array.isArray(raw.characters) || !raw.characters.length) {
           setError('That file doesn’t look like a saved story map. Save one from this tab first.');
           return;
         }
+        const m = cleanPictures(raw);
         setError('');
         setMap(m);
         if (!m.fabricated && m.story_detected) setFoundMap(m);
@@ -983,6 +1040,14 @@ export function StoryMapPage() {
       setEditingChar(false);
     };
 
+    // A picture takes a moment to read, so it is put on whatever the map is by then.
+    const setPicture = (id: string, image: string | undefined) => {
+      const put = (m: StoryMapData | null) =>
+        m ? { ...m, characters: m.characters.map((c, i) => (charId(c, i) === id ? { ...c, image } : c)) } : m;
+      setMap(put);
+      if (!map.fabricated) setFoundMap(put);
+    };
+
     if (!imagined && !map.story_detected) {
       return (
         <div className="qs-page qs-page--narrow">
@@ -1133,8 +1198,8 @@ export function StoryMapPage() {
             />
             <p className="qs-cork__hint">
               {sample
-                ? 'Drag a card to rearrange it. Click a card for the full profile, or a string to see what’s between two people.'
-                : 'Drag a card to rearrange — your layout saves with the map. Click a card for the full profile, or a string to see what’s between two people.'}
+                ? 'Drag a card to rearrange it. Click a card for the full profile, or a string to see what’s between two people. Pictures are added in List.'
+                : 'Drag a card to rearrange — your layout saves with the map. Click a card for the full profile, or a string to see what’s between two people. Add pictures in List.'}
               {showPins && allPins.length > pinsShown.length
                 ? ` ${allPins.length - pinsShown.length} more ${allPins.length - pinsShown.length === 1 ? 'place or object is' : 'places and objects are'} in the profiles.`
                 : ''}
@@ -1189,9 +1254,17 @@ export function StoryMapPage() {
           <div className="qs-board">
             {cast.map((c, idx) => (
               <div className="qs-deal" key={c.id || idx} style={{ animationDelay: `${idx * 60}ms` }}>
-                <CharacterCard ch={c} names={names} imagined={imagined} />
+                <CharacterCard
+                  ch={c}
+                  names={names}
+                  imagined={imagined}
+                  onPicture={(image) => setPicture(charId(c, idx), image)}
+                />
               </div>
             ))}
+            <p className="qs-quiethint">
+              Pictures show on the corkboard. They stay in this browser, and Save map puts them in your file.
+            </p>
           </div>
         )}
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon, Stamp } from './DesignSystem';
+import { withoutPictures } from '../safeUrl';
 import type { StoryMapData } from '../types';
 
 export function useKeptDraft(key: string): [string, (next: string) => void] {
@@ -41,7 +42,7 @@ export function loadLastMap(): StoryMapData | null {
 
 export function saveLastMap(m: StoryMapData): void {
   try {
-    localStorage.setItem(QS_LAST_MAP_KEY, JSON.stringify(m));
+    localStorage.setItem(QS_LAST_MAP_KEY, JSON.stringify(withoutPictures(m)));
   } catch {
     /* ignore */
   }

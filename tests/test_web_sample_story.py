@@ -31,9 +31,9 @@ def test_ten_people_all_named_in_the_story_and_all_connected(sample):
     assert len(sample["threads"]) >= 14
 
 
-def test_every_texture_is_quoted_from_the_story(sample):
+def test_everyone_is_filled_in_and_every_texture_is_quoted(sample):
     for c in sample["map"]["characters"]:
-        assert c["texture"]
+        assert len(c["texture"]) == 6 and c["personality"] and c["arc"] and c["relationships"], c["name"]
         for value in c["texture"].values():
             assert value in sample["text"], f"{c['name']}: {value}"
 
@@ -43,8 +43,14 @@ def test_every_relationship_is_drawn_whole(sample):
     for c in sample["map"]["characters"]:
         for r in c["relationships"]:
             assert r["with"] in ids and r["note"] and 1 <= len(r["label"].split()) <= 3
-    said = sum(len(c["relationships"]) for c in sample["map"]["characters"])
-    assert said == len(sample["threads"])  # one string each, none told twice
+    for t in sample["threads"]:  # each string is told from both ends, once
+        assert sorted(s["from"] for s in t["sides"]) == [t["a"], t["b"]], t["key"]
+
+
+def test_everyone_has_a_picture_that_ships_with_the_site(sample):
+    for c in sample["map"]["characters"]:
+        assert c["image"] == f"/assets/cast/{c['id']}.webp"
+        assert (SRC.parent / "public" / c["image"].lstrip("/")).stat().st_size < 40_000
 
 
 def test_cards_fit_the_board_and_never_overlap(sample):

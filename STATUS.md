@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-29 (1.35.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-30 (1.36.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,19 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.36.0: pictures on the corkboard, and a fuller sample cast (not deployed yet)
+
+- List has Add picture / Change picture / Remove on every character. The picture shows on the
+  corkboard card, in List and in the side panel. `web/src/picture.ts` crops it to 256x320 in the
+  browser (which also drops the camera's place and time); the file is never uploaded.
+- Pictures travel in the file Save map makes. They are left out of the last map kept for Blurb and
+  Promote (`withoutPictures`), because those two send the map to the server.
+- A loaded map file may only show picture data held inside it or the sample's own files
+  (`safePicture`); a web address is dropped, since it would tell its owner who opened the map.
+- The sample story is longer and all ten people have every detail filled in, each still quoted from
+  the story, with ties told from both ends. Their portraits (from V) are in `web/public/assets/cast/`.
+- Help's Story Map pictures 2 to 5 retaken.
 
 ## 1.35.0: What they say comes from more than Bluesky (not deployed yet)
 
