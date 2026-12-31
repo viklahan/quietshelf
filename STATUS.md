@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.36.0: pictures on the corkboard, and a fuller sample cast (not deployed yet)
+## 1.36.0: pictures on the corkboard, and a fuller sample cast (live 2026-12-30)
 
 - List has Add picture / Change picture / Remove on every character. The picture shows on the
   corkboard card, in List and in the side panel. `web/src/picture.ts` crops it to 256x320 in the
@@ -40,7 +40,7 @@ that were correct when written and silently outlived their reason.
 - Help and Tour say all this. Story Map's Help pictures retaken with a new step for adding a picture,
   and Blurb's first and Format's last retaken because they quote the sample story.
 
-## 1.35.0: What they say comes from more than Bluesky (not deployed yet)
+## 1.35.0: What they say comes from more than Bluesky (live 2026-12-30)
 
 - `app/services/scout/voices.py` adds personal blogs (WordPress.com's public tag API), three Lemmy communities for
   talking about your life, and Mastodon. None needs an account. At most 60 days old, always dated and linked.
