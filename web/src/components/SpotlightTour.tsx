@@ -55,7 +55,7 @@ const TOUR_STEPS: TourStep[] = [
     selector: '.qs-page',
     chapter: '05. Story Map',
     title: 'Pin characters and threads on the corkboard',
-    body: 'Scan your manuscript into a draggable corkboard where characters connect by relationship threads. Edit character traits in the slide-out drawer, export to Notion, or step through the Imagine door for fresh story seeds.',
+    body: 'Your characters go up on a corkboard you can rearrange, with strings between them and small notes for their places and objects. Click a card to read or edit a profile. In List you can edit everyone in one place and add their pictures, which show on their cards.',
     tip: 'No story to hand? Choose “Or use a sample story” to see a full board of ten people at once.',
   },
   {

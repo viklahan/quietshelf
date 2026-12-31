@@ -381,8 +381,8 @@ function CorkBoard({
   );
 }
 
-/** Add, change or remove a character's picture. The file never leaves the browser. */
-function PictureControl({ ch, onPicture }: { ch: Character; onPicture: (image: string | undefined) => void }) {
+/** Edit a character, or add, change or remove their picture. The file never leaves the browser. */
+function PictureControl({ ch, onPicture, onEdit }: { ch: Character; onPicture: (image: string | undefined) => void; onEdit?: () => void }) {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const [problem, setProblem] = React.useState('');
 
@@ -401,6 +401,11 @@ function PictureControl({ ch, onPicture }: { ch: Character; onPicture: (image: s
   return (
     <div className="qs-char__picrow">
       <input ref={inputRef} type="file" accept="image/*" onChange={pick} style={QS_SM_HIDDEN_INPUT} tabIndex={-1} aria-hidden="true" />
+      {onEdit ? (
+        <button type="button" className="qs-payoff__again" aria-label={`Edit ${ch.name}`} onClick={onEdit}>
+          Edit
+        </button>
+      ) : null}
       <button
         type="button"
         className="qs-payoff__again"
@@ -419,7 +424,7 @@ function PictureControl({ ch, onPicture }: { ch: Character; onPicture: (image: s
             onPicture(undefined);
           }}
         >
-          Remove
+          Remove picture
         </button>
       ) : null}
       {problem ? <span role="alert">{problem}</span> : null}
@@ -432,11 +437,13 @@ function CharacterCard({
   names,
   imagined,
   onPicture,
+  onEdit,
 }: {
   ch: Character;
   names: Record<string, string>;
   imagined: boolean;
   onPicture?: (image: string | undefined) => void;
+  onEdit?: () => void;
 }) {
   const texture = ch.texture || {};
   const textureRows = QS_TEXTURE_LABELS.filter(([k]) => texture[k]);
@@ -480,7 +487,7 @@ function CharacterCard({
           ))}
         </ul>
       ) : null}
-      {onPicture ? <PictureControl ch={ch} onPicture={onPicture} /> : null}
+      {onPicture ? <PictureControl ch={ch} onPicture={onPicture} onEdit={onEdit} /> : null}
     </section>
   );
 }
@@ -610,6 +617,7 @@ function EditCharacterPanel({
         <input
           id="qs-edit-name"
           className="qs-input"
+          autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -815,6 +823,8 @@ export function StoryMapPage() {
         setPhase('prompts');
       } else {
         const mapped = result as StoryMapData;
+        setSelectedId(null);
+        setEditingChar(false);
         setMap(mapped);
         if ((mapped.characters || []).length) keepMap(mapped);
         setPhase('map');
@@ -1144,7 +1154,10 @@ export function StoryMapPage() {
           <button
             type="button"
             className={`qs-pill${view === 'board' ? ' qs-pill--on' : ''}`}
-            onClick={() => setView('board')}
+            onClick={() => {
+              if (view === 'list') closeDrawer();
+              setView('board');
+            }}
             aria-pressed={view === 'board'}
           >
             Corkboard
@@ -1152,7 +1165,10 @@ export function StoryMapPage() {
           <button
             type="button"
             className={`qs-pill${view === 'list' ? ' qs-pill--on' : ''}`}
-            onClick={() => setView('list')}
+            onClick={() => {
+              if (view === 'board') closeDrawer();
+              setView('list');
+            }}
             aria-pressed={view === 'list'}
           >
             List
@@ -1204,8 +1220,8 @@ export function StoryMapPage() {
             />
             <p className="qs-cork__hint">
               {sample
-                ? 'Drag a card to rearrange it. Click a card for the full profile, or a string to see what’s between two people. Pictures are added in List.'
-                : 'Drag a card to rearrange — your layout saves with the map. Click a card for the full profile, or a string to see what’s between two people. Add pictures in List.'}
+                ? 'Drag a card to rearrange it. Click a card for the full profile, or a string to see what’s between two people. Edit people and add pictures in List.'
+                : 'Drag a card to rearrange — your layout saves with the map. Click a card for the full profile, or a string to see what’s between two people. Edit people and add pictures in List.'}
               {showPins && allPins.length > pinsShown.length
                 ? ` ${allPins.length - pinsShown.length} more ${allPins.length - pinsShown.length === 1 ? 'place or object is' : 'places and objects are'} in the profiles.`
                 : ''}
@@ -1258,16 +1274,39 @@ export function StoryMapPage() {
           </>
         ) : (
           <div className="qs-board">
-            {cast.map((c, idx) => (
-              <div className="qs-deal" key={c.id || idx} style={{ animationDelay: `${idx * 60}ms` }}>
-                <CharacterCard
-                  ch={c}
-                  names={names}
-                  imagined={imagined}
-                  onPicture={(image) => setPicture(charId(c, idx), image)}
-                />
-              </div>
-            ))}
+            {cast.map((c, idx) => {
+              const id = charId(c, idx);
+              // The form is much taller than the card, so bring the card back into view.
+              const done = () => {
+                closeDrawer();
+                requestAnimationFrame(() => document.getElementById(`qs-person-${id}`)?.scrollIntoView({ block: 'nearest' }));
+              };
+              return (
+                <div className="qs-deal qs-person" id={`qs-person-${id}`} key={id} style={{ animationDelay: `${idx * 60}ms` }}>
+                  {editingChar && selectedId === id ? (
+                    <EditCharacterPanel
+                      ch={c}
+                      onSave={(patch) => {
+                        applyCharEdit(id, patch);
+                        done();
+                      }}
+                      onCancel={done}
+                    />
+                  ) : (
+                    <CharacterCard
+                      ch={c}
+                      names={names}
+                      imagined={imagined}
+                      onPicture={(image) => setPicture(id, image)}
+                      onEdit={() => {
+                        setSelectedId(id);
+                        setEditingChar(true);
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
             <p className="qs-quiethint">
               Pictures show on the corkboard. They stay in this browser, and Save map puts them in your file.
             </p>
@@ -1306,6 +1345,7 @@ export function StoryMapPage() {
                 type="button"
                 className="qs-payoff__again"
                 onClick={() => {
+                  closeDrawer();
                   setMap(foundMap);
                   setPhase('map');
                 }}

@@ -28,6 +28,7 @@ that were correct when written and silently outlived their reason.
 - List has Add picture / Change picture / Remove on every character. The picture shows on the
   corkboard card, in List and in the side panel. `web/src/picture.ts` crops it to 256x320 in the
   browser (which also drops the camera's place and time); the file is never uploaded.
+- Every List card has Edit: the same form as the board's side panel, opened in place.
 - Pictures travel in the file Save map makes. They are left out of the last map kept for Blurb and
   Promote (`withoutPictures`), because those two send the map to the server.
 - A loaded map file may only show picture data held inside it or the sample's own files
@@ -36,7 +37,8 @@ that were correct when written and silently outlived their reason.
   the story, with ties told from both ends. Their portraits (from V) are in `web/public/assets/cast/`.
 - Places and objects on the board carry an icon chosen from their own words (`web/src/pinIcons.ts`,
   a plain pin or box when nothing matches), in place of the small PLACE/OBJECT label.
-- Help's Story Map pictures 2 to 5 retaken.
+- Help and Tour say all this. Story Map's Help pictures retaken with a new step for adding a picture,
+  and Blurb's first and Format's last retaken because they quote the sample story.
 
 ## 1.35.0: What they say comes from more than Bluesky (not deployed yet)
 

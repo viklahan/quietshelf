@@ -3060,6 +3060,8 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-pincard--face .qs-pincard__name { margin: 0 0 5px; font-size: 14px; }
 .qs-pincard--face .qs-stamp { display: block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; padding: 3px 5px; font-size: 9px; letter-spacing: 0; }
 .qs-pincard--face .qs-pincard__tex { margin-top: 5px; font-size: 13px; line-height: 1.25; }
+.qs-person { scroll-margin-top: 120px; }
+.qs-person > .qs-char { margin-top: 0 !important; } /* the form carries a top gap for the side panel */
 .qs-char__face { float: right; width: 112px; height: 140px; object-fit: cover; margin: 0 0 var(--space-3) var(--space-4); border-radius: var(--radius-xs); border: 1px solid var(--edge-strong); }
 .qs-char__rels, .qs-char__picrow { clear: right; }
 .qs-char__picrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--fs-small); color: var(--text-muted); }
