@@ -9,6 +9,7 @@ import {
   useKeptDraft,
 } from '../components/SharedUi';
 import { mapFitsSource } from '../grounding';
+import { saveBlob } from '../make/saveBlob';
 import * as api from '../api';
 import type { BlurbResult, KeptBlurb } from '../types';
 
@@ -39,6 +40,25 @@ const QS_LENGTHS = [
 ];
 
 const QS_KEPT_KEY = 'qs.blurb.kept';
+const QS_OPEN_KEY = 'qs.blurb.open'; // the words on screen, so changing tabs doesn't lose them
+
+interface OpenBlurb {
+  result: BlurbResult;
+  comps: string[];
+  take: number;
+  tone: string;
+  length: string;
+  groundedBy: { n: number; fabricated: boolean } | null;
+}
+
+function loadOpenBlurb(): OpenBlurb | null {
+  try {
+    const o = JSON.parse(localStorage.getItem(QS_OPEN_KEY) || 'null') as OpenBlurb | null;
+    return o && o.result && typeof o.result.back_cover === 'string' ? o : null;
+  } catch {
+    return null;
+  }
+}
 
 function loadKeptBlurbs(): KeptBlurb[] {
   try {
@@ -82,19 +102,20 @@ function RCard({
 }
 
 export function BlurbPage() {
-  const [phase, setPhase] = React.useState<'compose' | 'becoming' | 'done'>('compose');
+  const [open] = React.useState(loadOpenBlurb);
+  const [phase, setPhase] = React.useState<'compose' | 'becoming' | 'done'>(open ? 'done' : 'compose');
   const [text, setText] = useKeptDraft('qs.draft.blurb');
   const [file, setFile] = React.useState<File | null>(null);
   // The uploaded file's extracted text, used only to decide whether the saved
   // Story Map belongs to this book. null = not read yet (or unreadable).
   const [fileText, setFileText] = React.useState<string | null>(null);
   const fileTokenRef = React.useRef<File | null>(null);
-  const [tone, setTone] = React.useState('warm');
-  const [length, setLength] = React.useState('medium');
+  const [tone, setTone] = React.useState(open?.tone || 'warm');
+  const [length, setLength] = React.useState(open?.length || 'medium');
   const [error, setError] = React.useState('');
-  const [result, setResult] = React.useState<BlurbResult | null>(null);
-  const [take, setTake] = React.useState(0);
-  const [comps, setComps] = React.useState<string[]>([]);
+  const [result, setResult] = React.useState<BlurbResult | null>(open?.result || null);
+  const [take, setTake] = React.useState(open?.take || 0);
+  const [comps, setComps] = React.useState<string[]>(open?.comps || []);
   const [kept, setKept] = React.useState<KeptBlurb[]>(loadKeptBlurbs);
   const [justKept, setJustKept] = React.useState(false);
   const [gmap] = React.useState(loadLastMap);
@@ -102,8 +123,18 @@ export function BlurbPage() {
     const m = loadLastMap();
     return !!(m && !m.fabricated);
   });
-  const [groundedBy, setGroundedBy] = React.useState<{ n: number; fabricated: boolean } | null>(null);
+  const [groundedBy, setGroundedBy] = React.useState<{ n: number; fabricated: boolean } | null>(open?.groundedBy || null);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    try {
+      if (phase === 'done' && result) {
+        localStorage.setItem(QS_OPEN_KEY, JSON.stringify({ result, comps, take, tone, length, groundedBy }));
+      } else if (phase === 'compose') localStorage.removeItem(QS_OPEN_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, [phase, result, comps, take, tone, length, groundedBy]);
 
   const words = countWordsB(text);
 
@@ -192,6 +223,19 @@ export function BlurbPage() {
         : [result.back_cover];
     const takeIdx = Math.min(take, variants.length - 1);
 
+    const downloadAll = () => {
+      const part = (head: string, body?: string) => (body && body.trim() ? `${head.toUpperCase()}\n\n${body.trim()}` : '');
+      const all = [
+        ...variants.map((v, i) => part(variants.length > 1 ? `Back cover, take ${i + 1}` : 'Back cover', v)),
+        part('Taglines', taglineCopy),
+        part('Query paragraph', result.query_paragraph || ''),
+        part('Store description', result.short_description),
+        part('Comp titles', comps.join('\n')),
+        part('Suggested keywords', keywords.join(', ')),
+      ];
+      saveBlob('blurb.txt', new Blob([all.filter(Boolean).join('\n\n\n')], { type: 'text/plain' }));
+    };
+
     const keepThis = () => {
       const entry: KeptBlurb = {
         id: 'k' + Date.now(),
@@ -265,6 +309,11 @@ export function BlurbPage() {
                 <Icon name={justKept ? 'check' : 'feather'} size={13} />
                 {justKept ? 'Kept on your shelf' : 'Keep this blurb'}
               </button>
+              <button type="button" className="qs-copy" onClick={downloadAll}>
+                <Icon name="download" size={13} />
+                Download all
+              </button>
+              <Tooltip label="About saving" text="Keep this blurb puts this take in a list on this page, in this browser. Download all is a text file with every take and everything below." />
             </div>
           </section>
 

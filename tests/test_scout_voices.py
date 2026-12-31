@@ -29,6 +29,8 @@ def test_the_passage_is_where_the_writer_felt_it_word_for_word():
     "Silence is golden, and everybody ought to try a little more of it in life.",  # nobody in it
     "I miss my dog and I wish I had told my brother how I felt about it all.",  # another subject
     "He wrote: \u201cI will hold my tongue, and I will keep my silence among the ungodly around me.\u201d",  # quoted
+    "I will hold my tongue near them.\u2019 But as I stood there in silence, the turmoil within me grew worse.",  # speech that began earlier
+    "I believe with all my heart, and I sat in silence, that God works for the good of those I love.",  # scripture, retold
 ])
 def test_what_is_not_the_writers_own_about_the_topic_is_left(text):
     assert voices.passage(text, ABOUT) == ""

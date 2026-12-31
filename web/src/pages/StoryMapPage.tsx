@@ -12,6 +12,10 @@ import { SAMPLE_MAP, SAMPLE_STORY, SAMPLE_TITLE } from '../sampleStory';
 import { buildPins, buildThreads, charId, drawStrings, layoutCork, layoutPins, notePosition, placeLabels } from '../corkboard';
 import type { Box, StoryPin } from '../corkboard';
 import { cleanCastings, cleanPictures } from '../safeUrl';
+import { freshId, removePerson, savePerson, tidyMap, tiesOf, type Tie } from '../cast';
+import { dropDesk, holdDesk, keepDesk, loadDesk, type MapDesk } from '../mapStore';
+import { boardPicture } from '../boardPicture';
+import { saveBlob } from '../make/saveBlob';
 import { readPicture } from '../picture';
 import { PIN_ICONS, pinIcon } from '../pinIcons';
 import type {
@@ -454,7 +458,7 @@ function CharacterCard({
       <div className="qs-char__head">
         <h3 className="qs-char__name">{ch.name}</h3>
         <span className="qs-char__meta">
-          {imagined ? <Stamp tone="ember">Imagined</Stamp> : null}
+          {ch.added ? <Stamp tone="paper">Added by you</Stamp> : imagined ? <Stamp tone="ember">Imagined</Stamp> : null}
           <Stamp tone={roleTone(ch.role)}>{ch.role || 'supporting'}</Stamp>
           <Importance n={ch.importance} />
         </span>
@@ -563,12 +567,18 @@ function ImagineDoor({
 
 function EditCharacterPanel({
   ch,
+  id,
+  cast,
   onSave,
   onCancel,
+  onRemove,
 }: {
   ch: Character;
-  onSave: (patch: Partial<Character>) => void;
+  id: string;
+  cast: Character[];
+  onSave: (patch: Partial<Character>, ties: Tie[]) => void;
   onCancel: () => void;
+  onRemove?: () => void;
 }) {
   const [name, setName] = React.useState(ch.name || '');
   const [role, setRole] = React.useState(ch.role || '');
@@ -576,6 +586,12 @@ function EditCharacterPanel({
   const [personality, setPersonality] = React.useState(ch.personality || '');
   const [arc, setArc] = React.useState(ch.arc || '');
   const [texture, setTexture] = React.useState<CharacterTexture>(() => ({ ...(ch.texture || {}) }));
+  const [ties, setTies] = React.useState<Array<Tie & { fresh?: boolean }>>(() => tiesOf(cast, id));
+  const [removing, setRemoving] = React.useState(false);
+  const everyone = cast.map((c, i) => ({ id: charId(c, i), name: c.name }));
+  const others = everyone.filter((o) => o.id !== id);
+  const nameOf = (who: string) => everyone.find((o) => o.id === who)?.name || who;
+  const setTie = (at: number, patch: Partial<Tie>) => setTies((all) => all.map((t, j) => (j === at ? { ...t, ...patch } : t)));
 
   function save() {
     const cleanTex: CharacterTexture = {};
@@ -583,14 +599,17 @@ function EditCharacterPanel({
       const v = (texture[k] || '').trim();
       if (v) cleanTex[k] = v;
     });
-    onSave({
+    onSave(
+      {
       name: name.trim() || ch.name,
       role: role.trim() || ch.role,
       importance,
       personality: personality.trim(),
       arc: arc.trim(),
       texture: cleanTex,
-    });
+      },
+      ties
+    );
   }
 
   const labelStyle: React.CSSProperties = {
@@ -604,7 +623,7 @@ function EditCharacterPanel({
   return (
     <section className="qs-char" style={{ marginTop: 'var(--space-6)' }}>
       <div className="qs-char__head">
-        <h3 className="qs-char__name">Editing</h3>
+        <h3 className="qs-char__name">{ch.name ? 'Editing' : 'Someone new'}</h3>
         <span className="qs-char__meta">
           <Stamp tone="paper">yours to change</Stamp>
         </span>
@@ -693,20 +712,99 @@ function EditCharacterPanel({
         </div>
       ))}
 
+      <div style={rowStyle}>
+        <span style={labelStyle}>
+          Relationships{' '}
+          <Tooltip text="Each one is a string on the corkboard. When two people describe it differently, the board shows the more important person’s words. Removing one here removes the string for both." />
+        </span>
+        {ties.map((t, i) => (
+          <div className="qs-tie" key={i}>
+            {t.fresh ? (
+              <select
+                className="qs-input"
+                aria-label="Who"
+                value={t.with}
+                onChange={(e) => setTie(i, { with: e.target.value })}
+              >
+                <option value="">Who?</option>
+                {others.filter((o) => o.id === t.with || !ties.some((x) => x.with === o.id)).map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            ) : (
+              <b className="qs-tie__who">{nameOf(t.with)}</b>
+            )}
+            <input
+              className="qs-input"
+              value={t.what}
+              aria-label={`What ${nameOf(t.with) || 'they'} is to ${name || 'this person'}`}
+              placeholder="father, rival, old friend…"
+              onChange={(e) => setTie(i, { what: e.target.value })}
+            />
+            <button type="button" className="qs-payoff__again" aria-label={`Remove relationship with ${nameOf(t.with) || 'nobody yet'}`} onClick={() => setTies((all) => all.filter((_, j) => j !== i))}>
+              Remove
+            </button>
+            <input
+              className="qs-input qs-tie__note"
+              value={t.note}
+              aria-label={`Note about ${nameOf(t.with) || 'them'}`}
+              placeholder="What is between them"
+              onChange={(e) => setTie(i, { note: e.target.value })}
+            />
+            {t.theirs ? <span className="qs-quiethint qs-tie__note">{nameOf(t.with)}’s side: {t.theirs}</span> : null}
+          </div>
+        ))}
+        {others.some((o) => !ties.some((t) => t.with === o.id)) ? (
+          <button type="button" className="qs-payoff__again" onClick={() => setTies((all) => [...all, { with: '', what: '', note: '', fresh: true }])}>
+            Add a relationship
+          </button>
+        ) : null}
+      </div>
+
       <div className="qs-actionrow">
-        <Button size="lg" icon="feather" onClick={save}>
+        <Button size="lg" icon="feather" onClick={save} disabled={!name.trim() && !ch.name}>
           Save changes
         </Button>
         <button type="button" className="qs-payoff__again" onClick={onCancel}>
           Cancel
         </button>
       </div>
-      <p className="qs-quiethint" style={{ marginTop: 'var(--space-3)' }}>
-        Your edits become part of the map — they save with it and travel in the downloaded file.
-        Relationship lines aren&apos;t editable yet.
-      </p>
+      {onRemove ? (
+        <div className="qs-actionrow">
+          {removing ? (
+            <>
+              <span>Remove {ch.name} and every string to them?</span>
+              <button type="button" className="qs-payoff__again" onClick={onRemove}>Yes, remove</button>
+              <button type="button" className="qs-payoff__again" onClick={() => setRemoving(false)}>Keep</button>
+            </>
+          ) : (
+            <button type="button" className="qs-payoff__again" onClick={() => setRemoving(true)}>Remove from the map</button>
+          )}
+        </div>
+      ) : null}
     </section>
   );
+}
+
+/** Asks before anything that would throw the writer's map away. */
+function AskFirst({ ask, onNo }: { ask: { say: string; yes: string; go: () => void }; onNo: () => void }) {
+  return (
+    <div className="qs-actionrow qs-actionrow--center" role="group" aria-label={ask.say}>
+      <span>{ask.say}</span>
+      <button type="button" className="qs-payoff__again" autoFocus onClick={ask.go}>{ask.yes}</button>
+      <button type="button" className="qs-payoff__again" onClick={onNo}>Keep it</button>
+    </div>
+  );
+}
+
+/** 2026-12-31, by the writer's own clock. */
+function today(): string {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+}
+
+function questionText(p: StoryPromptsData): string {
+  return ['Imagined questions', ...(p.prompts || []).map((q, i) => `${i + 1}. ${q.question}${q.angle ? `\n   ${q.angle}` : ''}`)].join('\n\n');
 }
 
 export function StoryMapPage() {
@@ -727,6 +825,9 @@ export function StoryMapPage() {
   const [showPins, setShowPins] = React.useState(() => window.innerWidth >= 700);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [editingChar, setEditingChar] = React.useState(false);
+  const [ready, setReady] = React.useState(false); // the map left open last time has been looked for
+  const [unkept, setUnkept] = React.useState(false);
+  const [ask, setAsk] = React.useState<{ say: string; yes: string; go: () => void } | null>(null);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const mapFileRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -735,6 +836,51 @@ export function StoryMapPage() {
     const el = document.querySelector<HTMLButtonElement>('.qs-smdrawer__x');
     if (el) el.focus();
   }, [selectedId]);
+
+  // An open question belongs to the view it was asked in.
+  React.useEffect(() => setAsk(null), [phase, view]);
+
+  React.useEffect(() => {
+    let on = true;
+    void loadDesk().then((d) => {
+      if (!on) return;
+      if (d) {
+        setMap(d.map);
+        setFoundMap(d.foundMap);
+        setOwnMap(d.ownMap);
+        setSample(d.sample);
+        setPrompts(d.prompts);
+        setLastImagine(d.lastImagine);
+        setPhase(d.phase);
+      }
+      setReady(true);
+    });
+    return () => {
+      on = false;
+    };
+  }, []);
+
+  // Kept as it changes. While a map is being made, the one before it stays kept.
+  React.useEffect(() => {
+    if (!ready || phase === 'becoming') return undefined;
+    const open = phase === 'map' ? !!map?.characters?.length : phase === 'prompts' && !!prompts;
+    if (!open) return undefined;
+    holdDesk({ phase: phase as MapDesk['phase'], map, foundMap, ownMap, sample, prompts, lastImagine });
+    const id = window.setTimeout(() => {
+      keepDesk().then(() => setUnkept(false), () => setUnkept(true));
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [ready, phase, map, foundMap, ownMap, sample, prompts, lastImagine]);
+
+  // Leaving inside that moment: write it now.
+  React.useEffect(() => {
+    const now = () => void keepDesk().catch(() => undefined);
+    window.addEventListener('pagehide', now);
+    return () => {
+      window.removeEventListener('pagehide', now);
+      now();
+    };
+  }, []);
 
   const words = countWordsSm(text);
 
@@ -848,6 +994,9 @@ export function StoryMapPage() {
   }
 
   function reset() {
+    setAsk(null);
+    setUnkept(false);
+    void dropDesk().catch(() => undefined);
     setOwnMap(null);
     setSample(false);
     setPhase('compose');
@@ -859,6 +1008,35 @@ export function StoryMapPage() {
     setSelectedId(null);
     setEditingChar(false);
     setError('');
+  }
+
+  /** Their own map is on screen or set aside: starting again would lose it. */
+  function askReset() {
+    if (sample && !ownMap) reset();
+    else setAsk({ say: 'This clears your map, with its edits and pictures. Save map keeps a copy.', yes: 'Yes, clear it', go: reset });
+  }
+
+  /** An imagined map the writer has worked on is only replaced if they say so. */
+  function askReplace(go: () => void) {
+    const worked = !!map && (map.edited || map.characters.some((c) => c.image));
+    const then = () => {
+      setAsk(null);
+      go();
+    };
+    if (worked) setAsk({ say: 'You’ve changed this cast. This replaces it.', yes: 'Yes, replace it', go: then });
+    else then();
+  }
+
+  async function saveBoard() {
+    const board = document.querySelector<HTMLElement>('.qs-cork__canvas');
+    if (!board || !map) return;
+    setError('');
+    try {
+      const note = map.fabricated ? 'Imagined on request' : sample ? `Sample story: ${SAMPLE_TITLE}` : '';
+      saveBlob(`corkboard-${today()}.png`, await boardPicture(board, note));
+    } catch {
+      setError('This browser couldn’t make the picture. Save map still works.');
+    }
   }
 
   function downloadMap(m: StoryMapData) {
@@ -874,7 +1052,7 @@ export function StoryMapPage() {
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `story-map-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `story-map-${today()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -888,8 +1066,8 @@ export function StoryMapPage() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const raw = JSON.parse(String(reader.result || '')) as StoryMapData;
-        if (!raw || !Array.isArray(raw.characters) || !raw.characters.length) {
+        const raw = tidyMap(JSON.parse(String(reader.result || '')));
+        if (!raw) {
           setError('That file doesn’t look like a saved story map. Save one from this tab first.');
           return;
         }
@@ -963,6 +1141,8 @@ export function StoryMapPage() {
   }, [showPins, allPins, mapCast, boardPositions, mapPositions]);
   const pinsShown = allPins.filter((x) => pinPositions[x.id]);
 
+  if (!ready) return <div className="qs-page qs-page--narrow" aria-busy="true" />;
+
   if (phase === 'becoming') {
     const lines = scanNames.length
       ? [
@@ -1010,6 +1190,13 @@ export function StoryMapPage() {
           </p>
         ) : null}
         <div className="qs-actionrow qs-actionrow--center">
+          <CopyButton text={questionText(prompts)} label="Copy the questions" />
+          <button type="button" className="qs-copy" onClick={() => saveBlob('story-questions.txt', new Blob([questionText(prompts)], { type: 'text/plain' }))}>
+            <Icon name="download" size={13} />
+            Download
+          </button>
+        </div>
+        <div className="qs-actionrow qs-actionrow--center">
           <button
             type="button"
             className="qs-payoff__again"
@@ -1031,10 +1218,13 @@ export function StoryMapPage() {
               Back to the map
             </button>
           ) : null}
-          <button type="button" className="qs-payoff__again" onClick={reset}>
-            {sample ? 'Map my own story' : 'Map a different story'}
-          </button>
+          {ask ? null : (
+            <button type="button" className="qs-payoff__again" onClick={foundMap?.characters?.length ? askReset : reset}>
+              {sample ? 'Map my own story' : 'Map a different story'}
+            </button>
+          )}
         </div>
+        {ask ? <AskFirst ask={ask} onNo={() => setAsk(null)} /> : null}
       </div>
     );
   }
@@ -1047,14 +1237,19 @@ export function StoryMapPage() {
       names[c.id] = c.name;
     });
 
-    const applyCharEdit = (id: string, patch: Partial<Character>) => {
-      const nextChars = cast.map((c, i) => (charId(c, i) === id ? { ...c, ...patch } : c));
-      const next: StoryMapData = { ...map, characters: nextChars };
+    const changeCast = (next: StoryMapData) => {
       setMap(next);
       if (!next.fabricated && next.story_detected) setFoundMap(next);
-      if (nextChars.length) keepMap(next);
+      keepMap(next);
       setEditingChar(false);
     };
+    const remover = (id: string) =>
+      cast.length > 1
+        ? () => {
+            changeCast(removePerson(map, id));
+            setSelectedId(null);
+          }
+        : undefined;
 
     // A picture takes a moment to read, so it is put on whatever the map is by then.
     const setPicture = (id: string, image: string | undefined) => {
@@ -1107,13 +1302,17 @@ export function StoryMapPage() {
             ? 'A cast, imagined for you. Take what sparks; leave the rest.'
             : sample
               ? 'A sample story with ten people in it. Go on, move things around.'
-              : 'Your cast, exactly as written.'}
+              : map.edited
+                ? 'Your cast, with your changes.'
+                : 'Your cast, exactly as written.'}
         </p>
 
         {imagined ? (
           <div className="qs-imagined-banner">
             <Stamp tone="ember">Imagined</Stamp>
-            <span>Everything below was invented on request — it is not a reading of your text.</span>
+            <span>
+              {map.edited ? 'This cast was invented on request, then changed by you' : 'Everything below was invented on request'} — it is not a reading of your text.
+            </span>
           </div>
         ) : null}
 
@@ -1121,19 +1320,27 @@ export function StoryMapPage() {
           <Icon name="search" size={16} />
           <span className="qs-mapline__count">
             {String(cast.length).padStart(2, '0')} {cast.length === 1 ? 'character' : 'characters'}
-            {imagined ? ' imagined' : ' found'}
+            {map.edited ? '' : imagined ? ' imagined' : ' found'}
           </span>
           {!imagined && !sample ? (
             <Tooltip text="Confidence is the engine's own read on how clear this story was to map — not a judgment of your writing. Each card below also shows dots for importance: more filled means more central to the story." />
           ) : null}
           {sample ? <Stamp tone="paper">Sample</Stamp> : null}
           {!imagined && !sample ? <Stamp tone="paper">{`confidence · ${map.confidence || 'low'}`}</Stamp> : null}
-          <span style={{ flex: 1 }} />
+          <div className="qs-mapline__save">
           <button type="button" className="qs-copy" onClick={() => downloadMap(map)}>
             <Icon name="file-text" size={13} />
             Save map
           </button>
+          {view === 'board' ? (
+            <button type="button" className="qs-copy" onClick={() => void saveBoard()}>
+              <Icon name="image" size={13} />
+              Save as picture
+            </button>
+          ) : null}
           <CopyButton text={notionText(map)} label="Copy for Notion" />
+          <Tooltip label="About saving" text="Your map stays in this browser on its own. Save map makes a file you can load again anywhere, pictures included. Save as picture is the corkboard as you see it. Copy for Notion is the words only." />
+          </div>
         </div>
         {map.note ? (
           <p className="qs-quiethint" style={{ margin: '0 0 var(--space-6) 0' }}>
@@ -1220,8 +1427,9 @@ export function StoryMapPage() {
             />
             <p className="qs-cork__hint">
               {sample
-                ? 'Drag a card to rearrange it. Click a card for the full profile, or a string to see what’s between two people. Edit people and add pictures in List.'
-                : 'Drag a card to rearrange — your layout saves with the map. Click a card for the full profile, or a string to see what’s between two people. Edit people and add pictures in List.'}
+                ? 'Drag a card to rearrange it.'
+                : 'Drag a card to rearrange — your layout saves with the map.'}{' '}
+              Click a card for the full profile, or a string to see what’s between two people. Add people and pictures in List.
               {showPins && allPins.length > pinsShown.length
                 ? ` ${allPins.length - pinsShown.length} more ${allPins.length - pinsShown.length === 1 ? 'place or object is' : 'places and objects are'} in the profiles.`
                 : ''}
@@ -1251,7 +1459,10 @@ export function StoryMapPage() {
                     <EditCharacterPanel
                       key={selectedId}
                       ch={selectedChar}
-                      onSave={(patch) => applyCharEdit(selectedId, patch)}
+                      id={selectedId}
+                      cast={cast}
+                      onRemove={remover(selectedId)}
+                      onSave={(patch, ties) => changeCast(savePerson(map, selectedId, patch, ties))}
                       onCancel={() => setEditingChar(false)}
                     />
                   ) : (
@@ -1286,8 +1497,11 @@ export function StoryMapPage() {
                   {editingChar && selectedId === id ? (
                     <EditCharacterPanel
                       ch={c}
-                      onSave={(patch) => {
-                        applyCharEdit(id, patch);
+                      id={id}
+                      cast={cast}
+                      onRemove={remover(id)}
+                      onSave={(patch, ties) => {
+                        changeCast(savePerson(map, id, patch, ties));
                         done();
                       }}
                       onCancel={done}
@@ -1307,9 +1521,33 @@ export function StoryMapPage() {
                 </div>
               );
             })}
-            <p className="qs-quiethint">
-              Pictures show on the corkboard. They stay in this browser, and Save map puts them in your file.
-            </p>
+            {editingChar && selectedId === '' ? (
+              <EditCharacterPanel
+                ch={{ id: '', name: '', role: '', importance: 3 }}
+                id=""
+                cast={cast}
+                onSave={(patch, ties) => {
+                  const id = freshId(cast);
+                  changeCast(savePerson(map, id, patch, ties));
+                  requestAnimationFrame(() => document.getElementById(`qs-person-${id}`)?.scrollIntoView({ block: 'nearest' }));
+                }}
+                onCancel={closeDrawer}
+              />
+            ) : (
+              <div className="qs-actionrow" style={{ marginTop: 0 }}>
+                <button
+                  type="button"
+                  className="qs-payoff__again"
+                  onClick={() => {
+                    setSelectedId('');
+                    setEditingChar(true);
+                  }}
+                >
+                  Add someone
+                </button>
+              </div>
+            )}
+            <p className="qs-quiethint">Pictures show on the corkboard and are never uploaded.</p>
           </div>
         )}
 
@@ -1320,7 +1558,16 @@ export function StoryMapPage() {
           </p>
         ) : null}
 
-        {imagined ? (
+        {unkept ? (
+          <p className="qs-note" role="alert">
+            <Icon name="circle-alert" size={16} />
+            This browser won’t keep your map. Use Save map before you leave.
+          </p>
+        ) : null}
+
+        {ask ? (
+          <AskFirst ask={ask} onNo={() => setAsk(null)} />
+        ) : imagined ? (
           <div
             className="qs-actionrow qs-actionrow--center"
             style={{ marginTop: 'var(--space-12)' }}
@@ -1330,10 +1577,8 @@ export function StoryMapPage() {
               className="qs-payoff__again"
               disabled={imagining}
               onClick={() =>
-                imagine(
-                  (lastImagine && lastImagine.mode) || 'seed',
-                  (lastImagine && lastImagine.nudge) || '',
-                  true
+                askReplace(() =>
+                  void imagine((lastImagine && lastImagine.mode) || 'seed', (lastImagine && lastImagine.nudge) || '', true)
                 )
               }
             >
@@ -1344,16 +1589,18 @@ export function StoryMapPage() {
               <button
                 type="button"
                 className="qs-payoff__again"
-                onClick={() => {
-                  closeDrawer();
-                  setMap(foundMap);
-                  setPhase('map');
-                }}
+                onClick={() =>
+                  askReplace(() => {
+                    closeDrawer();
+                    setMap(foundMap);
+                    setPhase('map');
+                  })
+                }
               >
                 Back to what’s on the page
               </button>
             ) : null}
-            <button type="button" className="qs-payoff__again" onClick={reset}>
+            <button type="button" className="qs-payoff__again" onClick={askReset}>
               {sample ? 'Map my own story' : 'Map a different story'}
             </button>
           </div>
@@ -1364,7 +1611,7 @@ export function StoryMapPage() {
               onImagine={(mode, nudge) => imagine(mode, nudge, false)}
             />
             <div className="qs-actionrow qs-actionrow--center">
-              <button type="button" className="qs-payoff__again" onClick={reset}>
+              <button type="button" className="qs-payoff__again" onClick={askReset}>
                 <Icon name="rotate-ccw" size={13} />
                 {sample ? 'Map my own story' : 'Map a different story'}
               </button>

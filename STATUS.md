@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-30 (1.36.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-30 (1.37.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,22 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.37.0: your map is kept, and everything can be saved (not deployed yet)
+
+- The open Story Map is kept in the browser as it changes (`web/src/mapStore.ts`, IndexedDB), pictures and all.
+  Only clearing it deletes it, and that asks first. If the browser refuses, the page says to use Save map.
+- The edit form covers relationships, and people can be added (stamped Added by you) or removed (`web/src/cast.ts`).
+  A tie has two ends: removing it clears both. After an edit the page stops saying "exactly as written" and "found".
+- A loaded map file is tidied first (`tidyMap`): a broken one, once kept, would break every later visit.
+- **Save as picture** draws the board as a 2400x1452 PNG (`web/src/boardPicture.ts`) from what is on the page, with
+  the site's name at the foot and "Imagined on request" or "Sample story" where that is true.
+- Scout shows at most two posts a topic (was four), best first and from two places when it can. Scripture, quoted or
+  retold, and speech that began before the excerpt are left out. `SHAPE` is 3, so a deploy works the topics out again.
+- Saving added where it was missing: Promote's script (Copy, Download), Blurb (Download all; the words on screen
+  survive a change of tab), Story Map's Imagine questions (Copy, Download).
+- Copy buttons said "Copied" even when the browser refused. They now say "Couldn't copy".
+- Tooltips, Help and Tour updated to match.
 
 ## 1.36.0: pictures on the corkboard, and a fuller sample cast (live 2026-12-30)
 

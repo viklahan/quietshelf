@@ -38,7 +38,7 @@ const TOUR_STEPS: TourStep[] = [
     chapter: '03. Blurb Studio',
     title: 'Find the words for the back cover',
     body: 'Draft three distinct back-cover blurbs, taglines, query paragraphs, store descriptions, comps, and keywords grounded directly in your chapters—and compare them on a live paperback jacket preview.',
-    tip: 'If you have mapped your story in Story Map, Blurb automatically grounds its copy in your real cast.',
+    tip: 'If you have mapped your story in Story Map, Blurb automatically grounds its copy in your real cast. Download all saves every take in one file.',
   },
   {
     id: 'promote',
@@ -55,8 +55,8 @@ const TOUR_STEPS: TourStep[] = [
     selector: '.qs-page',
     chapter: '05. Story Map',
     title: 'Pin characters and threads on the corkboard',
-    body: 'Your characters go up on a corkboard you can rearrange, with strings between them and small notes for their places and objects. Click a card to read or edit a profile. In List you can edit everyone in one place and add their pictures, which show on their cards.',
-    tip: 'No story to hand? Choose “Or use a sample story” to see a full board of ten people at once.',
+    body: 'Your characters go up on a corkboard you can rearrange, with strings between them and small notes for their places and objects. Click a card to read or edit a profile. In List you can edit people and their relationships, add or remove someone, and give them pictures. Save as picture turns the board into an image to share.',
+    tip: 'Your map stays in this browser when you leave. No story to hand? Choose “Or use a sample story” to see a full board of ten people.',
   },
   {
     id: 'scout',

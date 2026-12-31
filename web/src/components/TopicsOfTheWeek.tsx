@@ -77,7 +77,7 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: WeeklyTopi
               ) : null}
               {topic.posts.length ? (
                 <div>
-                  <h3>What they say</h3>
+                  <h3>What they say <Tooltip text="Up to two public posts, in the writer’s own words. Open goes to the original." /></h3>
                   <ul>
                     {topic.posts.map((p) => (
                       <li key={p.url}>

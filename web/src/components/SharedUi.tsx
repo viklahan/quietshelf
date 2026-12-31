@@ -76,21 +76,19 @@ export function GroundRow({
   );
 }
 
-export function useCopied(timeout = 1600): [boolean, (text: string) => void] {
-  const [copied, setCopied] = React.useState(false);
+/** Says "copied" only when it was. The third value is true when the browser refused. */
+export function useCopied(timeout = 1600): [boolean, (text: string) => void, boolean] {
+  const [state, setState] = React.useState<'' | 'copied' | 'failed'>('');
   const tref = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const copy = React.useCallback(
     (text: string) => {
-      const done = () => {
-        setCopied(true);
+      const say = (how: 'copied' | 'failed') => {
+        setState(how);
         if (tref.current) clearTimeout(tref.current);
-        tref.current = setTimeout(() => setCopied(false), timeout);
+        tref.current = setTimeout(() => setState(''), how === 'copied' ? timeout : 4000);
       };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(done).catch(done);
-      } else {
-        done();
-      }
+      const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
+      write.then(() => say('copied'), () => say('failed'));
     },
     [timeout]
   );
@@ -100,7 +98,7 @@ export function useCopied(timeout = 1600): [boolean, (text: string) => void] {
     },
     []
   );
-  return [copied, copy];
+  return [state === 'copied', copy, state === 'failed'];
 }
 
 export function CopyButton({
@@ -112,16 +110,16 @@ export function CopyButton({
   label?: string;
   ariaLabel?: string;
 }) {
-  const [copied, copy] = useCopied();
+  const [copied, copy, failed] = useCopied();
   return (
     <button
       type="button"
       className={`qs-copy${copied ? ' qs-copy--done' : ''}`}
       onClick={() => copy(text)}
-      aria-label={ariaLabel || (copied ? 'Copied' : label)}
+      aria-label={failed ? 'Couldn’t copy' : ariaLabel || (copied ? 'Copied' : label)}
     >
       <Icon name={copied ? 'check' : 'copy'} size={13} strokeWidth={copied ? 3 : 2} />
-      {copied ? 'Copied' : label}
+      {copied ? 'Copied' : failed ? 'Couldn’t copy' : label}
     </button>
   );
 }

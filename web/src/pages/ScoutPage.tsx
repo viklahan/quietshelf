@@ -49,7 +49,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const scriptRef = React.useRef<HTMLTextAreaElement | null>(null);
   const [confirmSend, setConfirmSend] = React.useState(false);
   const [sendFailed, setSendFailed] = React.useState(false);
-  const [copied, copy] = useCopied();
+  const [copied, copy, copyFailed] = useCopied();
   const version = currentVersion(desk);
   const others = otherAngles(desk);
   const words = countWords(desk.script);
@@ -180,7 +180,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   <span className={`qs-scout__count${words < SCOUT_MIN || words > SCOUT_MAX ? ' qs-scout__count--off' : ''}`}>
                     {words} words{words && (words < SCOUT_MIN || words > SCOUT_MAX) ? (words > SCOUT_MAX ? ` · ${(words - SCOUT_MAX).toLocaleString()} over the limit` : ' · aim for 800 to 1,000') : ''}
                   </span>
-                  <Tooltip text="Create video takes 100 to 1,000 words. Copy and Download work at any length. The title isn’t counted." />
+                  <Tooltip text="Create video takes 100 to 1,000 words. Copy and Download (a text file) work at any length and include the title, which isn’t counted." />
                   {version && hasEdits(desk) ? <span className="qs-scout__count">edited by you</span> : null}
                 </div>
                 {version?.problems.length ? (
@@ -194,7 +194,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   <Button variant="primary" disabled={!!busy || !!blocked} onClick={send}>
                     {confirmSend ? 'Yes, replace it' : 'Create video'}
                   </Button>
-                  <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : 'Copy'}</Button>
+                  <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : copyFailed ? 'Couldn’t copy' : 'Copy'}</Button>
                   <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={download}>Download</Button>
                   {desk.script.trim() ? <Button variant="secondary" disabled={!!busy} onClick={() => store.updateDesk((d) => startOwn(d))}>New script</Button> : null}
                   <span className="qs-quiethint" role="status">

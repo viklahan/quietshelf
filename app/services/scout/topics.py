@@ -46,9 +46,9 @@ MIN_DAYS_UP = 5  # of 7: one odd day is not a week
 PAUSE = 0.25  # between articles
 TURNED_AWAY = (5, 20, 60)  # seconds to wait when Wikipedia says slow down
 MAX_QUESTIONS = 6
-MAX_POSTS = 4
+MAX_POSTS = 2  # two that are felt beat four that fill the space
 SORT_EACH = 32  # questions, and posts, sent to be sorted
-SHAPE = 2  # raise it when a run gathers something new, and a deploy works the topics out again
+SHAPE = 3  # raise it when a run gathers something new, and a deploy works the topics out again
 POST_CHARS = 240
 MAX_AGE = 8 * 86400  # "this week" stops being true
 MORNING = 5  # Pacific; Wikipedia's count for the day before is in by then
@@ -65,11 +65,11 @@ meaning that experience in a person's life and no other sense of the word.
 QUESTIONS were typed into search bars. Choose up to 6 that someone living with this would ask, each
 asking something different, the most human first. Leave out songs, films, books, games, brands,
 products, celebrities, animals, politics, religious rulings, and broken phrases.
-POSTS are public, each from the place named. Choose up to 8, best first, where a real person lets
+POSTS are public, each from the place named. Choose up to 4, best first, where a real person lets
 you feel what living with this is like: a moment, an ache, something admitted. The topic must be what the
-post is about, not a word in passing. Leave out explaining, advice, tips and slogans, organisations and
+post is about, not a word in passing or a figure of speech. Leave out explaining, advice, tips and slogans, organisations and
 campaigns, anyone selling, coaching or writing fiction or poems, anyone who may be a child or in danger,
-anyone telling of their sexuality, gender or illness, posts that make no sense alone, jokes, adverts, politics, fiction, games, song lyrics, crude or hateful language, anything sexual,
+anyone telling of their sexuality, gender or illness, posts that make no sense alone, jokes, adverts, politics, fiction, games, song lyrics, scripture or prayers, quoted or retold, crude or hateful language, anything sexual,
 anything about self-harm or abuse, and anything that names or could identify a private person.
 Fewer is better than weak. Choosing none is a good answer.
 """ + DATA_RULE + """

@@ -42,6 +42,7 @@ SENSITIVE = re.compile(r"\b(?:suicid\w*|kill(?:ing|ed)?|self.?harm\w*|abus\w*|ra
 _YOUNG = re.compile(r"\b(?:[89]|1[0-7])\s?(?:yo\b|y/o|years?[ -]old|[mf]\b)|\bI(?:'m|\u2019m| am) (?:[89]|1[0-7])\b|"
                     r"\b(?:middle|high) ?school|\bmy teachers?\b|\bhomework\b|\b(?:9|10|11|12)th grade", re.I)
 _PETS = re.compile(r"\b(?:dogs?|pups?|pupp(?:y|ies)|cats?|kittens?|kitty|foster (?:mom|fail))\b", re.I)  # most of what "adoption" finds
+_SCRIPTURE = re.compile(r"\b(?:ungodly|thee|thou|thy|psalms?|scriptures?|the lord|gospel|holy spirit|righteous(?:ness)?|god works)\b", re.I)
 _SMALL = {"being", "with", "from", "that", "your", "about", "over"}
 
 
@@ -100,6 +101,9 @@ def about(topic: dict) -> re.Pattern:
 def _quoting(run: str) -> bool:
     """Someone else's words: a long quotation, or one that began or ends outside the run."""
     opened, closed = len(re.findall("\u201c", run)), len(re.findall("\u201d", run))
+    # A single closing mark after a stop is the end of speech; elsewhere it is an apostrophe.
+    if re.search(r"[.,!?]\u2019(?=\s|$)", run) and "\u2018" not in run or re.search(r"\u2018[^\u2018]{40,}[.,!?]\u2019", run):
+        return True
     return opened != closed or run.count('"') % 2 == 1 or bool(re.search(r'["\u201c][^"\u201d]{40,}["\u201d]', run))
 
 
@@ -114,7 +118,7 @@ def passage(text: str, subject: re.Pattern) -> str:
                 break
             run += " " + more
         me = len(_ME.findall(run))
-        if not SHORTEST <= len(run) <= PASSAGE or me < 2 or not subject.search(run) or _quoting(run):
+        if not SHORTEST <= len(run) <= PASSAGE or me < 2 or not subject.search(run) or _quoting(run) or _SCRIPTURE.search(run):
             continue
         score = min(me, 4) + 2 * len({m.lower() for m in _FELT.findall(run)})
         if score > best_score:

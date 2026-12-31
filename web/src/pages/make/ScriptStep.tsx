@@ -1,8 +1,10 @@
 import React from 'react';
 import { Icon, ScriptTextarea } from '../../components/DesignSystem';
-import { GroundRow, mapFitsText, Tooltip } from '../../components/SharedUi';
+import { CopyButton, GroundRow, mapFitsText, Tooltip } from '../../components/SharedUi';
 import { ScriptDrop } from '../../components/ScriptDrop';
 import { countWords, MAKE_MAX_WORDS, MAKE_MIN_WORDS, type Shape } from '../../make/flowState';
+import { fileBase } from '../../make/extras';
+import { saveBlob } from '../../make/saveBlob';
 import { readTime } from '../../make/scenes';
 import type { StoryMapData } from '../../types';
 import { CLIP_LENGTHS } from '../../videoOptions';
@@ -59,6 +61,20 @@ export function ScriptStep({
           <span>
             ≈ <strong>{readTime(words)}</strong> read aloud
           </span>
+          {script.trim() ? (
+            <>
+              <CopyButton text={script} ariaLabel="Copy the script" />
+              <button
+                type="button"
+                className="qs-copy"
+                onClick={() => saveBlob(`${fileBase(script.trim().split('\n')[0], 'script')}.txt`, new Blob([script], { type: 'text/plain' }))}
+              >
+                <Icon name="download" size={13} />
+                Download
+              </button>
+              <Tooltip text="Your script stays in this browser on its own. Download saves it as a text file." />
+            </>
+          ) : null}
         </div>
         <ScriptDrop
           key={piece}

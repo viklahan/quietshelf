@@ -97,6 +97,8 @@ export interface Character {
   arc?: string;
   /** Small picture: image data made in the browser, or one of the sample's own files. */
   image?: string;
+  /** Put on the map by the writer, not found in the text or imagined. */
+  added?: boolean;
   texture?: CharacterTexture;
   relationships?: CharacterRelationship[];
 }
@@ -114,6 +116,8 @@ export interface StoryMapData {
   characters: Character[];
   positions?: Record<string, CorkPosition>;
   castings?: Record<string, { url: string }>;
+  /** The writer has changed the people or their ties. */
+  edited?: boolean;
 }
 
 export interface StoryPromptItem {

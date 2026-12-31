@@ -45,7 +45,7 @@ const STUDIO_GUIDES: Array<{
       { text: 'Paste a chapter or upload your draft. If you made a Story Map, your cast comes along.', shot: 'blurb-1' },
       { text: 'Choose how it should sound and how long it should be, then Find my words.', shot: 'blurb-2' },
       { text: 'Compare three takes on a real back cover, and keep the ones you like.', shot: 'blurb-3' },
-      { text: 'Taglines, a store description and keywords are underneath, each with its own Copy.', shot: 'blurb-4' },
+      { text: 'Taglines, a store description and keywords are underneath, each with its own Copy. Download all puts everything in one text file.', shot: 'blurb-4' },
     ],
   },
   {
@@ -58,7 +58,7 @@ const STUDIO_GUIDES: Array<{
     steps: [
       { text: 'Open one of the week’s five topics for a way in and what people ask and say about it. Write about this gives you a titled, empty page with all of it beside you.', shot: 'scout-1' },
       { text: 'Or pick a feeling and its finished script opens. The original is locked, so picking it again always gives you a clean copy.', shot: 'scout-2' },
-      { text: 'Write in the box or drop in a Word, RTF or text file, up to 1,000 words. Versions keeps your last 200, so you can always go back.', shot: 'scout-3' },
+      { text: 'Write in the box or drop in a Word, RTF or text file, up to 1,000 words. Copy or Download it whenever you like. Versions keeps your last 200, so you can always go back.', shot: 'scout-3' },
       { text: 'When it is ready, choose Create video. It opens in Promote, where you pick clips, record a voice and make the video.', shot: 'scout-4' },
     ],
   },
@@ -70,7 +70,7 @@ const STUDIO_GUIDES: Array<{
     inputs: 'A script from Scout, or your own: 100 to about 1,000 words, pasted or from a file',
     outputs: 'An MP4 with your clips, a recorded voice and, if you like, the words on screen, plus a thumbnail and the shot list',
     steps: [
-      { text: 'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes.', shot: 'promote-1' },
+      { text: 'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes. Copy and Download keep the script as text.', shot: 'promote-1' },
       { text: 'Scenes: pick a clip for each scene. Click another search box for different clips, or type your own search. Start right away: your choices stay put while later scenes arrive. A clip shorter than its scene repeats.', shot: 'promote-2' },
       { text: 'Voice: press Hear it to try Michael, Heart and Emma, click a name to choose, then record. The first recording downloads the voice to your browser, so give it a few minutes.', shot: 'promote-3' },
       { text: 'Video: choose how scenes change and whether the words show, press Play to check it, then Download MP4.', shot: 'promote-4' },
@@ -83,14 +83,14 @@ const STUDIO_GUIDES: Array<{
     title: 'Story Map',
     summary: 'Puts your cast on a corkboard: their pictures, the strings between them, and the places and objects that are theirs.',
     inputs: 'Excerpt (10+ words), uploaded draft, or saved Story Map JSON + optional pictures of your characters',
-    outputs: 'Draggable corkboard, Notion copy format, reusable JSON, and Imagine prompt seeds',
+    outputs: 'Draggable corkboard, a picture of it (PNG), a map file you can load again, text for Notion, and Imagine questions',
     steps: [
       { text: 'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.', shot: 'storymap-1' },
-      { text: 'Your cast goes up on the corkboard. Drag the cards anywhere. Small notes with icons show the places and objects tied to each person.', shot: 'storymap-2' },
+      { text: 'Your cast goes up on the corkboard. Drag the cards anywhere. Small notes with icons show the places and objects tied to each person. Save as picture gives you the board as an image.', shot: 'storymap-2' },
       { text: 'Click a string to see what is between two people.', shot: 'storymap-3' },
       { text: 'Click a card to read or edit that person’s profile.', shot: 'storymap-4' },
-      { text: 'Switch to List to read everyone straight through. Edit changes anything about a person except their strings.', shot: 'storymap-5' },
-      { text: 'Choose Add picture under anyone in List to put their face on the corkboard. Pictures stay in your browser, so use Save map to keep them, and your cast, in a file.', shot: 'storymap-6' },
+      { text: 'Switch to List to read everyone straight through. Edit changes anything about a person, their relationships included, or removes them. Add someone is at the end.', shot: 'storymap-5' },
+      { text: 'Choose Add picture under anyone in List to put their face on the corkboard. Your map stays in this browser when you leave; Save map puts it all in a file you can load anywhere.', shot: 'storymap-6' },
     ],
   },
 ];

@@ -115,7 +115,7 @@ SAID = [{"text": f"post {i}", "url": f"u{i}", "date": "d", "likes": 9, "replies"
 def test_sorting_can_only_pick_from_what_was_found(monkeypatch):
     monkeypatch.setattr(topics, "generate_json", lambda *a: topics.Picked(questions=[2, 2, 99, 0], posts=[5, 1, 2, 3]))
     asked, said = topics.sort(T("a", 0, 0), ["q1", "q2"], SAID)
-    assert asked == ["q2"] and [p["text"] for p in said] == ["post 5", "post 1", "post 2", "post 3"]
+    assert asked == ["q2"] and [p["text"] for p in said] == ["post 5", "post 1"]
     assert set(said[0]) == {"text", "url", "date", "source"}
 
 
@@ -260,7 +260,7 @@ def test_only_the_best_writer_is_asked(monkeypatch):
 def test_one_from_each_place_before_a_second_from_any(monkeypatch):
     said = [{"text": f"{s}{i}", "url": "u", "date": "d", "source": s} for s, n in (("bluesky", 5), ("blog", 2), ("lemmy", 1)) for i in range(n)]
     monkeypatch.setattr(topics, "generate_json", lambda *a: topics.Picked(posts=list(range(1, 9))))
-    assert [p["text"] for p in topics.sort(T("a", 0, 0), [], said)[1]] == ["bluesky0", "blog0", "lemmy0", "bluesky1"]
+    assert [p["text"] for p in topics.sort(T("a", 0, 0), [], said)[1]] == ["bluesky0", "blog0"]
 
 
 def test_every_place_is_tidied_filtered_and_never_twice(monkeypatch):
