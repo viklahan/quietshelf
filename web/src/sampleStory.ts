@@ -9,7 +9,7 @@ export const SAMPLE_STORY = `Nora Vale came home on a Tuesday, eleven years late
 
 Her father, Elias, was at the wheelhouse window with his face to the water. He had piloted the Merrow ferry for forty years, and he still wore the navy jersey with the darned elbows. His beard had gone grey and the wind had cut deep lines round his eyes. He counted the engine's beats under his breath and did not turn round. When Nora was small he used to read a chapter aloud after the last crossing. Now his book of sea stories lay shut on the chart shelf with dust on it. It took Nora a minute to understand that he could not see her.
 
-"He made me promise to tell no one," said Maud Okafor, the island doctor, out on the quay. She had been Elias's friend since school. She wore her hair in a braided crown and a wine-red shawl over her good blouse, and she carried his eye drops in a tobacco tin. She walked up to the house at dusk to put them in, and then she went back to the surgery behind the chapel and wrote it all down by candlelight. She took off her round glasses before she said anything difficult. She took them off now. "I should have written to you anyway."
+"He made me promise to tell no one," said Maud Okafor, the island doctor, out on the quay. She had been Elias's friend since school. She wore her grey hair in a braided crown and a wine-red shawl over her good blouse, and she carried his eye drops in a tobacco tin. She walked up to the house at dusk to put them in, and then she went back to the surgery behind the chapel and wrote it all down by candlelight. She took off her round glasses before she said anything difficult. She took them off now. "I should have written to you anyway."
 
 Nora's brother Tobias had known for a year. He was the one who had stayed. He had a week's beard and grease to the wrists, and he wore their grandfather's tweed jacket with a ring of keys at his belt. He was up at five to light the boiler, and he ran the engine, the accounts and the house. He went quiet whenever money came up. "You get to come back," he told her in the cold hall of the ferry house. "I never got to leave."
 
@@ -178,7 +178,7 @@ export const SAMPLE_MAP: StoryMapData = {
       personality: 'Loyal to a fault, and sorry for it.',
       arc: 'Breaks a promise a year too late, then waits on the quay with blankets.',
       texture: {
-        appearance: 'her hair in a braided crown',
+        appearance: 'her grey hair in a braided crown',
         clothing: 'a wine-red shawl over her good blouse',
         habits: 'took off her round glasses before she said anything difficult',
         routines: 'walked up to the house at dusk',

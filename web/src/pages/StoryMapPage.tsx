@@ -13,6 +13,7 @@ import { buildPins, buildThreads, charId, drawStrings, layoutCork, layoutPins, n
 import type { Box, StoryPin } from '../corkboard';
 import { cleanCastings, cleanPictures } from '../safeUrl';
 import { readPicture } from '../picture';
+import { PIN_ICONS, pinIcon } from '../pinIcons';
 import type {
   Character,
   CharacterTexture,
@@ -324,7 +325,7 @@ function CorkBoard({
               key={x.id}
               className={`qs-storypin qs-storypin--${x.kind}`}
               style={{ left: `${p.x}px`, top: `${p.y}px`, width: `${QS_PIN.w}px`, height: `${QS_PIN.h}px` }}
-              title={x.text}
+              title={`${x.kind === 'place' ? 'Place' : 'Object'}: ${x.text}`}
               role="button"
               tabIndex={0}
               aria-label={`${x.kind === 'place' ? 'Place' : 'Object'}: ${x.text}, ${x.owners.map((o) => names[o]).join(' and ')}`}
@@ -338,7 +339,12 @@ function CorkBoard({
                 }
               }}
             >
-              <span className="qs-storypin__kind">{x.kind}</span>
+              <svg
+                className="qs-storypin__icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: PIN_ICONS[pinIcon(x.kind, x.text)] }}
+              />
               <span className="qs-storypin__text">{x.text}</span>
             </div>
           );

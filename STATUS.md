@@ -34,6 +34,8 @@ that were correct when written and silently outlived their reason.
   (`safePicture`); a web address is dropped, since it would tell its owner who opened the map.
 - The sample story is longer and all ten people have every detail filled in, each still quoted from
   the story, with ties told from both ends. Their portraits (from V) are in `web/public/assets/cast/`.
+- Places and objects on the board carry an icon chosen from their own words (`web/src/pinIcons.ts`,
+  a plain pin or box when nothing matches), in place of the small PLACE/OBJECT label.
 - Help's Story Map pictures 2 to 5 retaken.
 
 ## 1.35.0: What they say comes from more than Bluesky (not deployed yet)
