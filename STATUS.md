@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.40.0: an opening for an imagined cast (not pushed yet)
+## 1.40.0: an opening for an imagined cast (pushed 2026-12-31, not seen live yet)
 
 - Under an imagined cast, one button writes a first scene (300 to 500 words) from the people on the board. Stamped
   Imagined; Copy, Download, and a different one. `POST /api/storymap/opening`, one hourly run, refused for a map read
