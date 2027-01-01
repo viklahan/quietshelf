@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Icon } from '../../components/DesignSystem';
-import { Flame, loadLastMap, mapFitsText } from '../../components/SharedUi';
+import { Flame, loadLastMap, mapFitsText, StartOver } from '../../components/SharedUi';
 import * as api from '../../api';
 import { pexelsOrientation, toCard } from '../../make/cards';
 import { cacheKey, putClips } from '../../make/footageCache';
@@ -90,7 +90,7 @@ export function MakePage() {
   const bufferRef = React.useRef<Record<number, ShotListCard[]>>({});
   const beforeRef = React.useRef<ShotListCard[]>([]); // the set a re-run replaces, kept until its first chunk lands
   const keepRef = React.useRef<ShotListCard[]>([]); // its picks, waiting for their scene text to come back
-  const [askNew, setAskNew] = React.useState(false);
+  const [piece, setPiece] = React.useState(0); // a new piece forgets the last file's note
   const [exportAsk, setExportAsk] = React.useState(0); // the main button on Video asks VideoStep for the MP4
   const [videoReady, setVideoReady] = React.useState(false);
   const [thumbnail, setThumbnail] = React.useState(false);
@@ -142,8 +142,9 @@ export function MakePage() {
     if (exporting) return;
     stopStream();
     setHeldText(null);
-    setAskNew(false);
+    setLifted('');
     setError('');
+    setPiece((n) => n + 1);
     dispatch({ type: 'reset' });
   }
 
@@ -160,7 +161,6 @@ export function MakePage() {
     stopStream();
     beforeRef.current = s.scenes;
     keepRef.current = s.scenes.filter((c) => c.clip);
-    setAskNew(false);
     bufferRef.current = {};
     setError('');
     setLifted('');
@@ -260,6 +260,7 @@ export function MakePage() {
               );
             })}
           </ol>
+          <StartOver text="Clear your script, scenes and voice?" disabled={exporting || !(s.script || have)} onYes={newPiece} />
         </nav>
         <div className="qs-make__go">
           <Button size="lg" disabled={!canGo} onClick={onMain}>
@@ -304,26 +305,9 @@ export function MakePage() {
       {s.partial && !s.mapping && (s.step === 'script' || s.step === 'scenes') ? (
         <p className="qs-make__ask qs-make__ask--bar" role="status">
           <span>These scenes cover part of your script.</span>
-          {askNew ? (
-            <>
-              <span>Clear everything?</span>
-              <button type="button" className="qs-payoff__again" onClick={newPiece}>
-                Yes
-              </button>
-              <button type="button" className="qs-payoff__again" onClick={() => setAskNew(false)}>
-                Keep
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="qs-payoff__again" disabled={countWords(s.script) > MAKE_MAX_WORDS} onClick={findScenes}>
-                Read the whole script again
-              </button>
-              <button type="button" className="qs-payoff__again" onClick={() => setAskNew(true)}>
-                Start over
-              </button>
-            </>
-          )}
+          <button type="button" className="qs-payoff__again" disabled={countWords(s.script) > MAKE_MAX_WORDS} onClick={findScenes}>
+            Read the whole script again
+          </button>
         </p>
       ) : null}
       {run ? (
@@ -386,6 +370,7 @@ export function MakePage() {
 
         {s.step === 'script' ? (
           <ScriptStep
+            key={piece}
             script={s.script}
             onScript={editScript}
             shape={s.shape}
@@ -395,7 +380,6 @@ export function MakePage() {
             grounded={s.grounded}
             onGrounded={(on) => dispatch({ type: 'grounded', on })}
             storyMap={have && !s.partial ? null : storyMap /* it guides finding scenes, and they're found */}
-            onNewPiece={newPiece}
           />
         ) : s.step === 'scenes' ? (
           <ScenesStep

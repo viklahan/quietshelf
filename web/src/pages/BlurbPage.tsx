@@ -3,6 +3,7 @@ import { Button, Icon, ScriptTextarea, Stamp } from '../components/DesignSystem'
 import {
   Becoming,
   CopyButton,
+  StartOver,
   GroundRow,
   Tooltip,
   loadLastMap,
@@ -173,6 +174,19 @@ export function BlurbPage() {
 
   const storyDrop = useFileDrop(acceptFile);
 
+  /** Back to a blank page. Kept blurbs stay. */
+  function startOver() {
+    setPhase('compose');
+    setText('');
+    clearFile();
+    setTone('warm');
+    setLength('medium');
+    setError('');
+    setNotSaved(false);
+    setResult(null);
+    setGroundedBy(null);
+  }
+
   function clearFile() {
     setFile(null);
     setFileText(null);
@@ -272,7 +286,10 @@ export function BlurbPage() {
 
     return (
       <div className="qs-page qs-page--narrow">
-        <p className="qs-lead">Here are your words. Take the ones that feel like the book.</p>
+        <div className="qs-pagetop">
+          <p className="qs-lead">Here are your words. Take the ones that feel like the book.</p>
+          <StartOver text="Clear your story and these words? Blurbs you kept stay." disabled={false} onYes={startOver} />
+        </div>
         {groundedBy ? (
           <p className="qs-quiethint" style={{ marginBottom: 'var(--space-6)' }}>
             Grounded by your story map · {groundedBy.n}{' '}
@@ -394,23 +411,6 @@ export function BlurbPage() {
           <button
             type="button"
             className="qs-payoff__again"
-            onClick={() => {
-              setPhase('compose');
-              setText('');
-              setFile(null);
-              setFileText(null);
-              fileTokenRef.current = null;
-              setResult(null);
-              setGroundedBy(null);
-              if (fileRef.current) fileRef.current.value = '';
-            }}
-          >
-            <Icon name="rotate-ccw" size={13} />
-            New piece
-          </button>
-          <button
-            type="button"
-            className="qs-payoff__again"
             onClick={() => setPhase('compose')}
           >
             <Icon name="refresh-cw" size={13} />
@@ -423,9 +423,12 @@ export function BlurbPage() {
 
   return (
     <div className="qs-page qs-page--narrow">
-      <p className="qs-lead">
-        Paste your story, or bring the file. I’ll find the words to describe it.
-      </p>
+      <div className="qs-pagetop">
+        <p className="qs-lead">
+          Paste your story, or bring the file. I’ll find the words to describe it.
+        </p>
+        <StartOver text="Clear your story and choices? Blurbs you kept stay." disabled={!text && !file} onYes={startOver} />
+      </div>
 
       <div className="qs-step">
         <div className="qs-markwrap">

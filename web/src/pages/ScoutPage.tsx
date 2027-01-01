@@ -203,7 +203,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   </Button>
                   <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={() => copy(withTitle(desk.title, desk.script))}>{copied ? 'Copied' : copyFailed ? 'Couldn’t copy' : 'Copy'}</Button>
                   <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={download}>Download</Button>
-                  {desk.script.trim() ? <Button variant="secondary" disabled={!!busy} onClick={() => store.updateDesk((d) => startOwn(d))}>New script</Button> : null}
+                  {desk.script.trim() || desk.title.trim() || desk.topic ? <Button variant="secondary" disabled={!!busy} onClick={() => { setFeeling(''); store.updateDesk((d) => startOwn(d)); }}>New script</Button> : null}
                   <span className="qs-quiethint" role="status">
                     {(desk.script.trim() && blocked) || (confirmSend ? 'Promote already holds a script or scenes. This replaces them.' : desk.script.trim() ? 'Read it once out loud first.' : '')}
                   </span>

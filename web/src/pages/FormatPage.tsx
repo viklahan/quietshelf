@@ -2,7 +2,7 @@ import React from 'react';
 import ePub from 'epubjs';
 import JSZip from 'jszip';
 import { Button, Icon } from '../components/DesignSystem';
-import { Becoming, Shelf, StepLabel, Tooltip } from '../components/SharedUi';
+import { Becoming, Shelf, StartOver, StepLabel, Tooltip } from '../components/SharedUi';
 import * as api from '../api';
 import type { CoverSuggestion } from '../types';
 import { useFileDrop } from '../fileDrop';
@@ -629,6 +629,7 @@ export function FormatPage() {
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const coverRef = React.useRef<HTMLInputElement | null>(null);
 
+  const coverAsk = React.useRef(0); // covers that arrive after the page was cleared belong to nobody
   const suggestPage = React.useRef(0); // "Try different covers" asks for the next lot
   const [suggestNote, setSuggestNote] = React.useState('');
   const ownTitle = React.useRef(''); // the title we filled in from a file name, if it's still that
@@ -707,6 +708,7 @@ export function FormatPage() {
 
   async function loadSuggestions() {
     if (!storyFile || suggestionsLoading) return;
+    const ask = ++coverAsk.current;
     setSuggestionsLoading(true);
     setSuggestNote('');
     setSuggestions([]);
@@ -725,14 +727,15 @@ export function FormatPage() {
         page: suggestPage.current + 1,
         n: 3,
       });
+      if (ask !== coverAsk.current) return;
       const found = data.suggestions || [];
       suggestPage.current = found.length ? suggestPage.current + 1 : 0;
       setSuggestions(found);
       if (!found.length) setSuggestNote('No covers came back. Try again, upload your own, or carry on without one.');
     } catch (err) {
-      setSuggestNote(err instanceof Error ? err.message : 'Couldn’t look for covers just now.');
+      if (ask === coverAsk.current) setSuggestNote(err instanceof Error ? err.message : 'Couldn’t look for covers just now.');
     } finally {
-      setSuggestionsLoading(false);
+      if (ask === coverAsk.current) setSuggestionsLoading(false);
     }
   }
 
@@ -773,6 +776,8 @@ export function FormatPage() {
   }
 
   function reset() {
+    coverAsk.current += 1;
+    setSuggestionsLoading(false);
     setPhase('compose');
     setStoryFile(null);
     setCoverFile(null);
@@ -858,9 +863,16 @@ export function FormatPage() {
 
   return (
     <div className="qs-page qs-page--narrow">
-      <p className="qs-lead">
-        Turn your manuscript into a real EPUB 3 book without changing a single word of your writing.
-      </p>
+      <div className="qs-pagetop">
+        <p className="qs-lead">
+          Turn your manuscript into a real EPUB 3 book without changing a single word of your writing.
+        </p>
+        <StartOver
+          text="Clear everything on this page? Your own file isn’t touched."
+          disabled={!(storyFile || coverFile || chosenPhoto || title || subtitle || author || autoTypography || theme !== 'classic')}
+          onYes={reset}
+        />
+      </div>
 
       <div className="qs-step">
         <StepLabel n="1">Bring your story</StepLabel>
@@ -889,7 +901,7 @@ export function FormatPage() {
         ) : (
           <button
             type="button"
-            className={`qs-drop qs-scene qs-scene--book${storyDrop.over ? ' qs-drop--over' : ''}`}
+            className={`qs-drop qs-scene qs-scene--books${storyDrop.over ? ' qs-drop--over' : ''}`}
             onClick={() => fileRef.current?.click()}
             {...storyDrop.drop}
           >

@@ -101,7 +101,7 @@ export function ScenesStep({
   function remapUnmapped() {
     if (!remap || remapBusy) return;
     if (!remap.spans.length) {
-      setNote('This piece is too short to remap a part of it on its own — use “New piece” in Script to run the whole script again.');
+      setNote('This piece is too short to remap a part of it on its own — use Start over and paste the script again.');
       return;
     }
     const jobs = remap.spans.map((sp) => scenes.slice(sp.a, sp.b));

@@ -27,7 +27,7 @@ const STUDIO_GUIDES: Array<{
     inputs: 'A Word, RTF, text or Markdown manuscript + optional custom cover image',
     outputs: 'An .epub book, its cover, and in-browser OpenBook reader',
     steps: [
-      { text: 'Drop in your manuscript, then add the title and author.', shot: 'format-1' },
+      { text: 'Drop in your manuscript, then add the title and author. Start over, at the top, clears the page.', shot: 'format-1' },
       { text: 'Choose a feeling for the pages: Classic Literary, Cozy, Modern Clean, Children’s, Romantic, Dark and Tense, Poetic or Epic. It sets the fonts, the spacing and the look of a generated cover.', shot: 'format-2' },
       { text: 'Pick a cover. Ask for three that suit your story, and the one you pick gets your title and name. Or upload your own, or skip this and get a simple one.', shot: 'format-3' },
       { text: 'Press Begin. Your book comes back bound, with every word as you wrote it.', shot: 'format-4' },
@@ -42,7 +42,7 @@ const STUDIO_GUIDES: Array<{
     inputs: 'Pasted manuscript excerpt (50+ words) or uploaded file + optional Story Map grounding',
     outputs: 'Up to three distinct back-cover takes, taglines, query paragraph, comps, and store keywords',
     steps: [
-      { text: 'Paste a chapter or upload your draft. If you made a Story Map, your cast comes along.', shot: 'blurb-1' },
+      { text: 'Paste a chapter or upload your draft. If you made a Story Map, your cast comes along. Start over, at the top, clears the page; blurbs you kept stay.', shot: 'blurb-1' },
       { text: 'Choose how it should sound (Warm, Literary, Punchy, Mysterious, Playful, Romantic, Hopeful or Dark) and how long it should be, then Find my words.', shot: 'blurb-2' },
       { text: 'Compare up to three takes on a real back cover, and keep the ones you like.', shot: 'blurb-3' },
       { text: 'Taglines, a store description and keywords are underneath, each with its own Copy. Download all puts everything in one text file.', shot: 'blurb-4' },
@@ -71,7 +71,7 @@ const STUDIO_GUIDES: Array<{
     inputs: 'A script from Scout, or your own: 100 to about 1,000 words, pasted or from a file',
     outputs: 'An MP4 with your clips, a recorded voice and, if you like, the words on screen, plus a thumbnail and the shot list',
     steps: [
-      { text: 'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes. Copy and Download keep the script as text.', shot: 'promote-1' },
+      { text: 'Script: choose a shape (wide, tall or square) and a clip length (0–5, 0–10, 0–20 or 0–30 seconds), then Find my scenes. Copy and Download keep the script as text. Start over, under the steps, clears everything.', shot: 'promote-1' },
       { text: 'Scenes: pick a clip for each scene. Click another search box for different clips, or type your own search. Start right away: your choices stay put while later scenes arrive. A clip shorter than its scene repeats.', shot: 'promote-2' },
       { text: 'Voice: press Hear it to try Michael, Heart and Emma, click a name to choose, then record. The first recording downloads the voice to your browser, so give it a few minutes.', shot: 'promote-3' },
       { text: 'Video: choose how scenes change and whether the words show, press Play to check it, then Download MP4.', shot: 'promote-4' },
@@ -86,7 +86,7 @@ const STUDIO_GUIDES: Array<{
     inputs: '10 to 3,000 words, pasted or from a file, or a saved Story Map + optional pictures of your characters',
     outputs: 'Draggable corkboard, a picture of it (PNG), a map file you can load again, text for Notion, Imagine questions, and an opening scene for an imagined cast',
     steps: [
-      { text: 'Paste your story, or choose “Or use a sample story” to try a full board of ten people first.', shot: 'storymap-1' },
+      { text: 'Paste your story, or choose “Or use a sample story” to try a full board of ten people first. Start over, at the top, clears the page.', shot: 'storymap-1' },
       { text: 'Your cast goes up on the corkboard. Drag the cards anywhere. Small notes with icons show the places and objects tied to each person. Save as picture gives you the board as an image.', shot: 'storymap-2' },
       { text: 'Click a string to see what is between two people.', shot: 'storymap-3' },
       { text: 'Click a card to read or edit that person’s profile.', shot: 'storymap-4' },

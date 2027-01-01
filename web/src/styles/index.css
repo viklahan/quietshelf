@@ -1130,6 +1130,13 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-payoff__title { font-family: var(--font-display); font-style: italic; font-size: var(--fs-title); color: var(--text-body); margin: 0 0 var(--space-2) 0; }
 .qs-payoff__sub { font-family: var(--font-body); color: var(--text-muted); margin: 0 0 var(--space-10) 0; }
 .qs-payoff__action { margin-top: var(--space-10); display: flex; flex-direction: column; align-items: center; gap: var(--space-4); }
+/* Start over sits under the lead, in the same place on every tab. */
+.qs-pagetop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-10); }
+.qs-pagetop .qs-lead { margin-bottom: 0; }
+button.qs-startover { white-space: nowrap; text-decoration: none; color: var(--text-body); border: 1px solid var(--edge-strong); border-radius: 999px; padding: 6px 13px; }
+button.qs-startover:hover:enabled { color: var(--ember-400); border-color: rgba(197, 137, 59, 0.5); }
+.qs-make__ask.qs-startover { white-space: normal; }
+.qs-make__steps .qs-startover { margin-top: var(--space-3); }
 .qs-payoff__again {
   background: none; border: none; cursor: pointer; padding: 4px 2px;
   font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta);
@@ -3162,7 +3169,6 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-make__scriptmain { min-width: 0; }
 .qs-make__side { display: flex; flex-direction: column; gap: var(--space-3); }
 .qs-make__side .qs-groundrow { margin-top: 0; }
-.qs-make__newpiece { margin-top: var(--space-4); }
 .qs-make__over strong, .qs-make__over { color: var(--danger-text); }
 .qs-make__file { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; }
 .qs-make__drop { margin-top: var(--space-4); padding: var(--space-5) var(--space-4); gap: var(--space-2); }
@@ -3362,9 +3368,10 @@ html[data-theme="light"] .qs-scene--storm{--scene:url(/assets/scenes/storm-day.w
 html[data-theme="light"] .qs-scene--window{--scene:url(/assets/scenes/window-day.webp)}
 .qs-scene--stars{--scene:url(/assets/scenes/stars.webp)}
 html[data-theme="light"] .qs-scene--stars{--scene:url(/assets/scenes/stars-day.webp)}
-.qs-scene--book .qs-drop__hint{max-width:30ch;margin-inline:auto;text-wrap:balance}
-.qs-scene--book{--scene:url(/assets/scenes/book.webp)}
-html[data-theme="light"] .qs-scene--book{--scene:url(/assets/scenes/book-day.webp)}
+.qs-scene--books .qs-drop__hint{max-width:30ch;margin-inline:auto;text-wrap:balance}
+.qs-scene--books{--scene:url(/assets/scenes/books.webp);--veil:color-mix(in srgb,var(--surface-card) 50%,transparent)}
+@media (max-width:620px){.qs-scene--books{--veil:color-mix(in srgb,var(--surface-card) 71%,transparent)}}
+html[data-theme="light"] .qs-scene--books{--scene:url(/assets/scenes/books-day.webp)}
 .qs-scene--desk{--scene:url(/assets/scenes/desk.webp)}
 html[data-theme="light"] .qs-scene--desk{--scene:url(/assets/scenes/desk-day.webp)}
 .qs-scene--screening{--scene:url(/assets/scenes/screening.webp)}

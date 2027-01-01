@@ -348,6 +348,26 @@ export function StepLabel({ n, children }: { n?: string | number; children: Reac
   );
 }
 
+/** Clears a tab back to blank. Always there, greyed when there is nothing to clear, and it always asks. */
+export function StartOver({ text, disabled, onYes }: { text: string; disabled: boolean; onYes: () => void }) {
+  const [asking, setAsking] = React.useState(false);
+  if (asking && !disabled) {
+    return (
+      <p className="qs-make__ask qs-startover" role="group" aria-label={text}>
+        <span>{text}</span>
+        <button type="button" className="qs-payoff__again" onClick={() => { setAsking(false); onYes(); }}>Yes, start over</button>
+        <button type="button" className="qs-payoff__again" autoFocus onClick={() => setAsking(false)}>Keep</button>
+      </p>
+    );
+  }
+  return (
+    <button type="button" className="qs-payoff__again qs-startover" disabled={disabled} onClick={() => setAsking(true)}>
+      <Icon name="rotate-ccw" size={13} />
+      Start over
+    </button>
+  );
+}
+
 export function Tooltip({ text, label = 'More info' }: { text: string; label?: string }) {
   const id = React.useId();
   const mark = React.useRef<HTMLButtonElement | null>(null);

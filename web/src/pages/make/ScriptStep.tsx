@@ -26,7 +26,6 @@ export function ScriptStep({
   grounded,
   onGrounded,
   storyMap,
-  onNewPiece,
 }: {
   script: string;
   onScript: (text: string) => void; // MakePage guards edits once scenes exist
@@ -37,10 +36,7 @@ export function ScriptStep({
   grounded: boolean;
   onGrounded: (on: boolean) => void;
   storyMap: StoryMapData | null;
-  onNewPiece: () => void;
 }) {
-  const [piece, setPiece] = React.useState(0); // a new piece forgets the last file's note
-  const [askClear, setAskClear] = React.useState(false);
   const words = countWords(script);
 
   return (
@@ -78,7 +74,6 @@ export function ScriptStep({
           ) : null}
         </div>
         <ScriptDrop
-          key={piece}
           onText={(text, count) => {
             onScript(text);
             return count < MAKE_MIN_WORDS ? `That file looks short — make sure it has at least ${MAKE_MIN_WORDS} words.` : '';
@@ -123,37 +118,6 @@ export function ScriptStep({
             <GroundRow map={storyMap} use={grounded} onChange={onGrounded} />
           </>
         ) : null}
-        <div className="qs-make__newpiece">
-          {askClear ? (
-            <p className="qs-make__ask" role="group" aria-label="Clear everything?">
-              <span>Clear everything?</span>
-              <button
-                type="button"
-                className="qs-payoff__again"
-                onClick={() => {
-                  setAskClear(false);
-                  setPiece((n) => n + 1);
-                  onNewPiece();
-                }}
-              >
-                Yes
-              </button>
-              <button type="button" className="qs-payoff__again" onClick={() => setAskClear(false)}>
-                Keep
-              </button>
-            </p>
-          ) : (
-            <button
-              type="button"
-              className="qs-payoff__again"
-              disabled={!script}
-              onClick={() => setAskClear(true)}
-            >
-              <Icon name="rotate-ccw" size={13} />
-              New piece
-            </button>
-          )}
-        </div>
       </aside>
     </div>
   );

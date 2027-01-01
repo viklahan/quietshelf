@@ -3,6 +3,7 @@ import { Button, Icon, ScriptTextarea, Stamp } from '../components/DesignSystem'
 import {
   Becoming,
   CopyButton,
+  StartOver,
   Tooltip,
   saveLastMap,
   useKeptDraft,
@@ -1030,6 +1031,25 @@ export function StoryMapPage() {
     setError('');
   }
 
+  /** Everything off the page, the pasted story too. Names what would go, so nobody is surprised. */
+  const going = [
+    sample ? 'the sample' : '',
+    ownMap || (!sample && map) ? 'your map' : '',
+    prompts && phase === 'prompts' ? 'these questions' : '',
+    text || file ? 'your story' : '',
+  ].filter(Boolean);
+  const startOver = (
+    <StartOver
+      text={`Clear ${going.join(' and ')}?${!sample && map && phase === 'map' ? ' Save map keeps a copy.' : ''}`}
+      disabled={!going.length || imagining}
+      onYes={() => {
+        reset();
+        setText('');
+        clearFile();
+      }}
+    />
+  );
+
   /** Their own map is on screen or set aside: starting again would lose it. */
   function askReset() {
     if (sample && !ownMap) reset();
@@ -1220,7 +1240,10 @@ export function StoryMapPage() {
   if (phase === 'prompts' && prompts) {
     return (
       <div className="qs-page qs-page--narrow">
-        <p className="qs-lead">Questions, not answers — each one opens a door.</p>
+        <div className="qs-pagetop">
+          <p className="qs-lead">Questions, not answers — each one opens a door.</p>
+          {startOver}
+        </div>
         {prompts.note ? (
           <p className="qs-quiethint" style={{ marginBottom: 'var(--space-6)' }}>
             {prompts.note}
@@ -1318,7 +1341,10 @@ export function StoryMapPage() {
     if (!imagined && !map.story_detected) {
       return (
         <div className="qs-page qs-page--narrow">
-          <p className="qs-lead">I read it carefully — there’s no story to map here yet.</p>
+          <div className="qs-pagetop">
+            <p className="qs-lead">I read it carefully — there’s no story to map here yet.</p>
+            {startOver}
+          </div>
           {map.note ? (
             <p className="qs-quiethint" style={{ marginBottom: 'var(--space-8)' }}>
               {map.note}
@@ -1353,6 +1379,7 @@ export function StoryMapPage() {
 
     return (
       <div className="qs-page qs-page--narrow">
+        <div className="qs-pagetop">
         <p className="qs-lead">
           {imagined
             ? 'A cast, imagined for you. Take what sparks; leave the rest.'
@@ -1362,6 +1389,8 @@ export function StoryMapPage() {
                 ? 'Your cast, with your changes.'
                 : 'Your cast, read from your pages.'}
         </p>
+        {startOver}
+        </div>
 
         {imagined ? (
           <div className="qs-imagined-banner">
@@ -1701,9 +1730,12 @@ export function StoryMapPage() {
 
   return (
     <div className="qs-page qs-page--narrow">
-      <p className="qs-lead">
-        Who’s in your story? I’ll map the people and how they connect — only what’s on the page.
-      </p>
+      <div className="qs-pagetop">
+        <p className="qs-lead">
+          Who’s in your story? I’ll map the people and how they connect — only what’s on the page.
+        </p>
+        {startOver}
+      </div>
 
       <div className="qs-step">
         <div className="qs-markwrap">

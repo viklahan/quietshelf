@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.43.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.44.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,14 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.44.0: Start over on every tab (pushed 2026-12-31, not seen live yet)
+
+- One button (`StartOver` in `web/src/components/SharedUi.tsx`) under the intro on Format, Blurb, Promote and Story Map. Greyed
+  when there is nothing to clear, names what would go, and always asks. Replaces "New piece", which Blurb cleared without asking.
+- Blurb's kept blurbs stay. Story Map's clears the pasted story too. Scout's New script does this job, saves to Versions, and
+  now also shows when only a title or topic is open. Covers still arriving when Format is cleared are ignored.
+- Format's picture is now `books`: four old hardbacks on a table with lamps behind (V chose it from three). Replaces 1.43.1's `book`.
 
 ## 1.43.1: a book on a table behind Format's box (pushed 2026-12-31, not seen live yet)
 

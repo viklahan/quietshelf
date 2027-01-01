@@ -9,7 +9,7 @@ import math
 import random
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 OUT = Path(__file__).resolve().parents[1] / "web" / "public" / "assets" / "scenes"
 W, H = 1600, 1000
@@ -140,53 +140,41 @@ def stars(rnd):
     return hills(img.filter(ImageFilter.GaussianBlur(.7)), rnd, (34, 30, 40), (12, 12, 16), 3, .82)
 
 
-def book(rnd):
-    """Format's: a finished book face down on a table, blurb and barcode up. It sits inside the wide strip the box shows."""
-    img = Image.new("RGB", (W, H), (84, 54, 31))
+def books(rnd):
+    """Format's: four old hardbacks stacked on a table, lamps out of focus behind. They sit inside the wide strip the box shows.
+    The spines use Georgia, so paint this one on Windows or a Mac."""
+    img = sky((0, (38, 30, 30)), (.6, (74, 52, 38)), (1, (52, 34, 22)))
+    img = lights(img, rnd, 22, [(255, 190, 110), (230, 150, 80), (255, 222, 170)], (26, 78), (.12, .62), .42).filter(ImageFilter.GaussianBlur(9))
+    floor = int(H * .715)
     d = ImageDraw.Draw(img, "RGBA")
-    for board in range(0, H, 168):
-        k = rnd.randint(-9, 9)
-        d.rectangle([0, board, W, board + 168], fill=(84 + k, 54 + k, 31 + k))
-        for _ in range(34):
-            y, x, n = board + rnd.uniform(4, 164), rnd.uniform(-300, W), rnd.uniform(200, 900)
-            d.line([(x, y), (x + n / 2, y + rnd.uniform(-4, 4)), (x + n, y)], fill=(38, 22, 12, rnd.randint(24, 80)), width=2)
-        d.line([(0, board), (W, board)], fill=(28, 17, 10), width=4)
-    img = glow(img.filter(ImageFilter.GaussianBlur(1.6)), W * .74, H * .42, 400, (96, 64, 30))
+    d.rectangle([0, floor, W, H], fill=(82, 52, 31))
+    for _ in range(320):
+        x, y, n = rnd.uniform(-400, W), rnd.uniform(floor + 3, H), rnd.uniform(300, 1300)
+        d.line([(x, y), (x + n, y)], fill=(*rnd.choice([(24, 13, 7), (24, 13, 7), (130, 88, 54)]), rnd.randint(8, 34)), width=rnd.choice((1, 2, 3)))
+    d.line([(0, floor), (W, floor)], fill=(176, 122, 74, 120), width=3)
 
-    w, h = 344, 490
-    cover = Image.new("RGBA", (w + 24, h + 24))
-    c = ImageDraw.Draw(cover)
-    c.rectangle([0, 12, w, h + 12], fill=(222, 208, 180))  # the pages, seen past the cover's edge
-    for y in range(h + 2, h + 12, 3):
-        c.line([(2, y), (w, y)], fill=(168, 150, 122))
-    c.rounded_rectangle([8, 0, w + 20, h], 5, fill=(28, 84, 88))
-    c.rectangle([w - 6, 0, w + 20, h], fill=(20, 62, 66))  # the spine, on the right when a book lies face down
-    c.line([(w - 8, 0), (w - 8, h)], fill=(54, 116, 118), width=2)
-    for i in range(2):
-        c.rectangle([44, 46 + i * 24, 44 + (262, 186)[i], 57 + i * 24], fill=(240, 196, 112))
-    y = 122
-    for lines in (5, 4, 3):
-        for i in range(lines):
-            n = 262 if i < lines - 1 else rnd.randint(110, 190)
-            c.rectangle([44, y, 44 + n, y + 6], fill=(206, 216, 204))
-            y += 16
-        y += 14
-    c.rectangle([188, 380, 314, 466], fill=(248, 244, 234))
-    x = 198
-    while x < 302:
-        bar = rnd.choice((2, 2, 3, 5))
-        c.rectangle([x, 388, x + bar - 1, 446], fill=(18, 18, 20))
-        x += bar + rnd.choice((2, 3, 4))
-    for i in range(10):
-        c.rectangle([200 + i * 10, 452, 205 + i * 10, 459], fill=(40, 40, 42))
-    c.ellipse([46, 420, 82, 456], outline=(240, 196, 112), width=4)
-    cover = cover.rotate(-7, Image.BICUBIC, expand=True)
-    at = (int(W * .8 - cover.width / 2), int(H * .5 - cover.height / 2))
-    shade = Image.new("L", (W, H), 0)
-    shade.paste(cover.getchannel("A").point(lambda v: int(v * .75)), (at[0] - 16, at[1] + 20))
-    img.paste(Image.new("RGB", (W, H), (14, 8, 5)), (0, 0), shade.filter(ImageFilter.GaussianBlur(15)))
-    img.paste(cover, at, cover)
-    return img.filter(ImageFilter.GaussianBlur(.7))
+    y = floor + 42
+    shade = Image.new("L", (W, H))
+    ImageDraw.Draw(shade).ellipse([1020, y - 22, 1580, y + 34], fill=215)
+    img.paste((12, 7, 4), (0, 0, W, H), shade.filter(ImageFilter.GaussianBlur(16)))
+    for title, w, h, c, dx in (("THE LAST FERRY", 470, 86, (150, 56, 44), 0), ("MERROW", 430, 62, (44, 92, 92), 26),
+                               ("A House by the Water", 452, 74, (172, 128, 62), -14), ("Tides", 372, 50, (64, 72, 112), 20)):
+        x, y = 1300 - w // 2 + dx, y - h
+        spine = Image.new("RGB", (w, h))
+        s = ImageDraw.Draw(spine)
+        for r in range(h):  # round, lit from above
+            t = r / h
+            k = .42 + .85 * math.sin(math.pi * (t * .86 + .1)) ** .8 * (1 - t * .35)
+            s.line([(0, r), (w, r)], fill=tuple(min(255, int(v * k)) for v in c))
+        for at in (.07, .1, .9, .93):
+            s.rectangle([w * at, 0, w * at + 3, h], fill=tuple(min(255, int(v * 1.5 + 50)) for v in c))
+        s.text((w / 2, h / 2), title, font=ImageFont.truetype("georgia.ttf", int(h * .38)), fill=(250, 226, 170), anchor="mm")
+        across = Image.linear_gradient("L").rotate(90).resize((w, h)).point([150 + int(v * .41) for v in range(256)])
+        shape = Image.new("L", (w, h))
+        ImageDraw.Draw(shape).rounded_rectangle([0, 0, w - 1, h - 1], 9, fill=255)
+        img.paste(ImageChops.multiply(spine, Image.merge("RGB", [across] * 3)), (x, y), shape)
+        ImageDraw.Draw(img, "RGBA").line([(x + 8, y + h), (x + w - 8, y + h)], fill=(6, 4, 3, 190), width=4)
+    return glow(img.filter(ImageFilter.GaussianBlur(.7)), W * .86, H * .3, 210, (54, 34, 14))
 
 
 def desk(rnd):
@@ -232,7 +220,7 @@ def day(img: Image.Image) -> Image.Image:
     return ImageChops.multiply(lit, Image.new("RGB", (W, H), (255, 245, 228)))
 
 
-SCENES = (dawn, mist, rain, warm, storm, window, stars, book, desk, screening)
+SCENES = (dawn, mist, rain, warm, storm, window, stars, books, desk, screening)
 
 
 def main() -> None:
