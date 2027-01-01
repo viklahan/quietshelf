@@ -12,6 +12,7 @@ import { mapFitsSource } from '../grounding';
 import { saveBlob } from '../make/saveBlob';
 import * as api from '../api';
 import type { BlurbResult, KeptBlurb } from '../types';
+import { useFileDrop } from '../fileDrop';
 
 const QS_HIDDEN_INPUT: React.CSSProperties = {
   position: 'absolute',
@@ -39,6 +40,7 @@ const QS_LENGTHS = [
   { id: 'full', label: 'Full' },
 ];
 
+const BLURB_READS = 2000; // words; server sample_text
 const QS_KEPT_KEY = 'qs.blurb.kept';
 const QS_OPEN_KEY = 'qs.blurb.open'; // the words on screen, so changing tabs doesn't lose them
 
@@ -68,11 +70,12 @@ function loadKeptBlurbs(): KeptBlurb[] {
   }
 }
 
-function saveKeptBlurbs(list: KeptBlurb[]): void {
+function saveKeptBlurbs(list: KeptBlurb[]): boolean {
   try {
-    localStorage.setItem(QS_KEPT_KEY, JSON.stringify(list.slice(0, 12)));
+    localStorage.setItem(QS_KEPT_KEY, JSON.stringify(list));
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
@@ -117,7 +120,8 @@ export function BlurbPage() {
   const [take, setTake] = React.useState(open?.take || 0);
   const [comps, setComps] = React.useState<string[]>(open?.comps || []);
   const [kept, setKept] = React.useState<KeptBlurb[]>(loadKeptBlurbs);
-  const [justKept, setJustKept] = React.useState(false);
+  const [keptTakes, setKeptTakes] = React.useState<number[]>([]);
+  const [notSaved, setNotSaved] = React.useState(false);
   const [gmap] = React.useState(loadLastMap);
   const [useMap, setUseMap] = React.useState(() => {
     const m = loadLastMap();
@@ -140,7 +144,10 @@ export function BlurbPage() {
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files && e.target.files[0];
-    if (!f) return;
+    if (f) acceptFile(f);
+  }
+
+  function acceptFile(f: File) {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     if (!['docx', 'rtf', 'txt'].includes(ext)) {
       setError('I can only read Word (.docx), RTF, or text files for now. Try one of those?');
@@ -159,6 +166,8 @@ export function BlurbPage() {
         /* unreadable here: the map simply won't ground; /api/blurb still reads the file */
       });
   }
+
+  const storyDrop = useFileDrop(acceptFile);
 
   function clearFile() {
     setFile(null);
@@ -190,7 +199,7 @@ export function BlurbPage() {
       setResult(res);
       setTake(0);
       setComps(res.comps || []);
-      setJustKept(false);
+      setKeptTakes([]);
       setGroundedBy(
         grounding ? { n: grounding.characters.length, fabricated: !!grounding.fabricated } : null
       );
@@ -250,9 +259,11 @@ export function BlurbPage() {
         comps,
       };
       const next = [entry, ...kept];
+      const saved = saveKeptBlurbs(next);
+      setNotSaved(!saved);
+      if (!saved) return;
       setKept(next);
-      saveKeptBlurbs(next);
-      setJustKept(true);
+      setKeptTakes([...keptTakes, takeIdx]);
     };
 
     return (
@@ -305,9 +316,9 @@ export function BlurbPage() {
             </div>
             <div className="qs-bcr-actions">
               <CopyButton text={variants[takeIdx]} label="Copy back-cover copy" />
-              <button type="button" className="qs-copy" onClick={keepThis} disabled={justKept}>
-                <Icon name={justKept ? 'check' : 'feather'} size={13} />
-                {justKept ? 'Kept on your shelf' : 'Keep this blurb'}
+              <button type="button" className="qs-copy" onClick={keepThis} disabled={keptTakes.includes(takeIdx)}>
+                <Icon name={keptTakes.includes(takeIdx) ? 'check' : 'feather'} size={13} />
+                {keptTakes.includes(takeIdx) ? 'Kept on your shelf' : 'Keep this blurb'}
               </button>
               <button type="button" className="qs-copy" onClick={downloadAll}>
                 <Icon name="download" size={13} />
@@ -315,6 +326,12 @@ export function BlurbPage() {
               </button>
               <Tooltip label="About saving" text="Keep this blurb puts this take in a list on this page, in this browser. Download all is a text file with every take and everything below." />
             </div>
+            {notSaved ? (
+              <p className="qs-note" role="status">
+                <Icon name="circle-alert" size={16} />
+                <span>This browser wouldn’t save it. Use Copy or Download all instead.</span>
+              </p>
+            ) : null}
           </section>
 
           <RCard label="Taglines" copyText={taglineCopy}>
@@ -444,17 +461,22 @@ export function BlurbPage() {
             </button>
           </div>
         ) : (
-          <button type="button" className="qs-drop" onClick={() => fileRef.current?.click()}>
+          <button
+            type="button"
+            className={`qs-drop${storyDrop.over ? ' qs-drop--over' : ''}`}
+            onClick={() => fileRef.current?.click()}
+            {...storyDrop.drop}
+          >
             <span className="qs-drop__ico">
               <Icon name="file-text" size={28} />
             </span>
             <p className="qs-drop__line">Bring me your story.</p>
-            <p className="qs-drop__hint">Word, RTF, or text</p>
+            <p className="qs-drop__hint">Choose or drop a file: Word, RTF, or text</p>
           </button>
         )}
-        {file ? (
+        {file || words > BLURB_READS ? (
           <p className="qs-quiethint" style={{ marginTop: 'var(--space-3)' }}>
-            Using your file. I’ll read a representative sample of it.
+            {file ? 'Using your file. If it is long, I' : 'This is long, so I'}’ll read the opening 1,200 words and 800 from the middle.
           </p>
         ) : null}
         {!file && text ? (
@@ -547,7 +569,8 @@ export function BlurbPage() {
                     setComps(k.comps || []);
                     setTone(k.tone);
                     setTake(0);
-                    setJustKept(false);
+                    setLength(k.length || 'medium');
+                    setKeptTakes([0]);
                     setGroundedBy(null);
                     setPhase('done');
                   }}

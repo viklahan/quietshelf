@@ -1112,6 +1112,12 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-face-cozy { font-family: var(--font-body); font-size: 1.06rem; line-height: 1.85; }
 .qs-face-modern { font-family: var(--font-body); font-size: 0.92rem; line-height: 1.45; letter-spacing: 0.005em; }
 .qs-face-children { font-family: var(--font-display); font-size: 1.3rem; line-height: 1.9; text-align: center; }
+.qs-face-romantic { font-family: var(--font-display); font-size: 1.12rem; line-height: 1.6; }
+.qs-face-romantic::first-line { font-style: italic; }
+.qs-face-suspense { font-family: var(--font-body); font-size: 0.96rem; line-height: 1.4; text-align: justify; }
+.qs-face-poetic { font-family: var(--font-display); font-size: 1.02rem; line-height: 1.95; padding: 0 12%; }
+.qs-face-epic { font-family: var(--font-display); font-size: 1.05rem; line-height: 1.5; text-align: justify; }
+.qs-face-epic::first-letter { float: left; font-size: 3.6rem; line-height: 0.78; padding: 4px 8px 0 0; color: var(--ember-400); }
 .qs-face-chapter { display: block; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: var(--ls-stamp); text-transform: uppercase; color: var(--text-faint); margin-bottom: 10px; }
 
 .qs-becoming { max-width: 420px; margin: var(--space-16) auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-8); }
@@ -3314,3 +3320,13 @@ html[data-theme="light"] :is(.qs-app, .qs-main, .qs-globewrap)::before, html[dat
 .qs-tie + .qs-payoff__again { margin-top: var(--space-3); }
 @media (max-width: 480px) { .qs-tie { grid-template-columns: minmax(0, 1fr) auto; } .qs-tie > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
 .qs-mapline__save { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+
+/* The shelf mark, barely there, in the corner of every card. It is part of the card's own
+   background, so it takes no room and nothing can be covered by it. html:root outranks the
+   hover and chosen states, which repaint the background and would lose it. */
+html { --card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 14 48 42'%3E%3Cg opacity='.05' fill='%23ede4d3'%3E%3Crect x='16' y='23' width='7' height='28' rx='1.5'/%3E%3Crect x='25' y='18' width='8' height='33' rx='1.5' opacity='.55'/%3E%3Crect x='38' y='19.5' width='7' height='31.5' rx='1.5' fill='%23c5893b' transform='rotate(-10 38 51)'/%3E%3Crect x='10' y='51' width='44' height='2.5' rx='1.25'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="light"] { --card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 14 48 42'%3E%3Cg opacity='.06' fill='%2363605a'%3E%3Crect x='16' y='23' width='7' height='28' rx='1.5'/%3E%3Crect x='25' y='18' width='8' height='33' rx='1.5' opacity='.55'/%3E%3Crect x='38' y='19.5' width='7' height='31.5' rx='1.5' fill='%23533a19' transform='rotate(-10 38 51)'/%3E%3Crect x='10' y='51' width='44' height='2.5' rx='1.25'/%3E%3C/g%3E%3C/svg%3E"); }
+html:root :is(.qs-shelfcard, .qs-theme, .qs-tonecard, .qs-rcard, .qs-char, .qs-imagine, .qs-pincard, .qs-smdrawer, .qs-tour-card, .qs-specimen-card, .qs-guide-panel, .qs-topics__open, .qs-voice, .qs-make__list, .qs-make__body--list > .qs-make__work, .qs-make__scriptmain, .qs-make__side, .qs-scout__desk > *) {
+  background-image: var(--card-mark); background-repeat: no-repeat; background-position: right 12px bottom 10px; background-size: min(28%, 130px) auto;
+}
+html:root .qs-smdrawer .qs-smdrawer__body .qs-char.qs-char { background-image: none; } /* the drawer has its own */

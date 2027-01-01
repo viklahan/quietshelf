@@ -66,13 +66,13 @@ def _extract_terms(title: str, passage: str) -> list[str]:
     return _fallback_terms(title)
 
 
-def _search_unsplash(client: httpx.Client, term: str, n: int) -> list[dict]:
+def _search_unsplash(client: httpx.Client, term: str, n: int, page: int = 1) -> list[dict]:
     key = config.unsplash_access_key()
     if not key:
         return []
     resp = client.get(
         "https://api.unsplash.com/search/photos",
-        params={"query": term, "per_page": n, "orientation": "portrait", "content_filter": "high"},
+        params={"query": term, "per_page": n, "page": page, "orientation": "portrait", "content_filter": "high"},
         headers={"Authorization": f"Client-ID {key}", "Accept-Version": "v1"},
     )
     resp.raise_for_status()
@@ -89,13 +89,13 @@ def _search_unsplash(client: httpx.Client, term: str, n: int) -> list[dict]:
     ]
 
 
-def _search_pexels(client: httpx.Client, term: str, n: int) -> list[dict]:
+def _search_pexels(client: httpx.Client, term: str, n: int, page: int = 1) -> list[dict]:
     key = config.pexels_api_key()
     if not key:
         return []
     resp = client.get(
         "https://api.pexels.com/v1/search",
-        params={"query": term, "per_page": n, "orientation": "portrait"},
+        params={"query": term, "per_page": n, "page": page, "orientation": "portrait"},
         headers={"Authorization": key},
     )
     resp.raise_for_status()
@@ -112,14 +112,14 @@ def _search_pexels(client: httpx.Client, term: str, n: int) -> list[dict]:
     ]
 
 
-def _search_pixabay(client: httpx.Client, term: str, n: int) -> list[dict]:
+def _search_pixabay(client: httpx.Client, term: str, n: int, page: int = 1) -> list[dict]:
     key = config.pixabay_api_key()
     if not key:
         return []
     resp = client.get(
         "https://pixabay.com/api/",
         params={
-            "key": key, "q": term, "per_page": max(3, n), "orientation": "vertical",
+            "key": key, "q": term, "per_page": max(3, n), "page": page, "orientation": "vertical",
             "image_type": "photo", "safesearch": "true",
         },
     )
@@ -140,11 +140,11 @@ def _search_pixabay(client: httpx.Client, term: str, n: int) -> list[dict]:
 _SOURCES = (_search_unsplash, _search_pexels, _search_pixabay)
 
 
-def _search_term(client: httpx.Client, term: str, n: int) -> list[dict]:
+def _search_term(client: httpx.Client, term: str, n: int, page: int = 1) -> list[dict]:
     """First source with results wins; each source failure just falls through."""
     for search in _SOURCES:
         try:
-            results = search(client, term, n)
+            results = search(client, term, n, page)
             if results:
                 return results
         except Exception as exc:  # HTTP/key/payload trouble - try the next source
@@ -152,7 +152,7 @@ def _search_term(client: httpx.Client, term: str, n: int) -> list[dict]:
     return []
 
 
-def get_cover_suggestions(title: str, passage: str = "", n: int = 3, exact: bool = False) -> list[dict]:
+def get_cover_suggestions(title: str, passage: str = "", n: int = 3, exact: bool = False, page: int = 1) -> list[dict]:
     """Up to n photo suggestions, ideally one per extracted term for variety.
     `exact=True` searches the title verbatim as the single term - used by the
     Thumbnail Studio, whose queries are already search-ready and whose variety
@@ -167,7 +167,7 @@ def get_cover_suggestions(title: str, passage: str = "", n: int = 3, exact: bool
     pools: list[list[dict]] = []
     with httpx.Client(timeout=_TIMEOUT, follow_redirects=True) as client:
         for term in terms:
-            pool = _search_term(client, term, n)
+            pool = _search_term(client, term, n, page)
             if pool:
                 pools.append(pool)
     # Interleave: term1[0], term2[0], term3[0], term1[1], ... dedupe by url.

@@ -25,7 +25,7 @@ The writer supplied ~{word_count} words of text. This may be an excerpt, not
 the whole manuscript - never state it as the book's word count.
 
 Produce a JSON object with exactly these fields:
-- "back_cover_variants": an array of 2-3 genuinely distinct takes on the
+- "back_cover_variants": an array of exactly 3 genuinely distinct takes on the
   back-cover copy, all in the desired tone and length. Each take must come at
   the book from a different angle (e.g. character-led / mood-led / hook-led) -
   not paraphrases of each other.

@@ -11,6 +11,8 @@ from zipfile import BadZipFile
 
 from striprtf.striprtf import rtf_to_text
 
+from app.textfile import decode
+
 
 class UnsupportedFormat(Exception):
     """The uploaded file is not a DOCX, RTF, or TXT, or its contents are not a
@@ -24,10 +26,10 @@ def extract_text(data: bytes, ext: str) -> str:
     clean 415, never an unhandled 500."""
     ext = ext.lower()
     if ext == ".txt":
-        return data.decode("utf-8", errors="ignore")
+        return decode(data)
     if ext == ".rtf":
         try:
-            return rtf_to_text(data.decode("utf-8", errors="ignore"))
+            return rtf_to_text(decode(data))
         except Exception as exc:
             raise UnsupportedFormat(
                 "That .rtf file couldn't be read - it may be corrupt. Try re-exporting it."
@@ -38,7 +40,13 @@ def extract_text(data: bytes, ext: str) -> str:
 
         try:
             doc = Document(io.BytesIO(data))
-            return "\n\n".join(p.text for p in doc.paragraphs if p.text.strip())
+            parts = []
+            for item in doc.iter_inner_content():  # paragraphs and tables, in the book's order
+                if hasattr(item, "rows"):
+                    parts += [" ".join(dict.fromkeys(c.text.strip() for c in row.cells if c.text.strip())) for row in item.rows]
+                else:
+                    parts.append(item.text)
+            return "\n\n".join(p for p in parts if p.strip())
         except (PackageNotFoundError, BadZipFile, KeyError, ValueError, OSError) as exc:
             raise UnsupportedFormat(
                 "That .docx file couldn't be read - it may be corrupt or not a real Word file. "

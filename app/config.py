@@ -52,6 +52,7 @@ DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 # key is doing. 0 = unpaced. Ollama is local - never paced by default.
 DEFAULT_PROVIDER_RPM = {"gemini": 8, "cerebras": 25}
 DEFAULT_RATE_LIMIT = 20  # requests per hour per IP
+SMALL_RATE_LIMIT = 60  # books, covers, reading a file, feedback, names in a story: per hour per IP
 FOOTAGE_RATE_LIMIT = 120  # clip searches per hour per IP; costs no AI, so counted apart
 VISIT_RATE_LIMIT = 240  # tabs opened and check-ins per hour per IP
 OWNER_TRIES_PER_HOUR = 10  # wrong owner codes per IP
@@ -71,6 +72,7 @@ LLM_TIMEOUT_SECONDS = 120.0
 # Promote word bounds
 MIN_WORDS = 100
 MAX_WORDS = 999999  # no real cap — the chunker handles any length
+STORYMAP_MAX_WORDS = 3000  # what the Story Map page promises, for pasted text and files alike
 PROMOTE_MAX_WORDS = 1120  # "about 1,000" plus room for the title. Promote only; the rest keep MAX_WORDS
 
 

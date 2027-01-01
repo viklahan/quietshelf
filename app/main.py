@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from app import allowance, config, visits
 from app.version import build_info
-from app.deps import client_ip, guard, require_access, require_owner, visit_guard, your_allowance
+from app.deps import client_ip, require_access, require_owner, small_guard, visit_guard, your_allowance
 from app.providers import validate_startup
 from app.services.blurb.router import router as blurb_router
 from app.services.format.router import router as format_router
@@ -157,7 +157,7 @@ class FeedbackIn(BaseModel):
 
 
 @app.post("/api/feedback")
-def submit_feedback(body: FeedbackIn, _: None = Depends(guard)) -> dict:
+def submit_feedback(body: FeedbackIn, _: None = Depends(small_guard)) -> dict:
     """Append a suggestion/bug report to a local file. No email involved at
     all — nothing to expose, nothing to configure, just a file the person
     running the server reads. Same access guard as the four tools."""

@@ -52,6 +52,34 @@ THEMES: dict[Theme, ThemeSpec] = {
         CSS_DIR / "children.css",
         (FONT_DIR / "Quicksand-Regular.ttf", FONT_DIR / "Quicksand-Bold.ttf"),
     ),
+    Theme.romantic: ThemeSpec(
+        Theme.romantic,
+        "Romantic",
+        "Flowing italic titles and a soft, open page. For love stories.",
+        CSS_DIR / "romantic.css",
+        (FONT_DIR / "EBGaramond-Regular.ttf", FONT_DIR / "EBGaramond-Italic.ttf"),
+    ),
+    Theme.suspense: ThemeSpec(
+        Theme.suspense,
+        "Dark and Tense",
+        "Stark capitals, close lines and a night-dark cover. For thrillers and mysteries.",
+        CSS_DIR / "suspense.css",
+        (FONT_DIR / "SourceSerif4-Regular.ttf", FONT_DIR / "SourceSerif4-Italic.ttf"),
+    ),
+    Theme.poetic: ThemeSpec(
+        Theme.poetic,
+        "Poetic",
+        "Wide margins and quiet space between passages. For poems and reflections.",
+        CSS_DIR / "poetic.css",
+        (FONT_DIR / "Newsreader-Regular.ttf", FONT_DIR / "Newsreader-Italic.ttf"),
+    ),
+    Theme.epic: ThemeSpec(
+        Theme.epic,
+        "Epic",
+        "Grand framed titles and a great opening letter. For fantasy and history.",
+        CSS_DIR / "epic.css",
+        (FONT_DIR / "EBGaramond-Regular.ttf", FONT_DIR / "EBGaramond-Italic.ttf"),
+    ),
 }
 
 

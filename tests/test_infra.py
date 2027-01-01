@@ -11,12 +11,12 @@ def test_health(client):
     assert set(body["services"]) == {"format", "blurb", "promote", "storymap", "scout"}
 
 
-def test_themes_endpoint_lists_four(client):
+def test_themes_endpoint_lists_all_eight(client):
     response = client.get("/api/format/themes")
     assert response.status_code == 200
     themes = response.json()["themes"]
-    assert len(themes) == 4
-    assert {t["id"] for t in themes} == {"classic", "cozy", "modern", "children"}
+    assert len(themes) == 8
+    assert {t["id"] for t in themes} == {"classic", "cozy", "modern", "children", "romantic", "suspense", "poetic", "epic"}
 
 
 def test_access_code_required_when_set(client, valid_script, monkeypatch):

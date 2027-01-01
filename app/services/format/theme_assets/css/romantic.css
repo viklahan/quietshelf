@@ -1,0 +1,10 @@
+@font-face { font-family: "BodySerif"; src: url("../fonts/EBGaramond-Regular.ttf"); font-weight: normal; font-style: normal; }
+@font-face { font-family: "BodySerif"; src: url("../fonts/EBGaramond-Italic.ttf"); font-weight: normal; font-style: italic; }
+body { font-family: "BodySerif", Georgia, serif; font-size: 1.08em; line-height: 1.6; margin: 1.4em 1.6em; text-align: left; }
+h1, h2 { font-family: "BodySerif", serif; font-weight: normal; font-style: italic; text-align: center; margin: 2.2em 0 1.4em; page-break-before: always; }
+h1 { font-size: 2.3em; margin: 2.4em 0 1.3em; }
+p { margin: 0; text-indent: 1.5em; widows: 2; orphans: 2; }
+p:first-of-type, h1 + p, h2 + p { text-indent: 0; }
+/* A chapter's first line leans in, like the start of a letter. */
+h1 + p::first-line { font-style: italic; }
+blockquote { margin: 1.2em 2em; font-style: italic; text-align: center; }

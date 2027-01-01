@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import JSONResponse
 
 from app import config
-from app.deps import guard
+from app.deps import guard, small_guard
 from app.http_errors import llm_error_to_response
 from app.ingest import UnsupportedFormat, extract_text
 from app.offload import run_ai, run_file
@@ -76,7 +76,7 @@ def _validate_caps(manuscript: str) -> int:
             status_code=422,
             detail="Need a bit more text to map - paste a few sentences of story.",
         )
-    if words > config.MAX_WORDS:
+    if words > config.STORYMAP_MAX_WORDS:
         raise HTTPException(status_code=422, detail=CAP_MESSAGE)
     return words
 
@@ -90,7 +90,7 @@ def _validate_imagine_caps(manuscript: str) -> int:
             status_code=422,
             detail="Give me a little material to imagine from - a few lines, notes, even a mood.",
         )
-    if words > config.MAX_WORDS:
+    if words > config.STORYMAP_MAX_WORDS:
         raise HTTPException(status_code=422, detail=CAP_MESSAGE)
     return words
 
@@ -100,7 +100,7 @@ async def scan(
     request: Request,
     text: str | None = Form(None),
     file: UploadFile | None = File(None),
-    _: None = Depends(guard),
+    _: None = Depends(small_guard),
 ):
     manuscript = await _read_manuscript(text, file)
     words = _validate_caps(manuscript)
@@ -158,7 +158,7 @@ async def imagine(
     file: UploadFile | None = File(None),
     mode: ImagineMode = Form(ImagineMode.seed),
     nudge: str = Form(""),
-    existing: str = Form(""),  # comma-separated names already on the map
+    existing: str = Form(""),  # names already on the map, one per line
     reroll: bool = Form(False),
     _: None = Depends(guard),
 ):
@@ -172,10 +172,10 @@ async def imagine(
         "storymap_imagine_request mode=%s words=%d reroll=%s provider=%s",
         mode.value, words, reroll, config.provider_name(),
     )
-    existing_names = [n.strip() for n in existing.split(",") if n.strip()]
+    existing_names = [n.strip() for n in (existing.splitlines() if "\n" in existing else existing.split(",")) if n.strip()]
     try:
         if mode is ImagineMode.prompts:
-            result = await run_ai(imagine_prompts, manuscript, nudge=nudge, reroll=reroll)
+            result = await run_ai(imagine_prompts, manuscript, nudge=nudge, existing=existing_names, reroll=reroll)
         else:
             result = await run_ai(
                 imagine_map, manuscript, mode, nudge=nudge, existing=existing_names, reroll=reroll

@@ -114,4 +114,4 @@ def test_simple_inline_tags_still_format(tmp_path):
     src = tmp_path / "m.txt"
     src.write_text("# One\n\nShe <i>ran</i>.<br/>Then *stopped*.\n", encoding="utf-8")
     body = text_of(build(tmp_path, src))
-    assert "<i>ran</i>" in body and "<em>stopped</em>" in body
+    assert "<em>ran</em>" in body and "<em>stopped</em>" in body

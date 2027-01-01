@@ -43,11 +43,15 @@ async function friendlyError(resp: Response, fallback: string): Promise<HttpErro
 export async function getCoverSuggestions(params: {
   title: string;
   passage?: string;
+  file?: File | null; // Word or RTF, when the page can't read the passage itself
+  page?: number;
   n?: number;
 }): Promise<{ suggestions: CoverSuggestion[] }> {
   const fd = new FormData();
   fd.append('title', params.title);
   fd.append('passage', params.passage || '');
+  if (params.file) fd.append('file', params.file);
+  fd.append('page', String(params.page ?? 1));
   fd.append('n', String(params.n ?? 3));
   const resp = await apiFetch('/api/format/cover-suggestions', { method: 'POST', body: fd });
   if (!resp.ok) throw await friendlyError(resp, 'Could not fetch cover suggestions.');
@@ -91,6 +95,7 @@ export async function formatBook(params: {
   theme: string;
   autoTypography?: boolean;
   cover?: File | null;
+  coverTitle?: boolean;
   coverStyle?: string;
   coverAccent?: string;
 }): Promise<{ blob: Blob; filename: string }> {
@@ -102,6 +107,7 @@ export async function formatBook(params: {
   fd.append('theme', params.theme);
   if (params.autoTypography) fd.append('auto_typography', 'true');
   if (params.cover) fd.append('cover_image', params.cover);
+  if (params.cover && params.coverTitle) fd.append('cover_title', 'true');
   if (!params.cover && params.coverStyle) fd.append('cover_style', params.coverStyle);
   if (!params.cover && params.coverAccent) fd.append('cover_accent', params.coverAccent);
 
@@ -320,7 +326,7 @@ export async function storymapImagine(params: {
   const fd = storyForm(params);
   fd.append('mode', params.mode || 'seed');
   if (params.nudge) fd.append('nudge', params.nudge);
-  if (params.existing && params.existing.length) fd.append('existing', params.existing.join(','));
+  if (params.existing && params.existing.length) fd.append('existing', params.existing.map((n) => `${n}\n`).join(''));
   if (params.reroll) fd.append('reroll', 'true');
   const resp = await apiFetch('/api/storymap/imagine', { method: 'POST', body: fd });
   if (!resp.ok) {

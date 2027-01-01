@@ -38,7 +38,8 @@ export type FlowAction =
   | { type: 'mapDone'; title: string; missed?: number }
   | { type: 'mapFail' }
   | { type: 'pick'; index: number; clip: FootageClip | null }
-  | { type: 'durations'; durs: Array<{ index: number; seconds: number }> }
+  | { type: 'durations'; durs: Array<{ index: number; seconds: number }>; gap?: number } // gap: the pause between scenes
+  | { type: 'missed'; more: number }
   | { type: 'voice'; id: string }
   | { type: 'voiced'; key: string }
   | { type: 'step'; step: Step }
@@ -97,9 +98,8 @@ export function sceneVoiceKey(scenes: ShotListCard[], voice: string): string {
 }
 
 function fmt(s: number): string {
-  const m = Math.floor(s / 60);
-  const ss = Math.round(s % 60);
-  return `${m}:${String(ss).padStart(2, '0')}`;
+  const t = Math.round(s);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }
 
 function clampSel(i: number, n: number): number {
@@ -200,7 +200,7 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
         if (!d) return c;
         const start = t;
         const end = t + d.seconds;
-        t = end;
+        t = end + (a.gap || 0);
         return {
           ...c,
           startTime: fmt(start),
@@ -210,6 +210,8 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
       });
       return { ...s, scenes };
     }
+    case 'missed':
+      return { ...s, missed: Math.max(0, s.missed + a.more) };
     case 'voice':
       return { ...s, voice: a.id, voiceKey: '' };
     case 'voiced':

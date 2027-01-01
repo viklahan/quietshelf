@@ -1,6 +1,6 @@
 import React from 'react';
 import { Icon } from '../../components/DesignSystem';
-import { loadVoice } from '../../make/audioStore';
+import { loadVoice, scenesNeedingVoice } from '../../make/audioStore';
 import { clipLinks, fileBase, shotListText } from '../../make/extras';
 import { saveBlob } from '../../make/saveBlob';
 import { sceneVoiceKey } from '../../make/flowState';
@@ -62,6 +62,8 @@ export function ExtrasDrawer({
       return;
     }
     saveBlob(`${fileBase(title, 'quiet-shelf')}-voice.wav`, floatToWavBlob(stitch(n).audio, n.sampleRate));
+    const rest = scenesNeedingVoice(scenes, n).length;
+    if (rest) setNote(`Saved, but ${rest} ${rest === 1 ? 'scene has' : 'scenes have'} no voice yet, so ${rest === 1 ? 'it isn’t' : 'they aren’t'} in it.`);
   }
 
   return (

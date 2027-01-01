@@ -101,6 +101,7 @@ export function App() {
       window.history.pushState({ tab: nextTab }, '', `#${nextTab}`);
       setTab(nextTab);
       setToFeedback(0);
+      setToPrivacy(0);
       window.scrollTo({ top: 0 });
     },
     [tab],
@@ -112,6 +113,7 @@ export function App() {
     function onPop(e: PopStateEvent) {
       const stateTab = tabFromLocation();
       setToFeedback(0);
+      setToPrivacy(0);
       setTab(QS_VALID_TABS.includes(stateTab) ? stateTab : 'home');
       window.scrollTo({ top: 0 });
     }
@@ -122,7 +124,7 @@ export function App() {
 
   let view: React.ReactNode = null;
   if (tab === 'home') {
-    view = <HomePage onNavigate={navigateTo} onPrivacy={() => { setToPrivacy((n) => n + 1); navigateTo('about'); }} />;
+    view = <HomePage onNavigate={navigateTo} onPrivacy={() => { navigateTo('about'); setToPrivacy((n) => n + 1); }} />;
   } else if (tab === 'format') view = <FormatPage />;
   else if (tab === 'blurb') view = <BlurbPage />;
   else if (tab === 'promote') view = <MakePage />;

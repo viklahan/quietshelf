@@ -206,7 +206,7 @@ export function AllowanceMeter() {
         <p className="qs-quiethint">Checking…</p>
       )}
       <p className="qs-quiethint">
-        Looking here uses nothing up, and neither do Format, Scout’s scripts or recording a voice.
+        Looking here uses nothing up, and neither do Format, Scout’s finished scripts or recording a voice.
       </p>
     </section>
   );

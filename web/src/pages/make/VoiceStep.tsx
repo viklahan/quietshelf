@@ -15,7 +15,7 @@ import {
   voiceComplete,
 } from '../../make/audioStore';
 import { sceneVoiceKey, type FlowAction } from '../../make/flowState';
-import { floatToWavBlob, narrateOne, QS_NARRATE_VOICES, stitch, type Narration } from '../../narration';
+import { floatToWavBlob, narrateOne, QS_NARRATE_VOICES, QS_SEGMENT_GAP_S, stitch, type Narration } from '../../narration';
 import type { TimedWord } from '../../readAlong';
 import type { ShotListCard } from '../../types';
 import { PartialNote } from './PartialNote';
@@ -29,6 +29,7 @@ interface Job {
   progress: string;
   listen: ((m: string) => void) | null;
   cancelled: boolean;
+  error: string; // stopped part-way, with some scenes kept
   done: Promise<Narration | null>;
 }
 let job: Job | null = null;
@@ -124,7 +125,7 @@ export function VoiceStep({
     if (!mounted.current || keyRef.current !== k) return;
     setNarration(n);
     if (!voiceComplete(scenesRef.current, n)) return;
-    dispatch({ type: 'durations', durs: narrationDurations(n) });
+    dispatch({ type: 'durations', durs: narrationDurations(n), gap: QS_SEGMENT_GAP_S });
     dispatch({ type: 'voiced', key: k });
   }
 
@@ -136,6 +137,7 @@ export function VoiceStep({
       .then(
         (n) => {
           if (n) keep(j.key, n);
+          if (j.error && mounted.current) setError(j.error);
         },
         (e) => mounted.current && setError(e instanceof Error ? e.message : 'Recording failed — try again.')
       )
@@ -148,17 +150,19 @@ export function VoiceStep({
       });
   }
 
-  function start(k: string, scene: number | null, run: (say: (m: string) => void, stop: () => boolean) => Promise<Narration | null>) {
+  function start(k: string, scene: number | null, run: (say: (m: string) => void, stop: () => boolean, failed: (m: string) => void) => Promise<Narration | null>) {
     setError('');
-    const j: Job = { key: k, scene, since: Date.now(), progress: '', listen: null, cancelled: false, done: Promise.resolve(null) };
+    const j: Job = { key: k, scene, since: Date.now(), progress: '', listen: null, cancelled: false, error: '', done: Promise.resolve(null) };
     const say = (m: string) => {
       j.progress = m;
       j.listen?.(m);
     };
     const title = busyTitle('Recording…');
-    j.done = run(say, () => j.cancelled);
+    j.done = run(say, () => j.cancelled, (m) => {
+      j.error = m;
+    });
     j.done.then(
-      (n) => title(n && !j.cancelled ? 'Voice ready' : ''),
+      (n) => title(j.error ? 'Recording stopped' : n && !j.cancelled ? 'Voice ready' : ''),
       () => title('Recording stopped')
     );
     job = j;
@@ -171,7 +175,7 @@ export function VoiceStep({
     const k = sceneVoiceKey(scenes, v);
     const base: Narration = from || { key: k, voice: v, sampleRate: 24000, segments: [] };
     const todo = scenesNeedingVoice(scenes, from);
-    start(k, null, (say, stop) => recordScenes(base, todo, (c) => narrateOne(c, v, say), stop, say, scenes.length));
+    start(k, null, (say, stop, failed) => recordScenes(base, todo, (c) => narrateOne(c, v, say), stop, say, scenes.length, failed));
   }
 
   function redo(card: ShotListCard) {
@@ -206,7 +210,7 @@ export function VoiceStep({
           if (voiceKey === key) dispatch({ type: 'voiced', key: '' }); // a stopped take: not the voice yet
           return;
         }
-        dispatch({ type: 'durations', durs: narrationDurations(n) });
+        dispatch({ type: 'durations', durs: narrationDurations(n), gap: QS_SEGMENT_GAP_S });
         if (voiceKey !== key) dispatch({ type: 'voiced', key });
         return;
       }
@@ -353,7 +357,7 @@ export function VoiceStep({
             <Button variant="primary" disabled={!!busy} onClick={() => recordAll(voice)}>
               Record all {scenes.length} scenes
             </Button>
-            <span className="qs-quiethint">It runs in your browser — nothing is uploaded, nothing is paid.</span>
+            <span className="qs-quiethint">It runs in your browser — nothing is uploaded, nothing is paid. Your last three recordings stay here.</span>
           </div>
         ) : null
       ) : (

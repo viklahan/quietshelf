@@ -4,7 +4,7 @@ import { ScriptDrop } from '../components/ScriptDrop';
 import { TopicsOfTheWeek, WayIn } from '../components/TopicsOfTheWeek';
 import { BusyLantern, ReadyNote, Tooltip, useCopied } from '../components/SharedUi';
 import {
-  countWords, currentVersion, feelingOf, forPromote, hasEdits, makeHasWork,
+  countWords, currentVersion, feelingOf, withTitle, hasEdits, makeHasWork,
   importScript, markFinal, MAX_VERSIONS, otherAngles, restore, startOwn, sendBlock, sendToMake, SCOUT_MAX, SCOUT_MIN, SHOW_RESEARCH, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
@@ -97,7 +97,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
 
   function download() {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([forPromote(desk.title, desk.script)], { type: 'text/plain' }));
+    a.href = URL.createObjectURL(new Blob([withTitle(desk.title, desk.script)], { type: 'text/plain' }));
     a.download = `${(desk.title || 'scout-script').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -194,7 +194,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   <Button variant="primary" disabled={!!busy || !!blocked} onClick={send}>
                     {confirmSend ? 'Yes, replace it' : 'Create video'}
                   </Button>
-                  <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={() => copy(forPromote(desk.title, desk.script))}>{copied ? 'Copied' : copyFailed ? 'Couldn’t copy' : 'Copy'}</Button>
+                  <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={() => copy(withTitle(desk.title, desk.script))}>{copied ? 'Copied' : copyFailed ? 'Couldn’t copy' : 'Copy'}</Button>
                   <Button variant="secondary" disabled={!!busy || !desk.script.trim()} onClick={download}>Download</Button>
                   {desk.script.trim() ? <Button variant="secondary" disabled={!!busy} onClick={() => store.updateDesk((d) => startOwn(d))}>New script</Button> : null}
                   <span className="qs-quiethint" role="status">

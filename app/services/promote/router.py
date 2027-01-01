@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import config, deps
-from app.deps import footage_guard, guard
+from app.deps import footage_guard, guard, small_guard
 from app.http_errors import llm_error_to_response
 from app.offload import run_file
 from app.providers import (
@@ -26,6 +26,7 @@ from app.providers import (
     ProviderError,
     ProviderRateLimited,
 )
+from app.textfile import decode
 from app.services.promote import footage
 from app.services.promote.footage import FootageUnavailable, search_clips
 from app.services.promote.mapper import (
@@ -84,10 +85,10 @@ def _extract_text_from_file(filename: str, content: bytes) -> str:
     """Extract plain text from DOCX, RTF, or TXT file bytes."""
     ext = Path(filename).suffix.lower()
     if ext == '.txt':
-        return content.decode('utf-8', errors='ignore')
+        return decode(content)
     if ext == '.rtf':
         from striprtf.striprtf import rtf_to_text
-        return rtf_to_text(content.decode('utf-8', errors='ignore'))
+        return rtf_to_text(decode(content))
     if ext == '.docx':
         import io
         import docx
@@ -106,7 +107,7 @@ def _extract_text_from_file(filename: str, content: bytes) -> str:
 @router.post("/promote/extract")
 async def promote_extract(
     file: UploadFile = File(...),
-    _: None = Depends(guard),
+    _: None = Depends(small_guard),
 ):
     """Extract plain text from an uploaded manuscript file.
     Returns {text: str, word_count: int} so the frontend can populate

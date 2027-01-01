@@ -802,6 +802,7 @@ export function ServiceGlobe({ onNavigate, lit: hoveredId, onLit: setHoveredId }
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role="dialog"]')) return;
       const match = GLOBE_FLAGS.find((s) => s.keyHint === e.key);
       if (match) {
         onNavigateRef.current(match.id);

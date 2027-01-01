@@ -302,12 +302,8 @@ def test_map_endpoint_near_empty_input_rejected(client):
     assert response.status_code == 422
 
 
-def test_map_endpoint_too_long_rejected(client, monkeypatch):
-    # MAX_WORDS is deliberately uncapped in prod (999999); verify the cap
-    # mechanism still fires by lowering it for this test only.
-    from app import config
-    monkeypatch.setattr(config, "MAX_WORDS", 5000)
-    response = client.post("/api/storymap/map", data={"text": "word " * 5001})
+def test_a_file_has_the_same_limit_as_pasted_text(client):
+    response = client.post("/api/storymap/map", files={"file": ("a.txt", b"word " * 3001, "text/plain")})
     assert response.status_code == 422
 
 
@@ -413,7 +409,7 @@ def test_imagine_endpoint_allows_short_input(client, monkeypatch):
 def test_imagine_endpoint_too_long_rejected(client, monkeypatch):
     # Same deliberate uncapping as map — test the mechanism, not the old cap.
     from app import config
-    monkeypatch.setattr(config, "MAX_WORDS", 5000)
+    monkeypatch.setattr(config, "STORYMAP_MAX_WORDS", 5000)
     response = client.post("/api/storymap/imagine", data={"text": "word " * 5001, "mode": "full"})
     assert response.status_code == 422
 

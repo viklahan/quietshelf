@@ -446,7 +446,7 @@ def test_audio_store_never_throws_to_the_page():
 
 def test_voice_step_records_redoes_and_asks_before_changing_voice():
     src = (WEB_SRC / "pages" / "make" / "VoiceStep.tsx").read_text(encoding="utf-8")
-    assert "Loading the voice model (first time only)" in (WEB_SRC / "narration.ts").read_text(encoding="utf-8")
+    assert "Loading the voice (slowest the first time)" in (WEB_SRC / "narration.ts").read_text(encoding="utf-8")
     for needle in ("Redo this scene", "This re-records every scene",
                    "Recording scene", "loadVoice(", "saveVoice(", "narrateOne(", "type: 'durations'",
                    "type: 'voiced'", "Couldn't keep this recording for next time", "Stop"):
@@ -523,9 +523,27 @@ def test_record_scenes_keeps_what_finished_when_stopped():
     assert r == [[1, 2], [1, 2], "v", 2, None, [[1, 5], [2, 2]], "k", 1]
 
 
+def test_an_error_part_way_keeps_the_scenes_already_recorded():
+    r = _amod(AUDIO, f"""const S = {SEG}; const told = [];
+      const empty = {{key:'e', voice:'v', sampleRate:10, segments:[]}};
+      const speak = async (c) => {{ if (c.index === 3) throw new Error('boom'); return S(c.index, 1); }};
+      const out = await s.recordScenes(empty, [C(1), C(2), C(3), C(4)], speak, () => false, () => {{}}, 4, (m) => told.push(m));
+      let threw = false;
+      try {{ await s.recordScenes(empty, [C(3)], speak, () => false, () => {{}}, 1); }} catch {{ threw = true; }}
+      return [out.segments.map(x => x.index), told.length, told[0].includes('scene 3'), threw]""")
+    assert r == [[1, 2], 1, True, True]
+
+
+def test_scene_times_count_the_pauses_and_never_read_sixty_seconds():
+    r = _node(f"const C = {CARD}; let s = {{...m.initialFlow(), scenes:[C(1),C(2),C(3)]}};"
+              "s = m.flowReducer(s, {type:'durations', gap: 0.5, durs:[{index:1,seconds:59.7},{index:2,seconds:30},{index:3,seconds:10}]});"
+              "return s.scenes.map(c => c.startTime + '-' + c.endTime)")
+    assert r == ["0:00-1:00", "1:00-1:30", "1:31-1:41"]
+
+
 def test_voice_and_video_say_when_scenes_cover_part_of_the_script():
     note = (WEB_SRC / "pages" / "make" / "PartialNote.tsx").read_text(encoding="utf-8")
-    assert "These scenes cover part of your script — your video will stop where they stop." in note
+    assert "These scenes cover only part of your script, and so will your video." in note
     assert "step: 'scenes'" in note
     for name in ("VoiceStep.tsx", "VideoStep.tsx"):
         src = (WEB_SRC / "pages" / "make" / name).read_text(encoding="utf-8")

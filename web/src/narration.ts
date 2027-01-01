@@ -211,7 +211,7 @@ export async function narrateOne(
   onProgress: (message: string) => void = () => {},
 ): Promise<NarratedSegment> {
   const w = getWorker();
-  if (!w.__loaded) onProgress('Loading the voice model (first time only)…');
+  if (!w.__loaded) onProgress('Loading the voice (slowest the first time)…');
   await ensureLoaded(w, onProgress);
   const text = (segment.excerpt || '').trim();
   const res = await workerCall(w, { type: 'generate', id: ++qsGenerateId, text, voice });

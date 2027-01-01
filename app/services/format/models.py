@@ -11,6 +11,10 @@ class Theme(str, Enum):
     cozy = "cozy"
     modern = "modern"
     children = "children"
+    romantic = "romantic"
+    suspense = "suspense"
+    poetic = "poetic"
+    epic = "epic"
 
 
 class CoverStyle(str, Enum):

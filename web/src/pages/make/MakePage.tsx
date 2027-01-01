@@ -42,11 +42,13 @@ function readStore(key: string): string | null {
     return null;
   }
 }
-function writeStore(key: string, value: string): void {
+/** False when the browser is full or blocks storage: the flow still works for this visit. */
+function writeStore(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
+    return true;
   } catch {
-    /* full or blocked: the flow still works for this visit */
+    return false;
   }
 }
 function loadCastings(): Castings {
@@ -97,7 +99,9 @@ export function MakePage() {
   scenesRef.current = s.scenes;
   const orientation = pexelsOrientation(s.shape) as '' | 'landscape' | 'portrait' | 'square';
 
-  React.useEffect(() => writeStore(FLOW_KEY, saveFlow(s)), [s]);
+  const [notSaved, setNotSaved] = React.useState(false);
+  const [lifted, setLifted] = React.useState(''); // a first line taken as the title, so never spoken
+  React.useEffect(() => setNotSaved(!writeStore(FLOW_KEY, saveFlow(s))), [s]);
   React.useEffect(() => {
     // Let go of the old page's copy only once ours is really saved.
     if (opened.used.length && readStore(FLOW_KEY) === saveFlow(opened.flow)) opened.used.forEach((k) => localStorage.removeItem(k));
@@ -159,6 +163,7 @@ export function MakePage() {
     setAskNew(false);
     bufferRef.current = {};
     setError('');
+    setLifted('');
     dispatch({ type: 'mapStart' });
     setRun({ started: Date.now(), done: 0, total: 0, pending: 0 });
     const shape = orientation;
@@ -170,6 +175,7 @@ export function MakePage() {
       {
         onMeta(evt) {
           mappable = evt.mappable_words;
+          setLifted(evt.title || '');
           setRun((r) => (r ? { ...r, total: evt.total_chunks, pending: evt.total_chunks } : r));
         },
         onClips(evt) {
@@ -275,6 +281,17 @@ export function MakePage() {
           </button>
         </p>
       ) : null}
+      {notSaved ? (
+        <p className="qs-note" role="status">
+          <Icon name="circle-alert" size={16} />
+          <span>This browser won’t save your work. Keep this tab open until your video is done.</span>
+        </p>
+      ) : null}
+      {lifted && s.step === 'scenes' ? (
+        <p className="qs-quiethint" role="status">
+          “{lifted}” was read as the title, so the voice won’t say it. To have it said, end that line with a full stop and find scenes again.
+        </p>
+      ) : null}
       {error ? (
         <p className="qs-note">
           <Icon name="circle-alert" size={16} />
@@ -297,7 +314,7 @@ export function MakePage() {
           ) : (
             <>
               <button type="button" className="qs-payoff__again" disabled={countWords(s.script) > MAKE_MAX_WORDS} onClick={findScenes}>
-                Find the rest
+                Read the whole script again
               </button>
               <button type="button" className="qs-payoff__again" onClick={() => setAskNew(true)}>
                 Start over
@@ -374,7 +391,7 @@ export function MakePage() {
             onMaxClip={(seconds) => dispatch({ type: 'maxClip', seconds })}
             grounded={s.grounded}
             onGrounded={(on) => dispatch({ type: 'grounded', on })}
-            storyMap={storyMap}
+            storyMap={have && !s.partial ? null : storyMap /* it guides finding scenes, and they're found */}
             onNewPiece={newPiece}
           />
         ) : s.step === 'scenes' ? (
@@ -383,6 +400,7 @@ export function MakePage() {
             selected={s.selected}
             mapping={s.mapping}
             cast={s.cast}
+            storyMap={s.cast && storyMap && mapFitsText(storyMap, s.script) ? storyMap : null}
             missed={s.missed}
             orientation={orientation}
             maxClip={s.maxClip}

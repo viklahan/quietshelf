@@ -227,7 +227,7 @@ missing = [i for i in range(120) if f"Line {i} " not in joined + " "]
 result("R2 chunker: zero lines dropped", not missing, f"missing {missing[:5]}" if missing else "120/120")
 
 # R3: title detection
-_, title = _clean_transcript("A Short Title\nThe story begins here with more words.\nAnd continues.")
+_, title = _clean_transcript("A Short Title\n\nThe story begins here with more words.\nAnd continues.")
 result("R3 title detected from first line", title == "A Short Title", repr(title))
 
 # R4: needs_remap flag exists on both models (silent-fallback bug)

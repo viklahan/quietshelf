@@ -36,7 +36,8 @@ export function voiceComplete(scenes: Array<{ index: number; excerpt: string }>,
 
 /**
  * Records `todo` one scene at a time onto `base`, so a Stop keeps every scene
- * already finished (the scenes after it stay unrecorded). Null when nothing
+ * already finished (the scenes after it stay unrecorded). So does an error, which
+ * is told to `failed`; it is thrown when no scene was finished. Null when nothing
  * was recorded at all. `base` itself is never changed.
  */
 export async function recordScenes(
@@ -45,13 +46,21 @@ export async function recordScenes(
   speak: (scene: { index: number; excerpt: string }) => Promise<NarratedSegment>,
   stopped: () => boolean,
   say: (message: string) => void,
-  of: number
+  of: number,
+  failed: (message: string) => void = () => {}
 ): Promise<Narration | null> {
   let n = base;
   for (const scene of todo) {
     if (stopped()) break;
     say(`Recording scene ${scene.index} of ${of}…`);
-    const seg = await speak(scene);
+    let seg: NarratedSegment;
+    try {
+      seg = await speak(scene);
+    } catch (e) {
+      if (n === base) throw e;
+      failed(`Recording stopped at scene ${scene.index}. The scenes before it are kept: use “Record the rest”.`);
+      break;
+    }
     n = replaceSegment(n, seg);
     if (seg.sampleRate) n = { ...n, sampleRate: seg.sampleRate };
   }

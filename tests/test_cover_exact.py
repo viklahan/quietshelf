@@ -4,7 +4,7 @@ from app.services.format import cover_suggestions as cs
 
 def test_exact_mode_uses_query_verbatim(monkeypatch):
     searched = []
-    def fake_search(client, term, n):
+    def fake_search(client, term, n, page=1):
         searched.append(term)
         return [{"url": f"https://x/{term}/{i}", "thumb_url": "", "source": "test", "photographer": ""} for i in range(n)]
     monkeypatch.setattr(cs, "_search_term", fake_search)
@@ -16,7 +16,7 @@ def test_exact_mode_uses_query_verbatim(monkeypatch):
 
 def test_exact_mode_never_adds_static_fallback_terms(monkeypatch):
     searched = []
-    monkeypatch.setattr(cs, "_search_term", lambda c, t, n: (searched.append(t) or []))
+    monkeypatch.setattr(cs, "_search_term", lambda c, t, n, page=1: (searched.append(t) or []))
     cs.get_cover_suggestions("brooding portrait harsh shadow", "", n=6, exact=True)
     assert "moody landscape" not in searched
     assert "morning light window" not in searched
@@ -24,7 +24,7 @@ def test_exact_mode_never_adds_static_fallback_terms(monkeypatch):
 
 def test_default_mode_unchanged(monkeypatch):
     searched = []
-    monkeypatch.setattr(cs, "_search_term", lambda c, t, n: (searched.append(t) or []))
+    monkeypatch.setattr(cs, "_search_term", lambda c, t, n, page=1: (searched.append(t) or []))
     monkeypatch.setattr(cs, "_extract_terms", lambda t, p: ["term one", "term two"])
     cs.get_cover_suggestions("My Book", "a passage", n=3)
     assert searched == ["term one", "term two"]
@@ -36,7 +36,7 @@ def test_endpoint_honors_n_12(monkeypatch):
     from app.main import app
 
     seen = {}
-    def fake_get(title, passage, n, exact):
+    def fake_get(title, passage, n, exact, page=1):
         seen.update(title=title, n=n, exact=exact)
         return []
     import app.services.format.router as fr

@@ -2,9 +2,9 @@
 heavy lifting; we add theme CSS, embedded fonts, metadata, cover, copyright
 page, and a structural validity check. Temp files are always cleaned up.
 
-DOCX is the rich path. RTF cannot be read by pandoc, so we extract its text
-with striprtf and feed markdown. TXT is treated as markdown (blank lines =
-paragraph breaks). Logs carry counts/theme only, never manuscript content.
+Word, RTF and Markdown are read by pandoc. Plain text is not markdown, so plain.py
+builds its paragraphs itself, word for word. Logs carry counts/theme only, never
+manuscript content.
 """
 from __future__ import annotations
 
@@ -19,66 +19,27 @@ import zipfile
 from pathlib import Path
 
 import pypandoc
-from striprtf.striprtf import rtf_to_text
 
-from app.services.format.cover import generate_cover
+from app.services.format import plain
+from app.services.format.cover import generate_cover, own_cover, photo_cover
 from app.services.format.models import Theme
 from app.services.format.themes import get_theme
 from app.services.format.untrusted import read_manuscript
+from app.textfile import decode
 
 logger = logging.getLogger("quietshelf.format")
 
-SUPPORTED = {".docx", ".rtf", ".txt"}
+SUPPORTED = {".docx", ".rtf", ".txt", ".md", ".markdown"}
+# Without "-smart" pandoc curls quotes and turns -- into a dash whether or not the writer asked.
+AS_TYPED = "markdown-smart"
 
 
 class UnsupportedFormat(Exception):
-    """The uploaded file is not a DOCX, RTF, or TXT."""
+    """The uploaded file is not a DOCX, RTF, TXT or Markdown."""
 
 
 class EpubValidationError(Exception):
     """The produced file is not a well-formed EPUB."""
-
-
-# ---------------------------------------------------------------------------
-# Chapter heading normaliser
-# ---------------------------------------------------------------------------
-# Writers produce chapter headings in many forms.  Pandoc splits EPUB files
-# at H1 boundaries (--split-level=1), so anything that doesn't arrive as a
-# markdown H1 ends up in the previous chapter's XHTML file, causing the
-# "chapter starts mid-page" bug.
-#
-# Patterns we recognise and promote to `# …`:
-#   CHAPTER ONE / CHAPTER 1 / CHAPTER I  (all-caps or title-case, optional colon)
-#   Chapter One / chapter one
-#   Ch. 7 / CH 7
-#   Part I / PART TWO
-#   Prologue / Epilogue / Introduction / Preface (standalone)
-#   ## already-an-h2 heading  (demoted to H1 so split-level=1 catches it)
-#   Any standalone line ≤ 60 chars followed by a blank line and ≥ 50 words
-#   of prose (heuristic: looks like an untitled chapter break)
-#
-# Only plain-text / markdown paths are normalised; DOCX headings are already
-# semantic and Pandoc reads them correctly via its native DOCX reader.
-
-_CHAPTER_RE = re.compile(
-    r'''
-    ^
-    (?:
-        # explicit chapter/part keywords
-        (?:chapter|ch\.?|part)\s+
-        (?:[IVXLCDM]+|\d+|[a-z]+)
-        (?:[:\s].*)?
-      |
-        # standalone structural words; a subtitle only after a colon —
-        # a bare space would swallow prose like "Prologue prose."
-        (?:prologue|epilogue|introduction|preface|afterword
-           |interlude|coda|foreword|acknowledgements?|dedication)
-        (?::.*)?
-    )
-    $
-    ''',
-    re.IGNORECASE | re.VERBOSE,
-)
 
 
 def _normalise_chapters(text: str) -> str:
@@ -121,7 +82,7 @@ def _normalise_chapters(text: str) -> str:
             continue
 
         # Plain-text chapter heading
-        if _CHAPTER_RE.match(stripped):
+        if plain.is_chapter(stripped):
             ensure_blank_before()
             out.append(f'# {stripped}')
             out.append('')
@@ -140,30 +101,26 @@ def _normalise_chapters(text: str) -> str:
     return '\n'.join(out) + '\n'
 
 
-def _prepare_input(source: Path, workdir: Path) -> tuple[Path, str]:
-    """Return (input_path, pandoc_format) for the source file.
-
-    TXT and RTF inputs pass through _normalise_chapters first so that
-    common chapter heading patterns become proper H1s before Pandoc sees
-    the file.  DOCX is left untouched — Pandoc reads its heading styles
-    natively and already handles split-level=1 correctly.
-    """
+def _read(source: Path, workdir: Path) -> tuple[Path | list, str]:
+    """(what to read, how): a file for pandoc, or the blocks of a plain-text book, already built."""
     ext = source.suffix.lower()
     if ext == ".docx":
         return source, "docx"
+    text = decode(source.read_bytes())
     if ext == ".txt":
-        raw = source.read_text(encoding="utf-8", errors="ignore")
-        normalised = workdir / "normalised.md"
-        normalised.write_text(_normalise_chapters(raw), encoding="utf-8")
-        return normalised, "markdown"
+        return plain.blocks(_normalise_chapters(text)), "plain"
+    clean = workdir / f"source{ext}"
     if ext == ".rtf":
-        text = rtf_to_text(source.read_text(encoding="utf-8", errors="ignore"))
-        normalised = workdir / "from_rtf.md"
-        normalised.write_text(_normalise_chapters(text), encoding="utf-8")
-        return normalised, "markdown"
-    raise UnsupportedFormat(
-        f"Unsupported file type '{ext}'. Please upload a DOCX, RTF, or TXT file."
-    )
+        # RTF is ASCII by rule; a raw letter above that is spelled out so pandoc can read it.
+        clean.write_text("".join(c if ord(c) < 128 else "".join(f"\\u{u}?" for u in _utf16(c)) for c in text), encoding="ascii")
+        return clean, "rtf"
+    clean.write_text(text, encoding="utf-8")
+    return clean, AS_TYPED
+
+
+def _utf16(char: str) -> list[int]:
+    raw = char.encode("utf-16-le")
+    return [int.from_bytes(raw[i : i + 2], "little", signed=True) for i in range(0, len(raw), 2)]
 
 
 def validate_epub(path: Path) -> None:
@@ -205,39 +162,45 @@ def convert_to_epub(
     cover_image: bytes | None = None,
     cover_style: str | None = None,
     cover_accent: str | None = None,
+    subtitle: str = "",
+    cover_title: bool = False,
+    auto_typography: bool = False,
 ) -> Path:
     """Convert a manuscript to a themed, validated EPUB at out_path."""
     if source.suffix.lower() not in SUPPORTED:
         raise UnsupportedFormat(
-            f"Unsupported file type '{source.suffix}'. Upload a DOCX, RTF, or TXT file."
+            f"Unsupported file type '{source.suffix}'. Upload a Word (.docx), RTF, plain text, or Markdown file."
         )
     spec = get_theme(theme)
     year = datetime.date.today().year
     workdir = Path(tempfile.mkdtemp(prefix="quietshelf_"))
     try:
-        input_path, pandoc_fmt = _prepare_input(source, workdir)
+        manuscript, pandoc_fmt = _read(source, workdir)
 
         # Cover: supplied bytes, else generated typographic PNG.
-        cover_path = workdir / "cover.png"
-        cover_path.write_bytes(
-            cover_image
-            if cover_image
-            else generate_cover(title, author, theme, style=cover_style, accent=cover_accent)
-        )
+        if cover_image and cover_title:
+            picture, kind = photo_cover(cover_image, title, author, theme), "jpg"
+        elif cover_image:
+            picture, kind = own_cover(cover_image)
+        else:
+            picture, kind = generate_cover(title, author, theme, style=cover_style, accent=cover_accent), "png"
+        cover_path = workdir / f"cover.{kind}"
+        cover_path.write_bytes(picture)
 
         # The upload is untrusted: see untrusted.py for what this keeps out.
         # A typed apostrophe becomes a typeset one on the title page.
-        typed_title, typed_author = (
-            re.sub(r"(?<=\w)'(?=\w)", "\u2019", v) for v in (title, author)
+        typed_title, typed_author, typed_subtitle = (
+            re.sub(r"(?<=\w)'(?=\w)", "\u2019", v) for v in (title, author, subtitle.strip())
         )
-        book = read_manuscript(input_path, pandoc_fmt, workdir, {
+        book = read_manuscript(manuscript, pandoc_fmt, workdir, {
             "title": typed_title,
             "author": typed_author,
+            **({"subtitle": typed_subtitle} if typed_subtitle else {}),
             "lang": "en",
             "identifier": f"urn:uuid:{uuid.uuid4()}",
             "date": str(year),
             "rights": f"Copyright © {year} {typed_author}. All rights reserved.",
-        })
+        }, auto_typography)
 
         # No injected copyright block: the rights metadata above puts the
         # copyright line on pandoc's title page. --include-before-body would

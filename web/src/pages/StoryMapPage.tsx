@@ -715,7 +715,7 @@ function EditCharacterPanel({
       <div style={rowStyle}>
         <span style={labelStyle}>
           Relationships{' '}
-          <Tooltip text="Each one is a string on the corkboard. When two people describe it differently, the board shows the more important person’s words. Removing one here removes the string for both." />
+          <Tooltip text="Each one is a string on the corkboard. When two people describe it differently, the board shows the more important person’s words, cut short to fit. Removing one here removes the string for both." />
         </span>
         {ties.map((t, i) => (
           <div className="qs-tie" key={i}>
@@ -962,7 +962,9 @@ export function StoryMapPage() {
     setImagining(true);
     setError('');
     try {
-      const result = await api.storymapImagine({ text: sample ? SAMPLE_STORY : text, file: sample ? null : file, mode, nudge, existing, reroll });
+      // A reload drops the file, and a loaded map never had a story here: go by the map itself.
+      const words = text.trim() || file ? text : foundMap || map ? notionText((foundMap || map)!) : '';
+      const result = await api.storymapImagine({ text: sample ? SAMPLE_STORY : words, file: sample ? null : file, mode, nudge, existing, reroll });
       setLastImagine({ mode, nudge });
       if (mode === 'prompts') {
         setPrompts(result as StoryPromptsData);
@@ -1039,13 +1041,26 @@ export function StoryMapPage() {
     }
   }
 
-  function downloadMap(m: StoryMapData) {
-    let out: StoryMapData = m;
+  async function downloadMap(m: StoryMapData) {
+    // The sample's pictures are this site's own files: put them in, as the page promises.
+    const characters = await Promise.all(
+      m.characters.map(async (c) => {
+        if (!c.image?.startsWith('/')) return c;
+        try {
+          const blob = await (await fetch(c.image)).blob();
+          return { ...c, image: await readPicture(new File([blob], 'cast', { type: blob.type })) };
+        } catch {
+          return c;
+        }
+      })
+    );
+    let out: StoryMapData = { ...m, characters };
     try {
       const castings = JSON.parse(localStorage.getItem('qs.promote.castings') || 'null') as
         | Record<string, { url: string }>
         | null;
-      if (castings && Object.keys(castings).length) out = { ...m, castings };
+      const mine = Object.entries(castings || {}).filter(([name]) => m.characters.some((c) => c.name === name));
+      if (mine.length) out = { ...out, castings: Object.fromEntries(mine) };
     } catch {
       /* ignore */
     }
@@ -1078,7 +1093,7 @@ export function StoryMapPage() {
         keepMap(m);
         if (m.castings && typeof m.castings === 'object' && !Array.isArray(m.castings)) {
           try {
-            localStorage.setItem('qs.promote.castings', JSON.stringify(cleanCastings(m.castings)));
+            localStorage.setItem('qs.promote.castings', JSON.stringify({ ...cleanCastings(JSON.parse(localStorage.getItem('qs.promote.castings') || '{}')), ...cleanCastings(m.castings) }));
           } catch {
             /* ignore */
           }
@@ -1304,7 +1319,7 @@ export function StoryMapPage() {
               ? 'A sample story with ten people in it. Go on, move things around.'
               : map.edited
                 ? 'Your cast, with your changes.'
-                : 'Your cast, exactly as written.'}
+                : 'Your cast, read from your pages.'}
         </p>
 
         {imagined ? (
@@ -1328,7 +1343,7 @@ export function StoryMapPage() {
           {sample ? <Stamp tone="paper">Sample</Stamp> : null}
           {!imagined && !sample ? <Stamp tone="paper">{`confidence · ${map.confidence || 'low'}`}</Stamp> : null}
           <div className="qs-mapline__save">
-          <button type="button" className="qs-copy" onClick={() => downloadMap(map)}>
+          <button type="button" className="qs-copy" onClick={() => void downloadMap(map)}>
             <Icon name="file-text" size={13} />
             Save map
           </button>
@@ -1726,8 +1741,8 @@ export function StoryMapPage() {
         ) : null}
       </div>
       <p className="qs-quiethint" style={{ marginTop: 'var(--space-4)' }}>
-        The map is a mirror — it reflects what you wrote and never invents. If there’s nothing to
-        reflect yet, I’ll offer you the Imagine door.
+        The map only looks for what you wrote. It’s read by AI, so check it against your pages. If there’s nothing
+        to find yet, I’ll offer you the Imagine door.
       </p>
     </div>
   );

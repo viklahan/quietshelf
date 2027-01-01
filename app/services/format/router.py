@@ -13,13 +13,16 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 
 from app import config
-from app.deps import guard
+from app.deps import small_guard
+from app.ingest import UnsupportedFormat as UnreadableFile
+from app.ingest import extract_text
 from app.offload import run_ai, run_file
 from app.services.format.converter import (
     EpubValidationError,
     UnsupportedFormat,
     convert_to_epub,
 )
+from app.services.format.cover import BadCover
 from app.services.format.cover_suggestions import get_cover_suggestions
 from app.services.format.models import Theme, ThemeInfo, ThemeList
 from app.services.format.themes import THEMES, get_theme
@@ -109,7 +112,9 @@ async def cover_suggestions(
     passage: str = Form(""),
     n: int = Form(3),
     exact: bool = Form(False),
-    _: None = Depends(guard),
+    page: int = Form(1),
+    file: UploadFile | None = File(None),
+    _: None = Depends(small_guard),
 ):
     """Extract visual themes from the story and return n photo candidates
     from the image waterfall (Unsplash → Pexels → Pixabay). The writer
@@ -117,8 +122,15 @@ async def cover_suggestions(
     Returns an empty list when no image APIs are configured — never 500.
     """
     n = max(1, min(12, n))
+    if file is not None and not passage:  # Word and RTF can only be read here
+        raw = await file.read()
+        if len(raw) <= config.max_upload_mb() * 1024 * 1024:
+            try:
+                passage = (await run_file(extract_text, raw, Path(file.filename or "").suffix.lower()))[:6000]
+            except UnreadableFile:
+                passage = ""  # the title alone still finds something
     suggestions = await run_ai(
-        get_cover_suggestions, title=title, passage=passage, n=n, exact=exact
+        get_cover_suggestions, title=title, passage=passage, n=n, exact=exact, page=max(1, min(20, page))
     )
     return {"suggestions": suggestions}
 
@@ -126,7 +138,7 @@ async def cover_suggestions(
 @router.post("/fetch-cover-image")
 async def fetch_cover_image(
     url: str = Form(...),
-    _: None = Depends(guard),
+    _: None = Depends(small_guard),
 ):
     """Download a chosen photo from a trusted image host and return it as
     bytes so the EPUB compiler can embed it without CORS issues.
@@ -167,13 +179,17 @@ async def format_manuscript(
     # Default instead of required: FastAPI turns an empty form value for a
     # required field into a 422; an empty author should fall back, not fail.
     author: str = Form(""),
+    subtitle: str = Form(""),
+    auto_typography: bool = Form(False),
+    # True for a suggested photo, which has no words on it yet; an uploaded cover has its own.
+    cover_title: bool = Form(False),
     theme: Theme = Form(...),
     cover_image: UploadFile | None = File(None),
     # Generated-cover look; plain strings on purpose - unknown values fall
     # back to quiet + ink inside cover.py, never a 422.
     cover_style: str | None = Form(None),
     cover_accent: str | None = Form(None),
-    _: None = Depends(guard),
+    _: None = Depends(small_guard),
 ):
     get_theme(theme)  # validates enum membership
     author = author.strip() or "Unknown Author"
@@ -192,6 +208,9 @@ async def format_manuscript(
     src.write_bytes(raw)
 
     cover_bytes = await cover_image.read() if cover_image is not None else None
+    if cover_bytes and len(cover_bytes) > COVER_IMAGE_MAX_BYTES:
+        _cleanup(workdir)
+        raise HTTPException(status_code=413, detail="That cover picture is larger than 15 MB.")
     out = workdir / f"{_safe_stem(title)}.epub"
 
     try:
@@ -200,10 +219,14 @@ async def format_manuscript(
             source=src, out_path=out, title=title, author=author,
             theme=theme, cover_image=cover_bytes,
             cover_style=cover_style, cover_accent=cover_accent,
+            subtitle=subtitle, auto_typography=auto_typography, cover_title=cover_title,
         )
     except UnsupportedFormat as exc:
         _cleanup(workdir)
         return JSONResponse(status_code=415, content={"error": "unsupported_format", "message": str(exc)})
+    except BadCover as exc:
+        _cleanup(workdir)
+        return JSONResponse(status_code=415, content={"error": "bad_cover", "message": str(exc)})
     except EpubValidationError:
         _cleanup(workdir)
         logger.error("epub_validation_failed theme=%s", theme.value)

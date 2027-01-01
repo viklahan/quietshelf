@@ -5,6 +5,7 @@ import { Button, Icon } from '../components/DesignSystem';
 import { Becoming, Shelf, StepLabel, Tooltip } from '../components/SharedUi';
 import * as api from '../api';
 import type { CoverSuggestion } from '../types';
+import { useFileDrop } from '../fileDrop';
 
 // Ensure epub.js sees JSZip in browser bundles
 if (typeof window !== 'undefined' && !(window as unknown as { JSZip?: typeof JSZip }).JSZip) {
@@ -49,6 +50,22 @@ const QS_THEME_PREVIEWS: Record<string, { face: string; sample: string }> = {
     face: 'children',
     sample: 'And the little boat went out, and out, and out — until the harbour was just a freckle of gold.',
   },
+  romantic: {
+    face: 'romantic',
+    sample: 'He had written the letter four times, and every time it ended with her name.',
+  },
+  suspense: {
+    face: 'suspense',
+    sample: 'The light in the hall went out. She had not touched the switch.',
+  },
+  poetic: {
+    face: 'poetic',
+    sample: 'Morning again, and the field keeps what the night told it.',
+  },
+  epic: {
+    face: 'epic',
+    sample: 'Long before the walls were raised, there was a road, and a king who feared it.',
+  },
 };
 
 const QS_THEME_FALLBACK: ThemeOption[] = [
@@ -56,6 +73,10 @@ const QS_THEME_FALLBACK: ThemeOption[] = [
   { id: 'cozy', name: 'Cozy', note: 'Warm, roomy leading. A fireside read.' },
   { id: 'modern', name: 'Modern Clean', note: 'Tight, quiet, plenty of air.' },
   { id: 'children', name: "Children's", note: 'Big, gentle, generously spaced.' },
+  { id: 'romantic', name: 'Romantic', note: 'Flowing italic titles and a soft, open page. For love stories.' },
+  { id: 'suspense', name: 'Dark and Tense', note: 'Stark capitals, close lines and a night-dark cover. For thrillers and mysteries.' },
+  { id: 'poetic', name: 'Poetic', note: 'Wide margins and quiet space between passages. For poems and reflections.' },
+  { id: 'epic', name: 'Epic', note: 'Grand framed titles and a great opening letter. For fantasy and history.' },
 ];
 
 const QS_COVER_PALETTE: Record<string, { bg: string; ink: string }> = {
@@ -63,6 +84,10 @@ const QS_COVER_PALETTE: Record<string, { bg: string; ink: string }> = {
   cozy: { bg: '#f7f1ee', ink: '#3c2e2e' },
   modern: { bg: '#fafafa', ink: '#18181c' },
   children: { bg: '#fff8e6', ink: '#2c3e50' },
+  romantic: { bg: '#f6e7e4', ink: '#5e202c' },
+  suspense: { bg: '#16181e', ink: '#e8e2d6' },
+  poetic: { bg: '#ecf0ec', ink: '#2a3a36' },
+  epic: { bg: '#1b2a38', ink: '#e2c88e' },
 };
 
 function slugify(s: string): string {
@@ -97,7 +122,7 @@ function ThemeCard({
       </span>
       <div className="qs-theme__paper">
         <p className={`qs-theme__sample ${faceClass}`}>
-          {preview.face === 'modern' ? <span className="qs-face-chapter">Chapter One</span> : null}
+          {['modern', 'suspense'].includes(preview.face) ? <span className="qs-face-chapter">Chapter One</span> : null}
           {preview.sample}
         </p>
       </div>
@@ -226,8 +251,6 @@ function PayoffBook({
               className="qs-pb__front qs-pb__front--img"
               style={{ backgroundImage: `url(${coverUrl})` }}
             >
-              <span className="qs-pb__ptitle">{title}</span>
-              {author ? <span className="qs-pb__pauthor">{author}</span> : null}
             </span>
           ) : (
             <span className="qs-pb__front" style={{ background: bg || 'var(--ink-700)' }}>
@@ -247,6 +270,18 @@ function PayoffBook({
       </button>
     </div>
   );
+}
+
+/** The cover that is really inside the finished book. */
+async function coverInside(blob: Blob): Promise<Blob | null> {
+  const zip = await JSZip.loadAsync(blob);
+  const opfName = Object.keys(zip.files).find((n) => n.endsWith('.opf'));
+  const opf = new DOMParser().parseFromString((await zip.file(opfName || '')?.async('string')) || '', 'application/xml');
+  const href = [...opf.getElementsByTagName('item')]
+    .find((i) => (i.getAttribute('properties') || '').split(' ').includes('cover-image'))
+    ?.getAttribute('href');
+  const image = href ? zip.file(opfName!.replace(/[^/]*$/, '') + href) : null;
+  return image ? image.async('blob') : null;
 }
 
 interface EpubLocationLike {
@@ -279,14 +314,12 @@ function OpenBook({
   blob,
   title,
   author,
-  sample,
   closing,
   onClose,
 }: {
   blob: Blob | null;
   title: string;
   author: string;
-  sample: string;
   closing: boolean;
   onClose: () => void;
 }) {
@@ -459,9 +492,8 @@ function OpenBook({
                 {author ? <span className="qs-ob__by">by {author}</span> : null}
               </div>
               <div className="qs-ob__pg qs-ob__pg--r">
-                {sample ? <p className="qs-ob__opening">{sample}</p> : null}
                 <p className="qs-ob__note">
-                  Your words, exactly as you set them — the full book is in the download.
+                  The preview wouldn’t open here. Your whole book is in the download.
                 </p>
               </div>
             </div>
@@ -514,7 +546,6 @@ function BookExperience({
   coverUrl,
   bg,
   ink,
-  sample,
 }: {
   blob: Blob | null;
   title: string;
@@ -522,7 +553,6 @@ function BookExperience({
   coverUrl: string | null;
   bg: string;
   ink: string;
-  sample: string;
 }) {
   const [stage, setStage] = React.useState<'closed' | 'opening' | 'open' | 'closing'>('closed');
   const [returned, setReturned] = React.useState(false);
@@ -555,7 +585,6 @@ function BookExperience({
         blob={blob}
         title={title}
         author={author}
-        sample={sample}
         closing={stage === 'closing'}
         onClose={close}
       />
@@ -600,21 +629,28 @@ export function FormatPage() {
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const coverRef = React.useRef<HTMLInputElement | null>(null);
 
-  const [coverPreviewUrl, setCoverPreviewUrl] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (!coverFile) {
-      setCoverPreviewUrl(null);
-      return undefined;
-    }
-    const url = URL.createObjectURL(coverFile);
-    setCoverPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [coverFile]);
+  const suggestPage = React.useRef(0); // "Try different covers" asks for the next lot
+  const [suggestNote, setSuggestNote] = React.useState('');
+  const ownTitle = React.useRef(''); // the title we filled in from a file name, if it's still that
 
-  const [photoPreviewUrl, setPhotoPreviewUrl] = React.useState<string | null>(null);
+  const [boundCover, setBoundCover] = React.useState<string | null>(null);
   React.useEffect(() => {
-    setPhotoPreviewUrl(chosenPhoto ? chosenPhoto.thumb_url : null);
-  }, [chosenPhoto]);
+    if (!result) return undefined;
+    let url = '';
+    let alive = true;
+    coverInside(result.blob)
+      .then((image) => {
+        if (!image || !alive) return;
+        url = URL.createObjectURL(image);
+        setBoundCover(url);
+      })
+      .catch(() => {}); // the plain cover in the feeling's colours stays
+    return () => {
+      alive = false;
+      setBoundCover(null);
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [result]);
 
   React.useEffect(() => {
     let alive = true;
@@ -641,30 +677,42 @@ export function FormatPage() {
     setSuggestions([]);
     setChosenPhoto(null);
 
-    if (!title) setTitle(stemFromFileName(file.name));
+    suggestPage.current = 0;
+    setSuggestNote('');
+    if (!title || title === ownTitle.current) {
+      ownTitle.current = stemFromFileName(file.name);
+      setTitle(ownTitle.current);
+    }
   }
 
   function onPickStory(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files && e.target.files[0];
+    e.target.value = ''; // so the same file can be chosen again
     if (f) void acceptStory(f);
   }
 
   function onPickCover(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files && e.target.files[0];
-    if (f) {
-      setCoverFile(f);
-      setChosenPhoto(null);
-    }
+    e.target.value = '';
+    if (f) acceptCover(f);
   }
+
+  function acceptCover(f: File) {
+    setCoverFile(f);
+    setChosenPhoto(null);
+  }
+
+  const storyDrop = useFileDrop((f) => void acceptStory(f));
+  const coverDrop = useFileDrop(acceptCover);
 
   async function loadSuggestions() {
     if (!storyFile || suggestionsLoading) return;
     setSuggestionsLoading(true);
+    setSuggestNote('');
     setSuggestions([]);
     setChosenPhoto(null);
     try {
-      // Only plain-text formats carry readable prose; a .docx/.rtf read as
-      // text is zip bytes or markup, so those send no passage.
+      // Plain text is read here; Word and RTF go along for the server to read.
       const ext = (storyFile.name.split('.').pop() || '').toLowerCase();
       const plain = ext === 'txt' || ext === 'md' || ext === 'markdown';
       const passage = plain
@@ -673,11 +721,16 @@ export function FormatPage() {
       const data = await api.getCoverSuggestions({
         title: title || storyFile.name,
         passage,
+        file: plain ? null : storyFile,
+        page: suggestPage.current + 1,
         n: 3,
       });
-      setSuggestions(data.suggestions || []);
-    } catch {
-      /* optional */
+      const found = data.suggestions || [];
+      suggestPage.current = found.length ? suggestPage.current + 1 : 0;
+      setSuggestions(found);
+      if (!found.length) setSuggestNote('No covers came back. Try again, upload your own, or carry on without one.');
+    } catch (err) {
+      setSuggestNote(err instanceof Error ? err.message : 'Couldn’t look for covers just now.');
     } finally {
       setSuggestionsLoading(false);
     }
@@ -695,8 +748,7 @@ export function FormatPage() {
       let coverToSend: File | null = coverFile;
       if (!coverToSend && chosenPhoto) {
         const blob = await api.fetchCoverImage(chosenPhoto.url);
-        const ext = blob.type.includes('svg') ? 'svg' : 'jpg';
-        coverToSend = new File([blob], `cover.${ext}`, { type: blob.type || 'image/svg+xml' });
+        coverToSend = new File([blob], 'cover', { type: blob.type });
       }
       const [out] = await Promise.all([
         api.formatBook({
@@ -707,6 +759,7 @@ export function FormatPage() {
           theme,
           autoTypography,
           cover: coverToSend,
+          coverTitle: !coverFile, // a suggested photo has no words on it yet
         }),
         api.calmDelay(1100),
       ]);
@@ -725,6 +778,9 @@ export function FormatPage() {
     setCoverFile(null);
     setChosenPhoto(null);
     setTitle('');
+    ownTitle.current = '';
+    suggestPage.current = 0;
+    setSuggestNote('');
     setSubtitle('');
     setAuthor('');
     setTheme('classic');
@@ -765,11 +821,9 @@ export function FormatPage() {
   }
 
   if (phase === 'done') {
-    const displayCover = coverPreviewUrl || photoPreviewUrl;
     const bookTitle = title || 'Your book';
     const bookAuthor = author || '';
     const pal = QS_COVER_PALETTE[theme] || QS_COVER_PALETTE.classic;
-    const sample = (QS_THEME_PREVIEWS[theme] || QS_THEME_PREVIEWS.classic).sample;
     return (
       <div className="qs-page qs-page--narrow qs-payoff">
         <p className="qs-pay-announce">It’s your book now.</p>
@@ -781,10 +835,9 @@ export function FormatPage() {
           blob={result ? result.blob : null}
           title={bookTitle}
           author={bookAuthor}
-          coverUrl={displayCover}
+          coverUrl={boundCover}
           bg={pal.bg}
           ink={pal.ink}
-          sample={sample}
         />
         <div className="qs-payoff__action qs-pay-actions">
           <Button size="lg" icon="book-open" onClick={download}>
@@ -806,7 +859,7 @@ export function FormatPage() {
   return (
     <div className="qs-page qs-page--narrow">
       <p className="qs-lead">
-        Turn your manuscript into a publication-grade EPUB 3 without changing a single word of your writing.
+        Turn your manuscript into a real EPUB 3 book without changing a single word of your writing.
       </p>
 
       <div className="qs-step">
@@ -836,14 +889,15 @@ export function FormatPage() {
         ) : (
           <button
             type="button"
-            className="qs-drop"
+            className={`qs-drop${storyDrop.over ? ' qs-drop--over' : ''}`}
             onClick={() => fileRef.current?.click()}
+            {...storyDrop.drop}
           >
             <span className="qs-drop__ico">
               <Icon name="book-open" size={28} />
             </span>
             <p className="qs-drop__line">Bring me your story.</p>
-            <p className="qs-drop__hint">Word (.docx), RTF, plain text, or Markdown</p>
+            <p className="qs-drop__hint">Choose or drop a file: Word (.docx), RTF, plain text, or Markdown</p>
           </button>
         )}
 
@@ -924,8 +978,15 @@ export function FormatPage() {
         <div className="qs-step">
           <StepLabel n="4">
             Cover mood{' '}
-            <Tooltip text="I'll read your story and suggest atmospheric covers. Pick one, upload your own, or skip — I'll generate a clean typographic cover either way." />
+            <Tooltip text="Suggestions are photos that suit your opening; I put your title and name on the one you pick. A cover you upload is used exactly as it is. Skip both and you get a simple one in the style of your feeling." />
           </StepLabel>
+
+          {suggestNote ? (
+            <p className="qs-note" role="status">
+              <Icon name="circle-alert" size={16} />
+              <span>{suggestNote}</span>
+            </p>
+          ) : null}
 
           {suggestions.length === 0 && !suggestionsLoading && (
             <button
@@ -966,7 +1027,10 @@ export function FormatPage() {
                     key={i}
                     photo={photo}
                     selected={!!(chosenPhoto && chosenPhoto.url === photo.url)}
-                    onSelect={setChosenPhoto}
+                    onSelect={(p) => {
+                      setChosenPhoto(p);
+                      setCoverFile(null);
+                    }}
                   />
                 ))}
               </div>
@@ -1024,13 +1088,17 @@ export function FormatPage() {
               >
                 Change
               </button>
+              <button type="button" className="qs-payoff__again" onClick={() => setCoverFile(null)}>
+                Remove
+              </button>
             </div>
           ) : (
             <button
               type="button"
-              className="qs-drop"
+              className={`qs-drop${coverDrop.over ? ' qs-drop--over' : ''}`}
               style={{ padding: 'var(--space-6)' }}
               onClick={() => coverRef.current?.click()}
+              {...coverDrop.drop}
             >
               <p className="qs-drop__line" style={{ fontSize: 'var(--fs-script)' }}>
                 {hasCover ? 'Or upload your own cover' : 'Have a cover? Upload it.'}

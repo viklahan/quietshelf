@@ -17,6 +17,7 @@ import difflib
 import logging
 import os
 import re
+import string
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -154,15 +155,20 @@ def _clean_transcript(text: str) -> tuple[str, str]:
     line breaks (each line is a deliberate beat) but strips noise.
     """
     # Strip bracketed tags: [music], [applause], [Music], etc.
-    text = re.sub(r'\[[^\]]{0,40}\]', ' ', text)
+    # Only the sounds captions note: other bracketed words are the writer's.
+    text = re.sub(r'\[\s*(?:music|applause|laughter|laughs|cheering|silence|inaudible|foreign|[♪♫\s]+)[^\]\w]*\]',
+                  ' ', text, flags=re.IGNORECASE)
 
     lines = text.split('\n')
     cleaned: list[str] = []
     title = ""
 
     # Timestamp line: "0:00", "1:23", "12:04" possibly with trailing text
-    ts_only = re.compile(r'^\s*\d{1,2}:\d{2}\s*$')
-    ts_prefix = re.compile(r'^\s*\d{1,2}:\d{2}\s+')
+    ts_only = re.compile(r'^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s*$')
+    ts_prefix = re.compile(r'^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+')
+    # A transcript has many. One line opening "3:14 in the morning" is prose.
+    if sum(bool(ts_only.match(x) or ts_prefix.match(x)) for x in lines) < 3:
+        ts_only = ts_prefix = re.compile(r'(?!)')
     # ALLCAPS header: mostly uppercase letters, few or no lowercase, no end punctuation
     allcaps = re.compile(r'^[^a-z]{6,}$')
 
@@ -181,16 +187,24 @@ def _clean_transcript(text: str) -> tuple[str, str]:
         # so it reads as a section marker, not shouted content
         if allcaps.match(line) and len(line.split()) <= 8:
             cleaned.append('')  # blank before header = new thought group
-            cleaned.append(line.title())
+            cleaned.append(string.capwords(line))  # .title() writes Don'T
             cleaned.append('')
             continue
         cleaned.append(line)
 
-    # Detect title: first non-empty line, if short and lacks ending punctuation
+    # Detect title: first non-empty line, if short and lacks ending punctuation,
+    # and standing on its own above the piece. It is never spoken, so the first
+    # line of a poem must not be taken for one.
+    def untitled(after: int) -> bool:
+        if after < len(cleaned) and cleaned[after]:
+            return True  # the next line runs straight on
+        rest = '\n'.join(cleaned[after:]).strip().split('\n\n')[0]
+        return '\n' not in rest and len(rest) < 70 and rest[-1:] not in tuple('.…,?!"\'”’:;—')
+
     for i, line in enumerate(cleaned):
         if line.strip():
             candidate = line.strip()
-            if len(candidate) < 70 and candidate[-1] not in '.…,?!"\'':
+            if len(candidate) < 70 and candidate[-1] not in '.…,?!"\'”’:;—' and not untitled(i + 1):
                 title = candidate
                 cleaned[i] = ''  # remove title from mappable content
             break

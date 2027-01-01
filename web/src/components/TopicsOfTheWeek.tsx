@@ -140,6 +140,7 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: TopicNote)
   const topic = week.find((t) => t.name === open);
   const more = library.filter((t) => !week.some((w) => w.name === t.name));
   const shown = findTopics(more, typed);
+  const above = typed.trim() ? findTopics(week.map((w) => ({ name: w.name, phrases: library.find((t) => t.name === w.name)?.phrases || [] })), typed) : [];
   const write = (t: TopicNote, where: 'week' | 'library') => {
     api.countPick(t.name, where);
     onWrite(t);
@@ -157,7 +158,7 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: TopicNote)
         <section className="qs-topics" aria-label="Topics of the week">
           <h2 className="qs-topics__title">
             This week, people are thinking about
-            <Tooltip text={`We count how many people read about ${found.looked_at} human topics on Wikipedia, this week against last. A percentage means a real rise. “Much read” means many readers, but no clear rise.`} />
+            <Tooltip text={`We compare Wikipedia page views for ${found.looked_at} human topics, this week against last. A percentage means a real rise. “Much read” means many views, but no clear rise.`} />
             <span className="qs-scout__count">Updated {updated(found.made_at)}</span>
           </h2>
           <div className="qs-pills" role="group" aria-label="Topics">
@@ -181,7 +182,7 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: TopicNote)
         <section className="qs-topics" aria-label="More topics">
           <h2 className="qs-topics__title">
             Or find what you want to write about
-            <Tooltip text="More topics, each with an idea ready to use. New ones are added most nights. Search by name, or by how people say it." />
+            <Tooltip text="More topics, each with an idea ready to use. More are added over time. Search by name, or by how people say it." />
             <span className="qs-scout__count">{more.length} more {more.length === 1 ? 'topic' : 'topics'}</span>
           </h2>
           {more.length > 8 ? (
@@ -189,7 +190,12 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: TopicNote)
               value={typed} onChange={(e) => setTyped(e.target.value)} />
           ) : null}
           <div className="qs-pills" role="group" aria-label="More topics">{shown.map((t) => pill(t.name, 'qs-more-topic'))}</div>
-          {!shown.length ? <p className="qs-quiethint" role="status">Nothing on that yet. You can still write about it in the box below.</p> : null}
+          {above.length ? (
+            <p className="qs-quiethint" role="status">
+              {above.map((t) => t.name).join(', ')} {above.length === 1 ? 'is' : 'are'} in this week’s list, above.
+            </p>
+          ) : null}
+          {!shown.length && !above.length ? <p className="qs-quiethint" role="status">Nothing on that yet. You can still write about it in the box below.</p> : null}
           <div id="qs-more-topic">
             {shown.some((t) => t.name === open) ? <FromLibrary name={open} disabled={disabled} onWrite={(t) => write(t, 'library')} /> : null}
           </div>
@@ -204,7 +210,7 @@ function WriteBar({ topic, disabled, onWrite }: { topic: WeeklyTopic; disabled: 
     <div className="qs-scout__bar">
       <Button variant="secondary" disabled={disabled} onClick={onWrite}>Write about this</Button>
       <span className="qs-quiethint">
-        {topic.readers.toLocaleString()} readers this week, {topic.before.toLocaleString()} last week, for{' '}
+        {topic.readers.toLocaleString()} views this week, {topic.before.toLocaleString()} last week, for{' '}
         <a href={topic.url} target="_blank" rel="noopener noreferrer">“{topic.article}” on Wikipedia</a>.
       </span>
     </div>

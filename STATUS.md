@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.38.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.39.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,26 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.38.0: a library of ideas, from the free calls that used to go to waste (not pushed yet)
+## 1.39.0: eight feelings, and every page does what it says (not pushed yet)
+
+- Format has four more feelings: Romantic, Dark and Tense, Poetic, Epic. Same fonts as before; a cover look each.
+- The Quiet Shelf logo sits very faintly behind every card (`--card-mark`, end of `index.css`).
+- **Format used to lose or change words.** Text not saved as UTF-8 lost its quotes and accents, plain text was read as
+  Markdown, prose opening "Part of me" became a chapter, and RTF paragraphs ran together. `plain.py` and
+  `app/textfile.py` read files now; `tests/test_manuscript_words_kept.py` holds every case.
+- Auto-format typography and the subtitle were sent and ignored. Both work. A suggested cover photo gets the title and name.
+- Promote kept quiet about dropped words: bracketed words, a line opening with a time, and a poem's first line taken as
+  the title. Kept now, and the page says what it took as a title. An error part-way keeps the scenes already recorded.
+- Format, covers, reading a file, feedback and Story Map's first look used up the hourly AI runs. They have their own
+  allowance (`SMALL_RATE_LIMIT`, 60 an hour).
+- Story Map takes 3,000 words from a file too (the page always said so; files had no limit). Names it can't find in the
+  text are pointed out. Ask me questions knows who is already on the map.
+- About says where search words go, that AI can slip, and that feedback is kept.
+- **Guards.** `tests/test_web_guides.py` fails when a page's words change until Help, Tour, tooltips and About have been
+  reread: then run `python tools/guide_check.py --reviewed <page>`. `tests/test_page_settings_reach_the_server.py`
+  fails when a page sends something the server ignores. `tests/test_says_what_it_does.py` has one test per false claim.
+
+## 1.38.0: a library of ideas, from the free calls that used to go to waste (pushed 2026-12-31, not seen live yet)
 
 - `app/services/scout/library.py`: from 22:00 to midnight Pacific, what is left of Gemini's free day writes ways in
   for the topics that have fewest. At most 12 real requests and 20 topics a night, counted in `library.json` so a

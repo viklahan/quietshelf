@@ -534,10 +534,10 @@ export function ThumbnailStudio({
       <div className="qs-thumbhead">
         <button type="button" className="qs-payoff__again" onClick={onClose}>
           <Icon name="arrow-left" size={13} />
-          Back to shot list
+          Back to your video
         </button>
         <p className="qs-lead" style={{ margin: 0 }}>
-          Build a thumbnail. Pick a portrait, set the hook, download.
+          Build a thumbnail. Pick a portrait, set the hook, download. It is always wide (1280 × 720), the size YouTube asks for.
         </p>
       </div>
 

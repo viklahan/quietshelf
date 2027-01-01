@@ -172,7 +172,11 @@ function FeedbackBox({ asked }: { asked: number }) {
         >
           {state === 'sending' ? 'Sending…' : 'Send'}
         </button>
-        {state === 'sent' ? <span className="qs-quiethint">Thanks — got it.</span> : null}
+        {state === 'sent' ? (
+          <span className="qs-quiethint">Thanks — got it.</span>
+        ) : state !== 'error' ? (
+          <span className="qs-quiethint">We keep your message so we can act on it. Leave out anything private.</span>
+        ) : null}
         {state === 'error' ? (
           <span className="qs-quiethint">Couldn&apos;t send that — try again?</span>
         ) : null}
@@ -209,14 +213,14 @@ function WhereWordsGo({ asked, to }: { asked: number; to?: string[] }) {
           built. Drafts are saved in your own browser.
         </li>
         <li>
-          <strong>Format works on our own server.</strong> Only “Suggest covers” sends the title and a short passage out, to the same AI service as below.
+          <strong>Format works on our own server.</strong> Only “Suggest covers” sends anything out: the title and a short passage to the same AI service as below, and a few search words, sometimes from your title, to Unsplash, Pexels or Pixabay.
         </li>
         <li>
           <strong>Blurb, Promote and Story Map send your text to an AI service</strong> to do their work
           {names.length ? `: ${names[0]}${names.length > 1 ? `, or ${names.slice(1).join(' or ')} when that is busy` : ''}` : ''}.
           {to?.includes('groq') ? ' Groq says it doesn’t keep what it is sent, except for up to 30 days when it looks into an error or abuse.' : ''}
           {to?.includes('gemini') ? ' Google may use what it is sent on its free plan to improve its products, and people there may read it.' : ''}
-          {' '}Promote also sends a few search words to Pexels to find clips.
+          {' '}Promote also sends a few search words to Pexels, and for a thumbnail to Unsplash or Pixabay. Your voice is recorded in your browser; only the voice software is downloaded.
         </li>
       </ul>
     </section>
@@ -261,8 +265,8 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback, toPrivacy, tex
         <h2 className="qs-lead">The one promise that matters</h2>
         <ul className="qs-about__promise">
           <li>
-            <strong>Your story stays yours.</strong> Format, Blurb, Promote and Story Map work from
-            what you wrote and never invent your story.
+            <strong>Your story stays yours.</strong> Format never changes a word. Blurb, Promote and Story Map
+            work from what you wrote. They use AI, which is told never to invent but can slip, so read what comes back.
           </li>
           <li>
             <strong>Anything imagined says so.</strong> If you ask Story Map to imagine something,
@@ -312,7 +316,7 @@ export function AboutPage({ onNavigate, countsVisits, toFeedback, toPrivacy, tex
             🕯️ Keep the light on
           </a>
           <div role="status">
-            {showThanks ? <p className="qs-lantern-thankyou">The shelf roars. Thank you. ❤️</p> : null}
+            {showThanks ? <p className="qs-lantern-thankyou">Thank you for keeping the light on. ❤️</p> : null}
           </div>
         </div>
       </div>

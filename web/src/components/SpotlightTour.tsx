@@ -28,8 +28,8 @@ const TOUR_STEPS: TourStep[] = [
     selector: '.qs-page',
     chapter: '02. Format Studio',
     title: 'Turn manuscripts into real EPUB 3 books',
-    body: 'Drop a .txt, .rtf, or .docx manuscript, pick a classic or cozy typography theme, choose an atmospheric cover, and build a validated EPUB 3 file you can inspect immediately inside the built-in OpenBook reader.',
-    tip: 'No AI is used here at all, and the open-source literary fonts are built in.',
+    body: 'Drop in a Word, RTF, text or Markdown manuscript, pick one of eight feelings for the pages, choose an atmospheric cover, and build an EPUB 3 file you can inspect immediately inside the built-in OpenBook reader.',
+    tip: 'AI never touches your words here. It only helps to suggest covers, and only if you ask.',
   },
   {
     id: 'blurb',
@@ -37,7 +37,7 @@ const TOUR_STEPS: TourStep[] = [
     selector: '.qs-page',
     chapter: '03. Blurb Studio',
     title: 'Find the words for the back cover',
-    body: 'Draft three distinct back-cover blurbs, taglines, query paragraphs, store descriptions, comps, and keywords grounded directly in your chapters—and compare them on a live paperback jacket preview.',
+    body: 'Draft up to three distinct back-cover blurbs, taglines, query paragraphs, store descriptions, comps, and keywords grounded directly in your chapters—and compare them on a live paperback jacket preview.',
     tip: 'If you have mapped your story in Story Map, Blurb automatically grounds its copy in your real cast. Download all saves every take in one file.',
   },
   {
@@ -200,14 +200,6 @@ export function SpotlightTour({
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === TOUR_STEPS.length - 1;
 
-  function finishTour() {
-    try {
-      window.localStorage.setItem('qs.tour.completed', '1');
-    } catch {
-      /* ignore storage errors */
-    }
-    onClose();
-  }
 
   return (
     <div className={`qs-tour-backdrop${rect ? ' qs-tour-backdrop--lit' : ''}`} role="dialog" aria-modal="true" aria-label="Quiet Shelf guided tour">
@@ -250,7 +242,7 @@ export function SpotlightTour({
         </div>
 
         <div className="qs-tour-card__actions">
-          <button type="button" className="qs-btn qs-btn--ghost qs-btn--sm" onClick={finishTour}>
+          <button type="button" className="qs-btn qs-btn--ghost qs-btn--sm" onClick={onClose}>
             Skip tour
           </button>
 
@@ -268,7 +260,7 @@ export function SpotlightTour({
               <button
                 type="button"
                 className="qs-btn qs-btn--primary qs-btn--sm"
-                onClick={finishTour}
+                onClick={onClose}
               >
                 <Icon name="check" size={14} />
                 <span>Finish tour</span>

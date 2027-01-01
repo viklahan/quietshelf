@@ -17,6 +17,7 @@ fast, big-context free model is preferred - set MODEL_NAME accordingly.
 from __future__ import annotations
 
 import logging
+import re
 import random
 
 from app.providers import generate_json
@@ -126,11 +127,24 @@ def scan_entities(text: str) -> EntityScan:
     return result
 
 
+def names_not_in(text: str, names: list[str]) -> list[str]:
+    """Names with no word in the text: the page promises only what's written, and
+    a model can slip. A narrator or an unnamed person has no name to find."""
+    words = set(re.findall(r"[^\W_]+", text.lower()))
+    return [n for n in names
+            if not re.search(r"narrator|unnamed|unknown", n, re.IGNORECASE)
+            and not any(w in words for w in re.findall(r"[^\W_]+", n.lower()) if w not in _JOINING_WORDS)]
+
+
 def map_story(text: str) -> StoryMap:
     """Pass 2: full structured map, with anti-fabrication enforced locally."""
     cleaned = sanitize(text)
     story = generate_json(MAP_SYSTEM_PROMPT, cleaned, StoryMap)
     story = _normalize(story)
+    unseen = names_not_in(cleaned, [c.name for c in story.characters])
+    if unseen:
+        check = f"I couldn\u2019t find {', '.join(unseen)} by name in your text, so check {'that card' if len(unseen) == 1 else 'those cards'}."
+        story.note = f"{story.note.strip()} {check}".strip() if story.note else check
     logger.info(
         "storymap_map_ok story_detected=%s confidence=%s characters=%d",
         story.story_detected, story.confidence, len(story.characters),
@@ -350,10 +364,12 @@ def imagine_map(
     return story
 
 
-def imagine_prompts(text: str, *, nudge: str = "", reroll: bool = False) -> StoryPrompts:
+def imagine_prompts(
+    text: str, *, nudge: str = "", existing: list[str] | None = None, reroll: bool = False
+) -> StoryPrompts:
     """Fabricate generative questions (no invented characters)."""
     cleaned = sanitize(text)
-    user = _imagine_user_content(cleaned, nudge, None, reroll=reroll)
+    user = _imagine_user_content(cleaned, nudge, existing, reroll=reroll)
     result = generate_json(FAB_PROMPTS_SYSTEM_PROMPT, user, StoryPrompts)
     result.fabricated = True
     logger.info("storymap_imagine_prompts_ok prompts=%d reroll=%s", len(result.prompts), reroll)

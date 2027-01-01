@@ -213,6 +213,11 @@ export function forPromote(title: string, script: string): string {
   return t ? `${t}\n\n${script.trim()}` : script.trim();
 }
 
+/** What Copy and Download hand over: the title exactly as typed. */
+export function withTitle(title: string, script: string): string {
+  return [title.trim(), script.trim()].filter(Boolean).join('\n\n');
+}
+
 /** The version that went to the video maker. Sent again unchanged, it isn't saved twice. */
 export function markFinal(d: ScoutDesk): ScoutDesk {
   const v = currentVersion(d);

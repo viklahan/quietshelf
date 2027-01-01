@@ -15,6 +15,8 @@ from typing import Any
 
 import pypandoc
 
+from app.services.format import plain, typography
+
 # The only metadata a manuscript may set. Pandoc also takes stylesheets, cover
 # and font paths from metadata, so everything else is dropped.
 _META_KEYS = ("title", "subtitle", "author", "date", "abstract")
@@ -88,26 +90,28 @@ def _clean(node: Any, pictures: _Pictures) -> Any:
 
 
 def read_manuscript(
-    source: Path, pandoc_format: str, workdir: Path, defaults: dict[str, str]
+    source: Path | list, pandoc_format: str, workdir: Path, defaults: dict[str, str], auto_typography: bool = False
 ) -> Path:
     """Parse `source` safely; return a pandoc JSON file for the EPUB writer.
 
     `defaults` (what the writer typed) is stored as plain text, never parsed as
-    markdown or YAML. As before, a title set in the manuscript itself wins.
+    markdown or YAML. It wins over a title set in the manuscript, because it is
+    what the page shows and what the cover says.
     """
-    parsed = json.loads(
-        pypandoc.convert_file(
-            str(source), to="json", format=pandoc_format, extra_args=["--sandbox"]
+    if isinstance(source, list):
+        parsed = {**json.loads(pypandoc.convert_text("", to="json", format="markdown")), "blocks": source}
+    else:
+        parsed = json.loads(
+            pypandoc.convert_file(str(source), to="json", format=pandoc_format, extra_args=["--sandbox"])
         )
-    )
-    pictures = _Pictures(source, workdir, enabled=pandoc_format == "docx")
-    meta: dict[str, Any] = {
-        k: {"t": "MetaString", "c": " ".join(v.split())} for k, v in defaults.items()
-    }
+    pictures = _Pictures(source if isinstance(source, Path) else workdir, workdir, enabled=pandoc_format == "docx")
     found = parsed.get("meta", {})
-    meta.update({k: _clean(found[k], pictures) for k in _META_KEYS if k in found})
+    meta: dict[str, Any] = {k: _clean(found[k], pictures) for k in _META_KEYS if k in found}
+    meta.update({k: {"t": "MetaString", "c": " ".join(v.split())} for k, v in defaults.items()})
     parsed["meta"] = meta
-    parsed["blocks"] = _clean(parsed["blocks"], pictures)
+    parsed["blocks"] = plain.lift_headings(plain.mark_chapters(_clean(parsed["blocks"], pictures)))
+    if auto_typography:
+        typography.apply(parsed["blocks"])
     out = workdir / "book.json"
     out.write_text(json.dumps(parsed), encoding="utf-8")
     return out

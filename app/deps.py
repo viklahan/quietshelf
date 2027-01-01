@@ -8,6 +8,7 @@ from app import config, visits
 from app.ratelimit import RateLimiter
 
 _rate_limiter = RateLimiter(limit=config.rate_limit_per_hour())
+_small_limiter = RateLimiter(limit=config.SMALL_RATE_LIMIT)
 _footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
 _scout_limiter = RateLimiter(limit=config.SCOUT_RATE_LIMIT)
 _scout_revise_limiter = RateLimiter(limit=config.SCOUT_REVISIONS_PER_DAY, window_seconds=86400)
@@ -49,6 +50,13 @@ def guard(request: Request) -> None:
     """Single dependency applied to every service endpoint."""
     require_access(request)
     enforce_rate_limit(request)
+
+
+def small_guard(request: Request) -> None:
+    """As guard, for work that is not an AI run of its own: the About page says
+    these use none of a visitor's runs."""
+    require_access(request)
+    _enforce(_small_limiter, request)
 
 
 def your_allowance(request: Request) -> list[dict]:

@@ -1,12 +1,66 @@
 """Format service tests: themes, cover, conversion, validation."""
 from __future__ import annotations
 
+import pytest
+
 from app.services.format.themes import THEMES, Theme, get_theme
 
 
-def test_four_themes_registered():
-    assert set(Theme) == {Theme.classic, Theme.cozy, Theme.modern, Theme.children}
-    assert len(THEMES) == 4
+def test_every_theme_is_registered():
+    assert set(THEMES) == set(Theme) and len(THEMES) == 8
+
+
+def test_the_page_knows_every_theme_and_shows_its_cover_colours():
+    """An unknown theme quietly previews as Classic, so a forgotten one would look fine and be wrong."""
+    import re
+    from pathlib import Path
+
+    from app.services.format.cover import _LOOKS
+
+    web = Path(__file__).resolve().parents[1] / "web" / "src"
+    page = (web / "pages" / "FormatPage.tsx").read_text(encoding="utf-8")
+    css = (web / "styles" / "index.css").read_text(encoding="utf-8")
+    ids = {t.value for t in Theme}
+    assert set(re.findall(r"face: '(\w+)'", page)) == ids
+    assert dict(re.findall(r"\{ id: '(\w+)', name: [\"'](.+?)[\"'],", page)) == {t.value: s.display_name for t, s in THEMES.items()}
+    shown = {i: (b, k) for i, b, k in re.findall(r"(\w+): \{ bg: '(#\w+)', ink: '(#\w+)' \}", page)}
+    assert shown == {t.value: tuple("#%02x%02x%02x" % c for c in (look.bg, look.ink)) for t, look in _LOOKS.items()}
+    assert all(f".qs-face-{i} " in css for i in ids)
+
+
+@pytest.mark.parametrize("theme", list(Theme))
+def test_every_theme_makes_a_whole_book(client, tmp_path, theme):
+    """Through the same address the page uses: the theme's own look, its fonts inside, every word kept."""
+    import io
+    import re
+    import zipfile
+
+    text = "Chapter One\n\nThe harbour was quiet -- too quiet.\n\nShe waited.\n"
+    got = client.post("/api/format", data={"title": "The Long Road", "author": "Jane Writer", "theme": theme.value},
+                      files={"file": ("book.txt", text.encode(), "text/plain")})
+    assert got.status_code == 200, got.text
+    with zipfile.ZipFile(io.BytesIO(got.content)) as book:
+        names = book.namelist()
+        css = "".join(book.read(n).decode() for n in names if n.endswith(".css"))
+        words = " ".join(re.sub(r"<[^>]+>", " ", book.read(n).decode()) for n in names if re.search(r"/ch\d+\.xhtml$", n))
+        own = get_theme(theme).css_path.read_text(encoding="utf-8")
+        body = re.search(r"^body \{[^}]+\}", own, re.M).group(0)
+        assert re.sub(r"\s+", " ", body) in re.sub(r"\s+", " ", css)
+        for font in get_theme(theme).font_paths:
+            assert any(n.endswith("fonts/" + font.name) for n in names) and f"fonts/{font.name}" in css
+    assert "Chapter One" in words and "The harbour was quiet -- too quiet." in words and "She waited." in words
+
+
+@pytest.mark.parametrize("theme", list(Theme))
+def test_every_cover_can_be_read(theme):
+    from app.services.format.cover import _LOOKS
+
+    def light(c):
+        r, g, b = ((v / 255 / 12.92) if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in c)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    a, b = sorted((light(_LOOKS[theme].bg), light(_LOOKS[theme].ink)))
+    assert (b + 0.05) / (a + 0.05) >= 7
 
 
 def test_each_theme_has_display_name_css_and_existing_font():
@@ -388,3 +442,38 @@ def test_format_endpoint_empty_author_does_not_error(client, sample_docx):
     # but even an empty string should not crash the backend.
     assert response.status_code == 200
     assert response.content[:2] == b"PK"
+
+
+def _book_text(client, text, **form):
+    import io
+    import re
+    import zipfile
+
+    got = client.post("/api/format", data={"title": "T", "author": "A", "theme": "classic", **form},
+                      files={"file": ("book.txt", text.encode(), "text/plain")})
+    assert got.status_code == 200, got.text
+    with zipfile.ZipFile(io.BytesIO(got.content)) as book:
+        pages = {n: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", book.read(n).decode())) for n in book.namelist() if n.endswith(".xhtml")}
+    return pages
+
+
+TYPED = 'Chapter One\n\n"Wait," she said -- don\'t go... It was \'89, and *"late"* too.\n'
+
+
+def test_punctuation_stays_exactly_as_typed_unless_asked(client):
+    import html
+
+    words = html.unescape(" ".join(_book_text(client, TYPED).values()))
+    assert '"Wait," she said -- don\'t go... It was \'89, and "late" too.' in words
+
+
+def test_auto_typography_curls_dashes_and_dots_when_asked(client):
+    import html
+
+    words = html.unescape(" ".join(_book_text(client, TYPED, auto_typography="true").values()))
+    assert "\u201cWait,\u201d she said \u2014 don\u2019t go\u2026 It was \u201989, and \u201clate\u201d too." in words
+
+
+def test_subtitle_reaches_the_title_page(client):
+    pages = _book_text(client, TYPED, subtitle="A Novel of the Sea")
+    assert any("A Novel of the Sea" in t for n, t in pages.items() if "title" in n)

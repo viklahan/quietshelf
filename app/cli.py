@@ -11,6 +11,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from app.textfile import decode
 from app import config
 from app.providers import (
     JSONParseError,
@@ -125,7 +126,7 @@ def promote(
 ) -> None:
     """Map a script (plain text) into a stock-footage shot list."""
     _require_provider()
-    text = script.read_text(encoding="utf-8", errors="ignore")
+    text = decode(script.read_bytes())
     word_count = len(text.split())
     if word_count < config.MIN_WORDS:
         err.print(f"[red]error:[/red] script too short - needs at least {config.MIN_WORDS} words (got {word_count}).")

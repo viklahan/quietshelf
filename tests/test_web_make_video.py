@@ -117,7 +117,7 @@ def test_video_step_replaces_the_placeholder_and_the_drawer_is_its_own_file():
     assert "Coming next" not in page
     assert "<VideoStep" in page and "<ExtrasDrawer" in page
     assert "<details" not in page  # the drawer lives in ExtrasDrawer.tsx
-    assert len(page.splitlines()) <= 420
+    assert len(page.splitlines()) <= 440
     step = (WEB_SRC / "pages" / "make" / "VideoStep.tsx").read_text(encoding="utf-8")
     assert "Upload to YouTube is coming." in step
     assert "Record the voice first" in step

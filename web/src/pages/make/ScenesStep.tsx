@@ -7,10 +7,10 @@ import { saveBlob } from '../../make/saveBlob';
 import { toCard } from '../../make/cards';
 import { prefetch } from '../../make/footageCache';
 import { otherSites } from '../../make/extras';
-import { MAKE_MIN_WORDS, type Cast, type FlowAction } from '../../make/flowState';
+import { countWords, MAKE_MIN_WORDS, type Cast, type FlowAction } from '../../make/flowState';
 import { castingOffers, recordCasting, remapSpans, spliceRemapped } from '../../make/scenes';
 import { safeHttpUrl, type Castings } from '../../safeUrl';
-import type { FootageClip, ShotListCard } from '../../types';
+import type { FootageClip, ShotListCard, StoryMapData } from '../../types';
 
 const PREFETCH_AHEAD = 2;
 
@@ -24,6 +24,7 @@ export function ScenesStep({
   selected,
   mapping,
   cast,
+  storyMap,
   missed,
   orientation,
   maxClip,
@@ -35,6 +36,7 @@ export function ScenesStep({
   selected: number;
   mapping: boolean;
   cast: Cast | null;
+  storyMap: StoryMapData | null; // the map these scenes were grounded in, for a remap
   missed: number;
   orientation: string; // Pexels orientation, '' = any
   maxClip: number; // seconds
@@ -116,7 +118,7 @@ export function ScenesStep({
       const buffer: Record<number, ShotListCard[]> = {};
       remapStopRef.current = api.promoteStream(
         'Remap pass\n\n' + cards.map((c) => c.excerpt).join('\n'),
-        null,
+        storyMap,
         {
           onChunk(segs, _d, _t, chunkIndex) {
             buffer[chunkIndex] = segs.map(toCard);
@@ -127,7 +129,11 @@ export function ScenesStep({
               .sort((a, b) => a - b)
               .flatMap((k) => buffer[k]);
             const out = spliceRemapped(scenesRef.current, cards[0].excerpt, cards.length, fresh);
-            if (out !== scenesRef.current) dispatch({ type: 'scenes', cards: out });
+            if (out !== scenesRef.current) {
+              const words = (list: ShotListCard[]) => list.reduce((n, c) => n + countWords(c.excerpt), 0);
+              dispatch({ type: 'missed', more: words(scenesRef.current) - words(out) });
+              dispatch({ type: 'scenes', cards: out });
+            }
             next();
           },
           onError(msg) {
