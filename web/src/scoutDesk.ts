@@ -1,4 +1,5 @@
 // The Scout desk as plain data: no React, no network, so Node can test it.
+import type { FootageClip } from './types';
 
 /**
  * Research and write is off the page until it moves to its own place (owner, 2026-12-28).
@@ -40,7 +41,26 @@ export interface ScoutAngle {
   others?: ScoutAngle[]; // the runners-up Scout found in the same reading
 }
 /** A suggested way into a topic, written each morning. */
-export type TopicStart = Pick<ScoutAngle, 'title' | 'contradiction' | 'moment' | 'question'>;
+export type TopicStart = Pick<ScoutAngle, 'title' | 'contradiction' | 'moment' | 'question'> & {
+  clips?: FootageClip[]; // absent before 1.38.0
+  made_at?: number;
+};
+/** A topic in the library: up to three ways in, the newest first. */
+export interface LibraryTopic {
+  name: string;
+  ways: TopicStart[];
+  questions: string[];
+  posts: WeeklyTopic['posts'];
+}
+
+/** Topics whose name or everyday phrases hold every typed word, names first. Nothing typed: the first few. */
+export function findTopics<T extends { name: string; phrases: string[] }>(all: T[], typed: string, most = 8): T[] {
+  const words = typed.toLowerCase().replace(/’/g, "'").split(/\s+/).filter(Boolean);
+  const has = (text: string) => words.every((w) => text.toLowerCase().includes(w));
+  const byName = all.filter((t) => has(t.name));
+  return [...byName, ...all.filter((t) => !byName.includes(t) && has(`${t.name} ${t.phrases.join(' ')}`))].slice(0, most);
+}
+
 /** One of the five topics of the week, as the server saves it. */
 export interface WeeklyTopic {
   name: string;

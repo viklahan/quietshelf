@@ -25,8 +25,8 @@ from app.services.blurb.router import router as blurb_router
 from app.services.format.router import router as format_router
 from app.services.promote.router import router as promote_router
 from app.services.storymap.router import router as storymap_router
-from app.services.scout import nightly, topics
-from app.services.scout.router import ready_router, router as scout_router, topics_router
+from app.services.scout import library, nightly, topics
+from app.services.scout.router import ready_router, library_router, router as scout_router, topics_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -64,9 +64,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     logger.info("startup build=%s provider=%s model=%s", build_info()["label"], provider.name, config.model_name())
     nightly.start()
     topics.start()
+    library.start()
     yield
     nightly.stop()
     topics.stop()
+    library.stop()
 
 
 app = FastAPI(title="Quiet Shelf", version=build_info()["version"], docs_url=None, redoc_url=None, lifespan=lifespan)
@@ -92,6 +94,7 @@ app.include_router(promote_router)
 app.include_router(storymap_router)
 app.include_router(scout_router)
 app.include_router(topics_router)
+app.include_router(library_router)
 app.include_router(ready_router)
 
 
@@ -142,7 +145,7 @@ def visit(body: VisitIn, request: Request, _: None = Depends(visit_guard)) -> No
 
 @app.get("/api/visits")
 def visits_seen(_: None = Depends(require_owner)) -> JSONResponse:
-    return JSONResponse(visits.summary(), headers={"Cache-Control": "no-store"})
+    return JSONResponse({**visits.summary(), "picks": library.picks()}, headers={"Cache-Control": "no-store"})
 
 
 FEEDBACK_FILE = Path(__file__).resolve().parent.parent / "feedback.jsonl"

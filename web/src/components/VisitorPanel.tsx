@@ -110,6 +110,12 @@ export function VisitorPanel() {
             <Tally title="What they opened" rows={data.tabs.map((t) => ({ ...t, name: TAB_NAMES[t.name] || t.name }))} empty="Nothing yet." />
             <Tally title="Sites that sent them" rows={data.sources} empty="None yet: people typed the address or the link didn’t say." />
           </div>
+          <h3 className="qs-kicker">Scout’s ideas: Write about this</h3>
+          <div className="qs-allowance__cols">
+            <Tally title="From the week’s five" rows={data.picks.week} empty="Not pressed yet." />
+            <Tally title="From the other topics" rows={data.picks.library} empty="Not pressed yet." />
+          </div>
+          <p className="qs-left__note">{data.picks.ready} topics have an idea ready.{data.picks.since ? ` Counted since ${time(data.picks.since)}.` : ''}</p>
           {said ? (
             <>
               <h3 className="qs-kicker">What people told you ({said.length})</h3>

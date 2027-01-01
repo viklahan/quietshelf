@@ -38,6 +38,9 @@ _FELT = re.compile(r"\b(?:fe(?:el|els|lt|eling|elings)|hurts?|cr(?:y|ied|ying)|t
                    r"relie\w+|proud|sorry|realiz\w+|used to)\b", re.I)
 SENSITIVE = re.compile(r"\b(?:suicid\w*|kill(?:ing|ed)?|self.?harm\w*|abus\w*|rap(?:e|ed|ist)|molest\w*|assault\w*|anorexi\w*|bulimi\w*|"
                        r"overdos\w*|porn\w*|sex\w*|nude\w*|horny|(?:man-?)?tits|kink\w*)\b", re.I)
+# What a person is, or a prize that says who they are: not ours to put on a page, however public the post.
+TELLS = re.compile(r"\b(?:disab(?:led|ility|ilities)|bipoc|autis\w*|adhd|neurodiver\w*|bipolar|schizo\w*|ptsd|diagnos\w*|cancer|chemo\w*|hiv|"
+                   r"trans(?:gender)?|non-?binary|queer|lesbian|gay|bisexual|lgbt\w*|awards?|awarded|nominat\w*)\b", re.I)
 # Somebody who may be a child: the whole post is left alone, not only the line that says so.
 _YOUNG = re.compile(r"\b(?:[89]|1[0-7])\s?(?:yo\b|y/o|years?[ -]old|[mf]\b)|\bI(?:'m|\u2019m| am) (?:[89]|1[0-7])\b|"
                     r"\b(?:middle|high) ?school|\bmy teachers?\b|\bhomework\b|\b(?:9|10|11|12)th grade", re.I)
@@ -134,7 +137,7 @@ def _item(source: str, post: dict, subject: re.Pattern, since: str) -> dict | No
     own, everything = read(markup)
     # Judged on the whole post: the excerpt may be the one harmless line in it.
     whole = f"{read(post.get('title') or '')[1]} {everything} {own}"
-    if _YOUNG.search(whole) or SENSITIVE.search(whole) or not (said := passage(own, subject)):
+    if _YOUNG.search(whole) or SENSITIVE.search(whole) or TELLS.search(whole) or not (said := passage(own, subject)):
         return None
     return {"source": source, "text": said, "url": url, "date": date}
 

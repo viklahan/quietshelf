@@ -7,12 +7,13 @@ import httpx
 import pytest
 
 from app.providers.json_engine import JSONParseError
-from app.services.scout import research, topics
+from app.services.scout import library, research, topics
 
 
 @pytest.fixture(autouse=True)
 def _own_file(monkeypatch, tmp_path):
     monkeypatch.setattr(topics, "FILE", tmp_path / "scout" / "topics.json")
+    monkeypatch.setattr(library, "FILE", tmp_path / "scout" / "library.json")
     monkeypatch.setattr(topics, "PAUSE", 0)
     monkeypatch.setattr(topics, "TURNED_AWAY", (0, 0))
     topics._stop.clear()
@@ -254,7 +255,7 @@ def test_only_the_best_writer_is_asked(monkeypatch):
         return usable(json.dumps(GOT)), "m"
 
     monkeypatch.setattr(topics.starts.writer, "_best", best)
-    assert topics.starts.write({"name": "a", "questions": ["why a"], "posts": []}, []) == GOT and seen == [(True, True)]
+    assert topics.starts.write({"name": "a", "questions": ["why a"], "posts": []}, []) == {**GOT, "searches": []} and seen == [(True, True)]
 
 
 def test_one_from_each_place_before_a_second_from_any(monkeypatch):

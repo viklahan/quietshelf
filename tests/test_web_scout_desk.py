@@ -227,3 +227,10 @@ def test_a_topics_way_in_comes_along_and_only_fills_the_title():
               "const e = m.startOwn(m.EMPTY_DESK, topic); const s = store(); s.setItem(m.DESK_KEY, JSON.stringify(e));"
               "return [e.title, e.script, m.loadDesk(s).topic.start.question, m.startOwn(e).versions.length, m.startOwn(e).title, m.importScript(e, 'x', 'a').title]")
     assert r == ["Half Open", "", "q?", 0, "", ""]
+
+
+def test_topics_are_found_by_name_first_then_by_how_people_say_them():
+    got = _node("""const all = [{name: 'Grief', phrases: ['I miss her']}, {name: 'Missing home', phrases: ['far away']}, {name: 'Loneliness', phrases: ["I can't call anyone"]}];
+        const f = (t, n) => m.findTopics(all, t, n).map(x => x.name);
+        return [f('miss'), f('can\u2019t CALL'), f('zebra'), f('', 2)];""")
+    assert got == [["Missing home", "Grief"], ["Loneliness"], [], ["Grief", "Missing home"]]

@@ -142,6 +142,11 @@ def gemini_refused(model: str, details: object) -> None:
                 return
 
 
+def calls_made(model: str) -> int:
+    with _lock:
+        return _calls.get(model, 0)
+
+
 def used_up(model: str) -> bool:
     """Has Google said this Gemini model's day is spent? Says nothing until it has."""
     with _lock:

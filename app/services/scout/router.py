@@ -13,16 +13,17 @@ import logging
 import threading
 import time
 from collections import Counter
-from typing import Callable
+from typing import Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.deps import client_ip, require_access, scout_guard, scout_revise_guard, scout_script_guard
+from app.deps import client_ip, require_access, scout_guard, visit_guard, scout_revise_guard, scout_script_guard
+from app import config, visits
 from app.providers.base import ProviderError
 from app.providers.json_engine import JSONParseError
-from app.services.scout import feelings, nightly, research, topics, writer
+from app.services.scout import feelings, library, nightly, research, topics, writer
 
 logger = logging.getLogger("quietshelf.scout")
 
@@ -34,6 +35,7 @@ router = APIRouter(prefix="/api/scout", tags=["scout"], dependencies=[Depends(sc
 ready_router = APIRouter(prefix="/api/scout/ready", tags=["scout"], dependencies=[Depends(require_access)])
 
 topics_router = APIRouter(prefix="/api/scout/topics", tags=["scout"], dependencies=[Depends(require_access)])
+library_router = APIRouter(prefix="/api/scout/library", tags=["scout"], dependencies=[Depends(require_access)])
 
 HEARTBEAT_SECONDS = 10
 GIVE_UP_SECONDS = 540  # two strong writers may each time out once, on two steps
@@ -187,6 +189,35 @@ def ready_script(feeling: str) -> dict:
 def topics_of_the_week() -> dict:
     """Read from the day's saved answer: no wait, and nobody's allowance is used."""
     return topics.current()
+
+
+class PickIn(BaseModel):
+    name: str = Field(..., max_length=60)
+    where: Literal["week", "library"]
+
+
+@library_router.get("")
+def library_topics() -> dict:
+    return {"topics": library.index()}
+
+
+@library_router.post("/picked", status_code=204, dependencies=[Depends(visit_guard)])
+def library_picked(body: PickIn, request: Request) -> None:
+    """Write about this was pressed. Like visits: only with OWNER_CODE set, and never the owner."""
+    if not config.owner_code() or visits.is_owner(request.headers.get("x-owner-code")):
+        return
+    try:
+        library.picked(body.name, body.where)
+    except OSError:
+        logger.exception("pick_not_counted")  # never the visitor's problem
+
+
+@library_router.get("/{name}")
+def library_topic(name: str) -> dict:
+    got = library.one(name)
+    if not got:
+        raise HTTPException(status_code=404, detail="Nothing on that topic yet.")
+    return got
 
 
 def find_evidence(feeling: str, progress: writer.Progress) -> dict:

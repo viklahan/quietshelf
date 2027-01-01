@@ -53,10 +53,10 @@ const STUDIO_GUIDES: Array<{
     num: '03',
     title: 'Scout',
     summary: 'Shows what people are thinking about this week, and gives you the place to write your script.',
-    inputs: 'A topic of the week, one of seven feelings, or a script of your own, written here or from a file',
+    inputs: 'A topic of the week or one you search for, one of seven feelings, or a script of your own, written here or from a file',
     outputs: 'A finished script, up to 1,000 words, ready to become a video in Promote',
     steps: [
-      { text: 'Open one of the week’s five topics for a way in and what people ask and say about it. Write about this gives you a titled, empty page with all of it beside you.', shot: 'scout-1' },
+      { text: 'Open one of the week’s five topics, or search the others, for a way in, clips to go with it, and what people ask and say. Write about this gives you a titled, empty page with the idea beside you.', shot: 'scout-1' },
       { text: 'Or pick a feeling and its finished script opens. The original is locked, so picking it again always gives you a clean copy.', shot: 'scout-2' },
       { text: 'Write in the box or drop in a Word, RTF or text file, up to 1,000 words. Copy or Download it whenever you like. Versions keeps your last 200, so you can always go back.', shot: 'scout-3' },
       { text: 'When it is ready, choose Create video. It opens in Promote, where you pick clips, record a voice and make the video.', shot: 'scout-4' },

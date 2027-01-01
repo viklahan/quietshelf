@@ -7,7 +7,7 @@ import type {
   StoryPromptsData,
   ThemeInfo,
 } from './types';
-import type { WeeklyTopic } from './scoutDesk';
+import type { LibraryTopic, WeeklyTopic } from './scoutDesk';
 
 const BASE = '';
 
@@ -441,6 +441,7 @@ export interface Visits {
   recent: Visitor[];
   knows_places: boolean;
   keep_days: number;
+  picks: { since: number | null; week: Count[]; library: Count[]; ready: number };
 }
 
 const OWNER_KEY = 'qs.owner';
@@ -500,6 +501,27 @@ export async function scoutTopics(): Promise<{ made_at: number | null; looked_at
   const resp = await apiFetch('/api/scout/topics');
   if (!resp.ok) throw await friendlyError(resp, 'Could not load the topics just now.');
   return (await resp.json()) as { made_at: number | null; looked_at: number; topics: WeeklyTopic[] };
+}
+
+export async function scoutLibrary(): Promise<{ name: string; phrases: string[] }[]> {
+  const resp = await apiFetch('/api/scout/library');
+  if (!resp.ok) throw await friendlyError(resp, 'Could not load the topics just now.');
+  return ((await resp.json()) as { topics: { name: string; phrases: string[] }[] }).topics;
+}
+
+export async function scoutLibraryTopic(name: string): Promise<LibraryTopic> {
+  const resp = await apiFetch(`/api/scout/library/${encodeURIComponent(name)}`);
+  if (!resp.ok) throw await friendlyError(resp, 'Could not open that topic just now.');
+  return (await resp.json()) as LibraryTopic;
+}
+
+/** Count a press of Write about this. Never in the writer's way, so a failure is silent. */
+export function countPick(name: string, where: 'week' | 'library'): void {
+  void apiFetch('/api/scout/library/picked', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...ownerHeader(ownerCode()) },
+    body: JSON.stringify({ name, where }),
+  }).catch(() => undefined);
 }
 
 export async function readyScript<T>(feeling: string): Promise<T> {

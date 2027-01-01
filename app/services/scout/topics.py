@@ -48,7 +48,7 @@ TURNED_AWAY = (5, 20, 60)  # seconds to wait when Wikipedia says slow down
 MAX_QUESTIONS = 6
 MAX_POSTS = 2  # two that are felt beat four that fill the space
 SORT_EACH = 32  # questions, and posts, sent to be sorted
-SHAPE = 3  # raise it when a run gathers something new, and a deploy works the topics out again
+SHAPE = 4  # raise it when a run gathers something new, and a deploy works the topics out again
 POST_CHARS = 240
 MAX_AGE = 8 * 86400  # "this week" stops being true
 MORNING = 5  # Pacific; Wikipedia's count for the day before is in by then
@@ -60,6 +60,11 @@ ENGINES = ("google", "youtube", "bing")
 _ASKS = re.compile(r"(?:why|how|what|when|who|where|is|are|am|do|does|did|can|could|should|will)\b", re.I)
 _SENSITIVE = voices.SENSITIVE
 
+
+def _private(text: str) -> bool:
+    return bool(_SENSITIVE.search(text) or voices.TELLS.search(text))
+
+
 SORT_PROMPT = """You are choosing what to show on a public page for writers, under the topic "%s",
 meaning that experience in a person's life and no other sense of the word.
 QUESTIONS were typed into search bars. Choose up to 6 that someone living with this would ask, each
@@ -69,7 +74,7 @@ POSTS are public, each from the place named. Choose up to 4, best first, where a
 you feel what living with this is like: a moment, an ache, something admitted. The topic must be what the
 post is about, not a word in passing or a figure of speech. Leave out explaining, advice, tips and slogans, organisations and
 campaigns, anyone selling, coaching or writing fiction or poems, anyone who may be a child or in danger,
-anyone telling of their sexuality, gender or illness, posts that make no sense alone, jokes, adverts, politics, fiction, games, song lyrics, scripture or prayers, quoted or retold, crude or hateful language, anything sexual,
+anyone telling of their sexuality, gender, race, religion, disability or illness, or of a prize, job title or event that says who they are, posts that make no sense alone, jokes, adverts, politics, fiction, games, song lyrics, scripture or prayers, quoted or retold, crude or hateful language, anything sexual,
 anything about self-harm or abuse, and anything that names or could identify a private person.
 Fewer is better than weak. Choosing none is a good answer.
 """ + DATA_RULE + """
@@ -171,7 +176,7 @@ def posts(client: httpx.Client, topic: dict) -> list[dict]:
         try:
             for p in research.fetch_posts(client, phrase, since):
                 text = _tidy(p["text"])
-                if len(text) >= research.MIN_POST_CHARS and not _SENSITIVE.search(p["text"]):
+                if len(text) >= research.MIN_POST_CHARS and not _private(p["text"]):
                     found.setdefault(text.lower(), {**p, "text": text})
         except Exception as exc:  # noqa: BLE001
             logger.warning("bluesky failed: %s", type(exc).__name__)
@@ -214,7 +219,7 @@ def said_about(client: httpx.Client, topic: dict, talk: list[dict]) -> list[dict
     found: dict[str, dict] = {}
     for p in posts(client, topic)[:voices.EACH] + voices.gather(client, topic, talk):
         text = _tidy(p["text"])
-        if len(text) >= research.MIN_POST_CHARS and not _SENSITIVE.search(p["text"]):
+        if len(text) >= research.MIN_POST_CHARS and not _private(p["text"]):
             found.setdefault(text.lower().lstrip("\u2026")[:80], {**p, "text": text})
     return list(found.values())
 
@@ -275,8 +280,21 @@ def current() -> dict:
     return {k: v for k, v in got.items() if k not in ("start_tries", "shape")}
 
 
+def way_in(topic: dict, used: list[str]) -> dict | None:
+    """One way in, checked, with clips to go with it. None: refused. ProviderError: no writer now."""
+    got = starts.write(topic, used)
+    searches = got.pop("searches", [])
+    wrong = starts.problem(got, [p["text"] for p in topic["posts"]]) or (_SENSITIVE.search(" ".join(got.values())) and "sensitive")
+    if wrong:
+        logger.warning("%s: way in not kept, %s", topic["name"], wrong)
+        return None
+    return {**got, "clips": starts.clips([s for s in searches if not _SENSITIVE.search(s)]), "made_at": time.time()}
+
+
 def fill_starts() -> bool:
     """Give each topic today's way in, saving as each one arrives. False: some are left, try later."""
+    from app.services.scout import library  # it reads this module
+
     made = _saved()
     if not made or not config.gemini_api_key():
         return True
@@ -294,17 +312,19 @@ def fill_starts() -> bool:
         _save(made)  # before the call: a crash must not make it free
         used = [o["start"]["contradiction"] for o in made["topics"] if o.get("start")]
         try:
-            got = starts.write(t, used)
+            start = way_in(t, used)
         except ProviderError:
             logger.warning("%s has no way in yet: the best writer is unavailable", t["name"])
             break
-        wrong = starts.problem(got, [p["text"] for p in t["posts"]]) or (_SENSITIVE.search(" ".join(got.values())) and "sensitive")
-        if wrong:
-            logger.warning("%s: way in not kept, %s", t["name"], wrong)
+        if not start:
             continue
-        t["start"] = {**got, "made_at": time.time()}
+        t["start"] = start
         _save(made)
-        logger.info("%s: %s", t["name"], got["title"])
+        try:
+            library.keep(t, start)
+        except OSError:
+            logger.exception("%s was not added to the library", t["name"])
+        logger.info("%s: %s", t["name"], start["title"])
     return not waiting()
 
 

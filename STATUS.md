@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-30 (1.37.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.38.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -23,7 +23,22 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.37.0: your map is kept, and everything can be saved (not deployed yet)
+## 1.38.0: a library of ideas, from the free calls that used to go to waste (not pushed yet)
+
+- `app/services/scout/library.py`: from 22:00 to midnight Pacific, what is left of Gemini's free day writes ways in
+  for the topics that have fewest. At most 12 real requests and 20 topics a night, counted in `library.json` so a
+  restart can't start again. All 135 in about two weeks, then a second and third way in each.
+- **On a paid Gemini key it costs money.** Each topic looked at also costs one small Groq call, which is paid.
+- The morning's five use the same step (`topics.way_in`) and are kept in the library too.
+- The same Gemini call names three clip searches; Pexels gives the first new clip for each. No extra AI call.
+- Scout has a search over every topic that has an idea. **Write about this** sits right under the idea, and what
+  people ask and say is folded on a phone.
+- Presses of **Write about this** are counted as totals in `picked.json`, shown to the owner on About. Like visits:
+  only with `OWNER_CODE` set, never the owner, nothing about who.
+- Posts that say what a person is (disability, diagnosis, sexuality) or name a prize are left out by code
+  (`voices.TELLS`), not only by the AI: one got through on 2026-12-31. `SHAPE` is 4, so a deploy sorts again.
+
+## 1.37.0: your map is kept, and everything can be saved (live 2026-12-31)
 
 - The open Story Map is kept in the browser as it changes (`web/src/mapStore.ts`, IndexedDB), pictures and all.
   Only clearing it deletes it, and that asks first. If the browser refuses, the page says to use Save map.
