@@ -89,7 +89,7 @@ const STUDIO_GUIDES: Array<{
       { text: 'Your cast goes up on the corkboard. Drag the cards anywhere. Small notes with icons show the places and objects tied to each person. Save as picture gives you the board as an image.', shot: 'storymap-2' },
       { text: 'Click a string to see what is between two people.', shot: 'storymap-3' },
       { text: 'Click a card to read or edit that person’s profile.', shot: 'storymap-4' },
-      { text: 'Switch to List to read everyone straight through. Edit changes anything about a person, their relationships included, or removes them. Add someone is at the end.', shot: 'storymap-5' },
+      { text: 'Switch to List to read everyone straight through. Edit changes anything about a person, their relationships included, or removes them. Add someone is at the end. Stuck? Open the Imagine door below: it can invent a few characters or a whole cast, or ask you questions, and anything invented is stamped Imagined.', shot: 'storymap-5' },
       { text: 'Choose Add picture under anyone in List to put their face on the corkboard. Your map stays in this browser when you leave; Save map puts it all in a file you can load anywhere.', shot: 'storymap-6' },
     ],
   },

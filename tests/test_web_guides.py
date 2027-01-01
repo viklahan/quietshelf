@@ -129,3 +129,12 @@ def test_tooltips_say_something():
 def test_a_sentence_with_a_semicolon_is_still_read():
     kept = json.loads((Path(__file__).parent / "guide_reviewed.json").read_text(encoding="utf-8"))
     assert any("split it into scenes; you pick" in w for w in kept["promote"])
+
+
+@pytest.mark.parametrize("page", guide_check.PAGES)
+def test_every_tooltip_is_read(page):
+    found = set(guide_check.words(page))
+    for pattern in guide_check.PAGES[page]:
+        for file in guide_check.WEB.glob(pattern):
+            for plain, built in re.findall(r'<Tooltip[^>]*?text=(?:"([^"]+)"|\{`([^`]+)`\})', file.read_text(encoding="utf-8")):
+                assert re.sub(r"\s+", " ", plain or built) in found, file.name

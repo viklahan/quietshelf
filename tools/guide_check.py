@@ -39,7 +39,8 @@ def words(page: str) -> list[str]:
     found: set[str] = set()
     for pattern in PAGES[page]:
         for file in sorted(WEB.glob(pattern)):
-            text = re.sub(r"/\*.*?\*/", "", file.read_text(encoding="utf-8"), flags=re.S)
+            # Not the one in "image/*", which opens nothing.
+            text = re.sub(r"(?<!\w)/\*.*?\*/", "", file.read_text(encoding="utf-8"), flags=re.S)
             for m in [*_BETWEEN_TAGS.finditer(text), *_NAMED.finditer(text), *_EITHER.finditer(text)]:
                 said = re.sub(r"\s+", " ", next(g for g in m.groups() if g)).strip()
                 if re.search(r"[A-Za-z]{2}", said) and not _CODE.search(said):

@@ -43,9 +43,18 @@ const QS_SM_HIDDEN_INPUT: React.CSSProperties = {
 };
 
 const QS_IMAGINE_MODES = [
-  { id: 'seed', label: 'Seed a cast', hint: 'A few characters to start from.' },
-  { id: 'full', label: 'Imagine it all', hint: 'A complete invented map.' },
-  { id: 'prompts', label: 'Ask me questions', hint: 'Questions that open doors — no invented people.' },
+  {
+    id: 'seed', label: 'Seed a cast', hint: 'A few characters to start from.',
+    tip: 'Invents a small cast, about 2 to 4 people, and how they know each other. Good when you have a mood or a few notes and nobody in them yet.',
+  },
+  {
+    id: 'full', label: 'Imagine it all', hint: 'A complete invented map.',
+    tip: 'Invents a whole cast, about 4 to 7 people, with a central figure, how everyone is connected and how each one changes.',
+  },
+  {
+    id: 'prompts', label: 'Ask me questions', hint: 'Questions that open doors — no invented people.',
+    tip: 'Invents nobody. You get about 4 to 6 questions, the kind a good editor asks, to help you find the story yourself. You can copy or download them.',
+  },
 ];
 
 function countWordsSm(s: string): number {
@@ -516,6 +525,7 @@ function ImagineDoor({
           <Icon name="sparkles" size={13} />
           Open the Imagine door
         </button>
+        <Tooltip label="About the Imagine door" text="For when you’re stuck. Ask the AI to make up characters, or ask you questions, starting from your story. You get people on the corkboard, not a written story, and they are stamped Imagined. Nothing is made until you press Imagine." />
       </div>
     );
   }
@@ -534,28 +544,32 @@ function ImagineDoor({
       </p>
       <div className="qs-pills">
         {QS_IMAGINE_MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            className={`qs-pill${mode === m.id ? ' qs-pill--on' : ''}`}
-            onClick={() => setMode(m.id)}
-            aria-pressed={mode === m.id}
-          >
-            {m.label}
-          </button>
+          <span key={m.id} className="qs-imagine__mode">
+            <button
+              type="button"
+              className={`qs-pill${mode === m.id ? ' qs-pill--on' : ''}`}
+              onClick={() => setMode(m.id)}
+              aria-pressed={mode === m.id}
+            >
+              {m.label}
+            </button>
+            <Tooltip label={`About ${m.label}`} text={m.tip} />
+          </span>
         ))}
       </div>
       <p className="qs-quiethint" style={{ marginTop: 'var(--space-3)' }}>
         {chosen.hint}
       </p>
-      <input
-        className="qs-input"
-        style={{ marginTop: 'var(--space-4)' }}
-        value={nudge}
-        onChange={(e) => setNudge(e.target.value)}
-        placeholder="A nudge, if you like — a genre, a mood, a premise…"
-        aria-label="Nudge for the imagine engine"
-      />
+      <div className="qs-imagine__nudge">
+        <input
+          className="qs-input"
+          value={nudge}
+          onChange={(e) => setNudge(e.target.value)}
+          placeholder="A nudge, if you like — a genre, a mood, a premise…"
+          aria-label="Nudge for the imagine engine"
+        />
+        <Tooltip label="About the nudge" text="Steers what comes back, for example “a ghost story” or “two sisters who don’t speak”. Leave it empty to go by your story alone." />
+      </div>
       <div className="qs-actionrow">
         <Button size="lg" icon="sparkles" onClick={() => onImagine(mode, nudge)} disabled={busy}>
           {busy ? 'Imagining…' : 'Imagine'}

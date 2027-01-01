@@ -106,3 +106,11 @@ def test_failed_saves_are_said():
 @pytest.mark.parametrize("name", ["FormatPage", "BlurbPage", "StoryMapPage", "ScoutPage", "make/MakePage"])
 def test_every_studio_opens_by_saying_what_it_does(name):
     assert '<p className="qs-lead">' in page(f"pages/{name}.tsx")
+
+
+def test_the_imagine_tooltips_match_what_the_ai_is_asked_for():
+    story = page("pages/StoryMapPage.tsx")
+    for asked, said in ((engine.FAB_SEED_SYSTEM_PROMPT, "people, and how they know"), (engine.FAB_FULL_SYSTEM_PROMPT, "people, with a central figure"),
+                        (engine.FAB_PROMPTS_SYSTEM_PROMPT, "questions, the kind")):
+        low, high = re.search(r"(\d) to (\d) (?:characters|generative)", asked).groups()
+        assert f"about {low} to {high} {said}" in story

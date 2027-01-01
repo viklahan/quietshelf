@@ -26,7 +26,8 @@ that were correct when written and silently outlived their reason.
 ## 1.39.1: Promote says what it does (not pushed yet)
 
 - One line at the top of the Script step, in the same style as the other pages. Gone once you move to Scenes.
-- `guide_check.py` skipped any sentence with a semicolon; it reads them now.
+- Story Map's Imagine door, its three choices and its nudge box have tooltips.
+- `guide_check.py` skipped any sentence with a semicolon, and half of Story Map. It reads both now, and a test covers every tooltip.
 
 ## 1.39.0: eight feelings, and every page does what it says (pushed 2026-12-31, not seen live yet)
 

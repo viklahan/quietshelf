@@ -1217,6 +1217,9 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-imagined-banner { display: flex; align-items: center; gap: var(--space-4); background: var(--wash-ember); border: 1px dashed rgba(197, 137, 59, 0.45); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-6); font-family: var(--font-body); font-style: italic; font-size: var(--fs-small); color: var(--text-muted); }
 .qs-imagine { background: var(--surface-card); border: 1.5px dashed rgba(197, 137, 59, 0.45); border-radius: var(--radius-md); box-shadow: var(--shadow-inset-paper); padding: var(--space-6); animation: qs-deal var(--dur-slow) var(--ease-settle) both; }
 .qs-imagine__head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); flex-wrap: wrap; }
+.qs-imagine__mode { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-3); }
+.qs-imagine__nudge { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
+.qs-imagine__nudge .qs-input { flex: 1; min-width: 0; }
 .qs-imagine__ico { color: var(--ember-400); }
 .qs-imagine__title { font-family: var(--font-display); font-size: 1.2rem; color: var(--text-body); }
 .qs-imagine__line { font-family: var(--font-body); font-size: var(--fs-small); line-height: var(--lh-body); color: var(--text-muted); margin: 0 0 var(--space-5) 0; max-width: 54ch; text-wrap: pretty; }
