@@ -31,7 +31,7 @@ PAGES = {
 _BETWEEN_TAGS = re.compile(r"(?<![=\-])>([^<>{}]+)<")
 _NAMED = re.compile(r"\b(?:aria-label|placeholder|title|label|text|name|note|line|alt|tip)(?:=|: )(?:\{?`([^`]+)`|\"([^\"]+)\"|'((?:[^'\\]|\\.)+)')")
 _EITHER = re.compile(r"[?:] '((?:[^'\\\n]|\\.)*[A-Z](?:[^'\\\n]|\\.)*)'")  # {busy ? 'Stop' : 'Play'}
-_CODE = re.compile(r"=>|&&|\|\||===|;\s|\bconst\b|\breturn\b|\? ?\(|^[):(]|^[a-z]+(?:-[a-z]+)+$")
+_CODE = re.compile(r"=>|&&|\|\||===|[^a-z’.];\s|\w\.\w+;\s|\bconst\b|\breturn\b|\? ?\(|^[):;(]|^[a-z]+(?:-[a-z]+)+$")
 
 
 def words(page: str) -> list[str]:

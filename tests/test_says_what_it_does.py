@@ -101,3 +101,8 @@ def test_failed_saves_are_said():
     assert "won’t save your work" in page("pages/make/MakePage.tsx")
     assert "wouldn’t save it" in page("pages/BlurbPage.tsx")
     assert "slice(0, 12)" not in page("pages/BlurbPage.tsx")
+
+
+@pytest.mark.parametrize("name", ["FormatPage", "BlurbPage", "StoryMapPage", "ScoutPage", "make/MakePage"])
+def test_every_studio_opens_by_saying_what_it_does(name):
+    assert '<p className="qs-lead">' in page(f"pages/{name}.tsx")

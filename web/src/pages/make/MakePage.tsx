@@ -234,6 +234,9 @@ export function MakePage() {
 
   return (
     <div className="qs-page qs-make">
+      {s.step === 'script' ? (
+        <p className="qs-lead">Turn your script into a finished video. I’ll split it into scenes; you pick the clips and a voice.</p>
+      ) : null}
       <div className="qs-make__top">
         <nav className="qs-make__steps" aria-label="Video steps">
           <ol>

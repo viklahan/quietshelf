@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.39.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.39.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,11 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.39.1: Promote says what it does (not pushed yet)
+
+- One line at the top of the Script step, in the same style as the other pages. Gone once you move to Scenes.
+- `guide_check.py` skipped any sentence with a semicolon; it reads them now.
 
 ## 1.39.0: eight feelings, and every page does what it says (pushed 2026-12-31, not seen live yet)
 

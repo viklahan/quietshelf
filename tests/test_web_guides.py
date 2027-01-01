@@ -3,6 +3,7 @@
 Facts they quote are checked against the code. Wording can't be, so a page whose words changed
 fails here until somebody has read its guides (see tools/guide_check.py).
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -123,3 +124,8 @@ def test_tooltips_say_something():
     for file in WEB.rglob("*.tsx"):
         for text in re.findall(r"<Tooltip\s+text=\"([^\"]*)\"", file.read_text(encoding="utf-8")):
             assert len(text) > 20 and text.strip().endswith((".", "!", "?")), f"{file.name}: {text!r}"
+
+
+def test_a_sentence_with_a_semicolon_is_still_read():
+    kept = json.loads((Path(__file__).parent / "guide_reviewed.json").read_text(encoding="utf-8"))
+    assert any("split it into scenes; you pick" in w for w in kept["promote"])
