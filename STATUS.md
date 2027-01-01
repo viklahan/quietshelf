@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.39.1: Promote says what it does (not pushed yet)
+## 1.39.1: Promote says what it does (pushed 2026-12-31, not seen live yet)
 
 - One line at the top of the Script step, in the same style as the other pages. Gone once you move to Scenes.
 - Story Map's Imagine door, its three choices and its nudge box have tooltips.
