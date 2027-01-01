@@ -32,6 +32,10 @@ const QS_TONES = [
   { id: 'literary', label: 'Literary', eg: 'In the silence between sentences, the truth of who we are quietly assembles itself.' },
   { id: 'punchy', label: 'Punchy', eg: 'She had 48 hours. One name. No backup.' },
   { id: 'mysterious', label: 'Mysterious', eg: 'Something followed her home. She just didn’t know it yet.' },
+  { id: 'playful', label: 'Playful', eg: 'She came home for one weekend. The goat had other plans.' },
+  { id: 'romantic', label: 'Romantic', eg: 'He left the porch light on for eleven years and never once said why.' },
+  { id: 'hopeful', label: 'Hopeful', eg: 'The roof was gone. The door still opened. That was enough to begin with.' },
+  { id: 'dark', label: 'Dark', eg: 'The house was paid for. So was everything that happened in it.' },
 ];
 
 const QS_LENGTHS = [
@@ -436,6 +440,7 @@ export function BlurbPage() {
             placeholder="Paste your story here…"
             minHeight={220}
             ariaLabel="Your story"
+            className="qs-scene qs-scene--desk"
           />
         </div>
         <div className="qs-or">
@@ -463,7 +468,7 @@ export function BlurbPage() {
         ) : (
           <button
             type="button"
-            className={`qs-drop${storyDrop.over ? ' qs-drop--over' : ''}`}
+            className={`qs-drop qs-scene qs-scene--desk${storyDrop.over ? ' qs-drop--over' : ''}`}
             onClick={() => fileRef.current?.click()}
             {...storyDrop.drop}
           >
@@ -506,7 +511,7 @@ export function BlurbPage() {
       <div className="qs-step">
         <p className="qs-steplabel">
           How should it sound?{' '}
-          <Tooltip text="Warm: friendly and personal. Literary: elevated, evocative prose. Punchy: short lines, fast hooks. Mysterious: intriguing, holds a little back." />
+          <Tooltip text="Each one changes the sentences, not your story: how long they run, what they dwell on, what they hold back. The line on each card is our own example, not from your book." />
         </p>
         <div className="qs-tonecards">
           {QS_TONES.map((t) => (

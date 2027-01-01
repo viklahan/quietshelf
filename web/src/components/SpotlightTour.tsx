@@ -37,7 +37,7 @@ const TOUR_STEPS: TourStep[] = [
     selector: '.qs-page',
     chapter: '03. Blurb Studio',
     title: 'Find the words for the back cover',
-    body: 'Draft up to three distinct back-cover blurbs, taglines, query paragraphs, store descriptions, comps, and keywords grounded directly in your chapters—and compare them on a live paperback jacket preview.',
+    body: 'Pick one of eight sounds, from Warm to Dark, and draft up to three distinct back-cover blurbs, taglines, query paragraphs, store descriptions, comps, and keywords grounded directly in your chapters—and compare them on a live paperback jacket preview.',
     tip: 'If you have mapped your story in Story Map, Blurb automatically grounds its copy in your real cast. Download all saves every take in one file.',
   },
   {

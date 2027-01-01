@@ -11,6 +11,10 @@ class Tone(str, Enum):
     punchy = "punchy"
     warm = "warm"
     mysterious = "mysterious"
+    playful = "playful"
+    romantic = "romantic"
+    hopeful = "hopeful"
+    dark = "dark"
 
 
 class Length(str, Enum):

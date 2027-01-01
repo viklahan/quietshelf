@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.42.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.43.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,20 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.43.0: eight blurb sounds, pictures behind the writing, tooltips that fit (pushed 2026-12-31, not seen live yet)
+
+- **Blurb sounds.** Tested on our sample story: the old four reached the AI as one bare word and came back nearly the same.
+  Each now has written directions (`TONES` in `app/services/blurb/generator.py`), and there are eight: Warm, Literary, Punchy,
+  Mysterious, Playful, Romantic, Hopeful, Dark. A test keeps the page's cards and the directions in step.
+- **Groq's "Failed to generate JSON".** New wording the fallback did not know, so a blurb failed outright when it came up.
+  Now recognised, and the first model gets one more try. `groq/compound`, the only fallback, answers 404 as of 2026-12-31.
+- **Pictures.** Ten scenes, each with a daylight version, painted by `tools/paint_scenes.py` and served by us (256 KB in all),
+  so no tab calls out for them. Behind Scout's mood and script (chosen by feeling, `web/src/scenes.ts`) and the writing and
+  drop boxes on Format, Blurb, Promote and Story Map. Topic cards keep their footage. Replaces 1.42.0's soft colour.
+  Worst-case text contrast measured at 4.9 to 1 or better in both themes.
+- **Tooltips** sit in the browser's top layer and place themselves (`web/src/tipPlace.ts`): never under the menu or off screen.
+- Format's feeling names and Blurb's sound names are in the title font, larger, gold when chosen.
 
 ## 1.42.0: the mood right now, and pictures behind Scout's cards (pushed 2026-12-31, not seen live yet)
 

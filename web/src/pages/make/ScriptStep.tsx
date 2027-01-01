@@ -52,6 +52,7 @@ export function ScriptStep({
           placeholder="Paste your script here — about 1,000 words."
           minHeight={320}
           ariaLabel="Your script"
+          className="qs-scene qs-scene--screening"
         />
         <div className="qs-meter">
           <span className={words > MAKE_MAX_WORDS ? 'qs-make__over' : undefined}>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon, Stamp } from './DesignSystem';
 import { withoutPictures } from '../safeUrl';
 import type { StoryMapData } from '../types';
+import { tipPlace } from '../tipPlace';
 
 export function useKeptDraft(key: string): [string, (next: string) => void] {
   const [value, setValue] = React.useState<string>(() => {
@@ -348,24 +349,44 @@ export function StepLabel({ n, children }: { n?: string | number; children: Reac
 }
 
 export function Tooltip({ text, label = 'More info' }: { text: string; label?: string }) {
+  const id = React.useId();
+  const mark = React.useRef<HTMLButtonElement | null>(null);
   const bubble = React.useRef<HTMLSpanElement | null>(null);
-  // Near an edge of the screen, slide the bubble back into view.
-  function fit() {
+  const [open, setOpen] = React.useState(false);
+
+  // Shown in the browser's top layer, so neither the menu nor a neighbouring card can cover it.
+  React.useLayoutEffect(() => {
     const el = bubble.current;
-    if (!el) return;
-    el.style.marginLeft = '0px';
-    const mid = (el.parentElement as HTMLElement).getBoundingClientRect();
-    const half = el.offsetWidth / 2;
-    const at = mid.left + mid.width / 2;
-    const room = document.documentElement.clientWidth - 8;
-    el.style.marginLeft = `${Math.max(0, 8 - (at - half)) - Math.max(0, at + half - room)}px`;
-  }
+    const at = mark.current;
+    if (!open || !el || !at) return undefined;
+    el.showPopover?.();
+    const place = () => {
+      const { clientWidth, clientHeight } = document.documentElement;
+      const menu = document.querySelector('.qs-header')?.getBoundingClientRect().bottom ?? 0;
+      const spot = tipPlace(at.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight }, { width: clientWidth, height: clientHeight }, menu);
+      el.style.left = `${spot.left}px`;
+      el.style.top = `${spot.top}px`;
+    };
+    place();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('keydown', key);
+      if (el.isConnected) el.hidePopover?.();
+    };
+  }, [open, text]);
+
   return (
-    <span className="qs-tip" onMouseEnter={fit} onFocus={fit}>
-      <button type="button" className="qs-tip__trigger" aria-label={label} tabIndex={0}>
+    <span className="qs-tip" onMouseEnter={() => setOpen(true)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+      onMouseLeave={() => { if (!mark.current?.matches(':focus-visible')) setOpen(false); }}>
+      <button ref={mark} type="button" className="qs-tip__trigger" aria-label={label} aria-describedby={id} tabIndex={0}>
         ?
       </button>
-      <span ref={bubble} className="qs-tip__bubble" role="tooltip">
+      <span ref={bubble} id={id} {...{ popover: 'manual' }} className={`qs-tip__bubble${open ? ' qs-tip__bubble--open' : ''}`} role="tooltip">
         {text}
       </span>
     </span>

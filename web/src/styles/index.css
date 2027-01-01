@@ -813,20 +813,16 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
   color: var(--ember-400); border-color: rgba(197, 137, 59, 0.55); outline: none;
 }
 .qs-tip__bubble {
-  position: absolute; bottom: calc(100% + 7px); left: 50%;
-  transform: translateX(-50%) translateY(2px);
-  min-width: 160px; max-width: 240px; width: max-content;
+  position: fixed; inset: auto; margin: 0; z-index: 60; visibility: hidden;
+  min-width: 160px; max-width: min(240px, calc(100vw - 16px)); width: max-content;
   background: var(--surface-raised); border: 1px solid var(--edge-strong);
   border-radius: var(--radius-xs); box-shadow: var(--shadow-card);
   color: var(--text-body); font-family: var(--font-body); font-size: var(--fs-small);
-  line-height: 1.35; padding: 7px 10px; z-index: 20; opacity: 0; pointer-events: none;
-  text-transform: none; letter-spacing: 0; font-weight: 400;
-  transition: opacity var(--dur-fast) var(--ease-quiet), transform var(--dur-fast) var(--ease-quiet);
+  line-height: 1.35; padding: 7px 10px; pointer-events: none;
+  text-transform: none; letter-spacing: 0; font-weight: 400; font-style: normal; text-align: left;
 }
-.qs-tip__trigger:hover + .qs-tip__bubble,
-.qs-tip__trigger:focus-visible + .qs-tip__bubble {
-  opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto;
-}
+.qs-tip__bubble--open { visibility: visible; animation: qs-tip-in var(--dur-fast) var(--ease-quiet); }
+@keyframes qs-tip-in { from { opacity: 0; } }
 
 /* ── Lantern Scene (About page) ────────────────────────────────── */
 .qs-lantern-scene {
@@ -1102,7 +1098,8 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-theme--on { border-color: rgba(197, 137, 59, 0.6); }
 .qs-theme__paper { background: var(--ink-900); border: 1px solid var(--edge-faint); border-radius: var(--radius-sm); padding: var(--space-5); min-height: 138px; margin-bottom: var(--space-4); display: flex; flex-direction: column; justify-content: center; }
 .qs-theme__sample { color: var(--paper-200); margin: 0; text-wrap: pretty; }
-.qs-theme__name { font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); text-transform: uppercase; color: var(--text-body); display: flex; align-items: center; gap: 8px; }
+.qs-theme__name { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.2; color: var(--text-body); display: block; }
+.qs-theme--on .qs-theme__name { color: var(--ember-400); }
 .qs-theme__note { font-family: var(--font-body); font-size: var(--fs-small); color: var(--text-muted); margin: 6px 0 0 0; }
 .qs-theme__check { position: absolute; top: var(--space-4); right: var(--space-4); color: var(--ember-400); opacity: 0; transform: scale(0.7); transition: opacity var(--dur-base) var(--ease-settle), transform var(--dur-base) var(--ease-settle); }
 .qs-theme--on .qs-theme__check { opacity: 1; transform: scale(1); }
@@ -1343,7 +1340,7 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-tonecard{display:flex;flex-direction:column;gap:var(--space-2);text-align:left;cursor:pointer;background:var(--surface-raised);border:1px solid var(--edge-soft);border-radius:var(--radius-sm);padding:var(--space-4) var(--space-5);transition:border-color var(--dur-fast) var(--ease-quiet),background var(--dur-fast) var(--ease-quiet)}
 .qs-tonecard:hover{border-color:var(--edge-strong)}
 .qs-tonecard--on{border-color:rgba(197,137,59,0.5);background:var(--wash-ember)}
-.qs-tonecard__label{font-family:var(--font-mono);font-size:var(--fs-meta);letter-spacing:var(--ls-meta);text-transform:uppercase;color:var(--text-muted)}
+.qs-tonecard__label{font-family:var(--font-display);font-size:1.25rem;line-height:1.2;color:var(--text-body)}
 .qs-tonecard--on .qs-tonecard__label{color:var(--ember-400)}
 .qs-tonecard__eg{font-family:var(--font-body);font-style:italic;font-size:var(--fs-small);line-height:1.5;color:var(--text-faint);margin:0;text-wrap:pretty}
 .qs-tonecard--on .qs-tonecard__eg{color:var(--text-muted)}
@@ -3340,15 +3337,37 @@ html:root :is(.qs-shelfcard, .qs-theme, .qs-tonecard, .qs-rcard, .qs-char, .qs-i
 }
 html:root .qs-smdrawer .qs-smdrawer__body .qs-char.qs-char { background-image: none; } /* the drawer has its own */
 
-/* A faint still, or a soft colour, behind a card. It sits above the card's own paint and below its words. */
+/* A faint picture behind a card. It sits above the card's own paint and below its words. */
 .qs-backed{position:relative;isolation:isolate}
-.qs-backdrop{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none;--wash:197,137,59;background:radial-gradient(120% 90% at 100% 0,rgba(var(--wash),.16),transparent 65%)}
-.qs-backdrop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.24;filter:saturate(.75);-webkit-mask-image:linear-gradient(100deg,rgba(0,0,0,.35),#000 75%);mask-image:linear-gradient(100deg,rgba(0,0,0,.35),#000 75%)}
-html[data-theme="light"] .qs-backdrop img{opacity:.2}
-.qs-backdrop:is([data-feeling="sadness"],[data-feeling="sad"],[data-feeling="loss"],[data-feeling="missing"],[data-feeling="lonely"],[data-feeling="loneliness"]){--wash:88,120,160}
-.qs-backdrop:is([data-feeling="anger"],[data-feeling="angry"]){--wash:170,62,50}
-.qs-backdrop:is([data-feeling="afraid"],[data-feeling="regretful"],[data-feeling="tired"]){--wash:120,104,150}
-.qs-backdrop:is([data-feeling="hope"],[data-feeling="hopeful"],[data-feeling="relieved"],[data-feeling="trust"]){--wash:96,150,120}
+.qs-backdrop{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+.qs-backdrop>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--scene) center/cover;opacity:.28;-webkit-mask-image:linear-gradient(100deg,rgba(0,0,0,.45),#000 75%);mask-image:linear-gradient(100deg,rgba(0,0,0,.45),#000 75%)}
+html[data-theme="light"] .qs-backdrop>*{opacity:.5}
+html[data-theme="light"] .qs-backdrop>img{opacity:.22}
+/* The same, for a box people write in or drop a story on: one scene for each tab, under a veil so the words stay easy to read. */
+.qs-scene,.qs-backed{--text-faint:var(--over-picture);--text-muted:var(--over-picture);--over-picture:#d3c7b0}
+html[data-theme="light"] :is(.qs-scene,.qs-backed){--over-picture:#473e32}
+.qs-scene{--veil:color-mix(in srgb,var(--surface-card) 76%,transparent);background-image:linear-gradient(var(--veil),var(--veil)),var(--scene);background-size:cover;background-position:center;background-color:var(--surface-card)}
+html[data-theme="light"] .qs-scene{--veil:color-mix(in srgb,var(--surface-card) 56%,transparent)}
+.qs-scene--dawn{--scene:url(/assets/scenes/dawn.webp)}
+html[data-theme="light"] .qs-scene--dawn{--scene:url(/assets/scenes/dawn-day.webp)}
+.qs-scene--mist{--scene:url(/assets/scenes/mist.webp)}
+html[data-theme="light"] .qs-scene--mist{--scene:url(/assets/scenes/mist-day.webp)}
+.qs-scene--rain{--scene:url(/assets/scenes/rain.webp)}
+html[data-theme="light"] .qs-scene--rain{--scene:url(/assets/scenes/rain-day.webp)}
+.qs-scene--warm{--scene:url(/assets/scenes/warm.webp)}
+html[data-theme="light"] .qs-scene--warm{--scene:url(/assets/scenes/warm-day.webp)}
+.qs-scene--storm{--scene:url(/assets/scenes/storm.webp)}
+html[data-theme="light"] .qs-scene--storm{--scene:url(/assets/scenes/storm-day.webp)}
+.qs-scene--window{--scene:url(/assets/scenes/window.webp)}
+html[data-theme="light"] .qs-scene--window{--scene:url(/assets/scenes/window-day.webp)}
+.qs-scene--stars{--scene:url(/assets/scenes/stars.webp)}
+html[data-theme="light"] .qs-scene--stars{--scene:url(/assets/scenes/stars-day.webp)}
+.qs-scene--shelf{--scene:url(/assets/scenes/shelf.webp)}
+html[data-theme="light"] .qs-scene--shelf{--scene:url(/assets/scenes/shelf-day.webp)}
+.qs-scene--desk{--scene:url(/assets/scenes/desk.webp)}
+html[data-theme="light"] .qs-scene--desk{--scene:url(/assets/scenes/desk-day.webp)}
+.qs-scene--screening{--scene:url(/assets/scenes/screening.webp)}
+html[data-theme="light"] .qs-scene--screening{--scene:url(/assets/scenes/screening-day.webp)}
 .qs-mood{margin-bottom:var(--space-6);padding:var(--space-5);background:var(--surface-card);border:var(--border-card);border-radius:var(--radius-md);font-family:var(--font-body);color:var(--text-body)}
 .qs-mood__head{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between;margin-bottom:var(--space-3)}
 .qs-mood__head .qs-topics__title{margin:0}

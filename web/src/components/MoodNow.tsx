@@ -56,7 +56,7 @@ export function MoodNow({ onWrite, disabled }: { onWrite: (t: TopicNote) => void
 
   return (
     <section className="qs-mood qs-backed" aria-label="The mood right now">
-      <Backdrop clip={mood?.start.clips?.[0]} feeling={mood?.feelings[0]?.name} />
+      <Backdrop feeling={mood?.feelings[0]?.name} />
       <div className="qs-mood__head">
         <h2 className="qs-topics__title">
           The mood right now{mood?.occasion ? `, ${mood.occasion}` : ''}

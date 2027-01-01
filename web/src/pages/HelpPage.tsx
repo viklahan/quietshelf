@@ -43,7 +43,7 @@ const STUDIO_GUIDES: Array<{
     outputs: 'Up to three distinct back-cover takes, taglines, query paragraph, comps, and store keywords',
     steps: [
       { text: 'Paste a chapter or upload your draft. If you made a Story Map, your cast comes along.', shot: 'blurb-1' },
-      { text: 'Choose how it should sound and how long it should be, then Find my words.', shot: 'blurb-2' },
+      { text: 'Choose how it should sound (Warm, Literary, Punchy, Mysterious, Playful, Romantic, Hopeful or Dark) and how long it should be, then Find my words.', shot: 'blurb-2' },
       { text: 'Compare up to three takes on a real back cover, and keep the ones you like.', shot: 'blurb-3' },
       { text: 'Taglines, a store description and keywords are underneath, each with its own Copy. Download all puts everything in one text file.', shot: 'blurb-4' },
     ],

@@ -123,8 +123,14 @@ class GroqProvider(Provider):
                 # tell "everything is gone" from "this one request was bad".
                 json_reject = any(k in low for k in (
                     "json_validate_failed", "failed to validate json",
+                    # The wording since late 2026. _said() cuts the code off this one.
+                    "failed to generate json",
                 ))
                 if json_reject:
+                    # It comes and goes: measured 2026-12-31, the same prompt failed once in
+                    # four to eight. After everyone else, the first model gets one more go.
+                    if not json_rejected:
+                        models_to_try.append(primary)
                     json_rejected = True
                 dead_model = json_reject or any(k in low for k in (
                     "decommission", "deprecat", "model_not_found",

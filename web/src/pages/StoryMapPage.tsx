@@ -1718,6 +1718,7 @@ export function StoryMapPage() {
             placeholder="Paste your story here…"
             minHeight={220}
             ariaLabel="Your story"
+            className="qs-scene qs-scene--stars"
           />
           {!text && !file ? (
             <button type="button" className="qs-payoff__again qs-usesample" onClick={() => void showSample()}>
@@ -1748,7 +1749,7 @@ export function StoryMapPage() {
             </button>
           </div>
         ) : (
-          <button type="button" className="qs-drop" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="qs-drop qs-scene qs-scene--stars" onClick={() => fileRef.current?.click()}>
             <span className="qs-drop__ico">
               <Icon name="file-text" size={28} />
             </span>

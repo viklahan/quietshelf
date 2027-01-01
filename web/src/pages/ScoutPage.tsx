@@ -161,7 +161,7 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
 
         <div className={`qs-scout__desk${beside ? '' : ' qs-scout__desk--solo'}`}>
           <div className="qs-backed">
-            <Backdrop clip={desk.topic?.start?.clips?.[0]} feeling={desk.topic?.name || feeling} />
+            <Backdrop feeling={desk.topic?.name || feeling} />
               <>
                 {version?.angle ? <p className="qs-scout__angle">The angle: {version.angle.contradiction}{version.angle.why ? <span className="qs-scout__meta">Why: {version.angle.why}</span> : null}</p> : null}
                 {SHOW_RESEARCH && others.length ? (

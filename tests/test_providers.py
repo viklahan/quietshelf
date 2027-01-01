@@ -516,6 +516,21 @@ def test_groq_ladder_walks_past_a_rate_limited_model(monkeypatch):
     assert tried == ["primary-model", "backup-model"], f"ladder tried {tried}"
 
 
+def test_a_fumbled_json_answer_gets_one_more_go_when_nobody_else_can_help(monkeypatch):
+    """Groq's newer wording, whose code _said() cuts off with the quoted answer; and a dead fallback."""
+    from app.providers import groq as groq_mod
+
+    monkeypatch.setattr(groq_mod.config, "model_name", lambda p=None: "primary-model")
+    monkeypatch.setattr(groq_mod.config, "groq_fallback_models", lambda: ["backup-model"])
+    fumble = _groq_err(groq_mod.groq_sdk.BadRequestError,
+                       "400 - {'error': {'message': \"Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more.\"}}")
+    tried = _groq_client(monkeypatch, {
+        "primary-model": fumble, "backup-model": _groq_err(groq_mod.groq_sdk.NotFoundError, "404 does not exist")})
+    with pytest.raises(ProviderError, match="valid JSON"):
+        GroqProvider().generate(SYSTEM, USER)
+    assert tried == ["primary-model", "backup-model", "primary-model"]
+
+
 def test_groq_ladder_walks_past_json_validate_failed(monkeypatch):
     from app.providers import groq as groq_mod
 

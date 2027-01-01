@@ -210,3 +210,27 @@ def test_blurb_endpoint_returns_rich_fields(client, monkeypatch):
     assert len(body["back_cover_variants"]) == 3
     assert body["query_paragraph"].startswith("Dear Agent")
     assert len(body["comps"]) == 2
+
+
+def test_every_sound_on_the_page_is_one_the_writer_is_told_how_to_make():
+    import re
+    from pathlib import Path
+
+    from app.services.blurb.generator import _SYSTEM, TONES
+    from app.services.blurb.models import Tone
+
+    page = (Path(__file__).resolve().parents[1] / "web" / "src" / "pages" / "BlurbPage.tsx").read_text(encoding="utf-8")
+    cards = re.findall(r"id: '(\w+)'", page[page.index("QS_TONES = ["):page.index("QS_LENGTHS")])
+    assert cards == [*dict.fromkeys(cards)] and set(cards) == {t.value for t in Tone} == {t.value for t in TONES}
+    assert len({how for how in TONES.values()}) == len(Tone) and "punchy" not in _SYSTEM
+
+
+def test_each_sound_sends_its_own_instructions(monkeypatch):
+    from app.services.blurb import generator
+    from app.services.blurb.models import Tone
+
+    sent = {}
+    for tone in Tone:
+        monkeypatch.setattr(generator, "generate_json", lambda system, user, model: sent.__setitem__(tone, system))
+        generator.generate_blurb("Some manuscript text.", tone=tone)
+    assert all(generator.TONES[t] in sent[t] and sum(how in sent[t] for how in generator.TONES.values()) == 1 for t in Tone)
