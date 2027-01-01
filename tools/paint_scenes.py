@@ -140,26 +140,53 @@ def stars(rnd):
     return hills(img.filter(ImageFilter.GaussianBlur(.7)), rnd, (34, 30, 40), (12, 12, 16), 3, .82)
 
 
-def shelf(rnd):
-    """Format's: finished books in lamplight."""
-    img = glow(sky((0, (34, 24, 17)), (1, (22, 16, 12))), W * .62, H * .42, 380, (120, 78, 32))
-    d = ImageDraw.Draw(img)
-    for floor in (H * .46, H * .96):
-        x = -10
-        while x < W:
-            w, h = rnd.randint(24, 62), rnd.randint(250, 360)
-            if rnd.random() < .1:
-                x += rnd.randint(40, 110)
-                continue
-            lamp = .35 + .85 * math.exp(-((x - W * .62) ** 2 + (floor - h / 2 - H * .42) ** 2) / (2 * 430 ** 2))
-            c = rnd.choice([(112, 54, 40), (58, 78, 74), (134, 96, 52), (52, 60, 88), (92, 74, 58), (78, 44, 58), (150, 126, 92)])
-            d.rectangle([x, floor - h, x + w, floor], fill=tuple(int(v * lamp) for v in c))
-            d.line([(x + w, floor - h), (x + w, floor)], fill=(12, 9, 7), width=3)
-            for band in (.12, .18, .84):
-                d.line([(x + 4, floor - h * (1 - band)), (x + w - 5, floor - h * (1 - band))], fill=tuple(int(min(255, v * lamp * 1.7)) for v in c), width=2)
-            x += w + 2
-        d.rectangle([0, floor, W, floor + 20], fill=(74, 48, 26))
-    return img.filter(ImageFilter.GaussianBlur(2.6))
+def book(rnd):
+    """Format's: a finished book face down on a table, blurb and barcode up. It sits inside the wide strip the box shows."""
+    img = Image.new("RGB", (W, H), (84, 54, 31))
+    d = ImageDraw.Draw(img, "RGBA")
+    for board in range(0, H, 168):
+        k = rnd.randint(-9, 9)
+        d.rectangle([0, board, W, board + 168], fill=(84 + k, 54 + k, 31 + k))
+        for _ in range(34):
+            y, x, n = board + rnd.uniform(4, 164), rnd.uniform(-300, W), rnd.uniform(200, 900)
+            d.line([(x, y), (x + n / 2, y + rnd.uniform(-4, 4)), (x + n, y)], fill=(38, 22, 12, rnd.randint(24, 80)), width=2)
+        d.line([(0, board), (W, board)], fill=(28, 17, 10), width=4)
+    img = glow(img.filter(ImageFilter.GaussianBlur(1.6)), W * .74, H * .42, 400, (96, 64, 30))
+
+    w, h = 344, 490
+    cover = Image.new("RGBA", (w + 24, h + 24))
+    c = ImageDraw.Draw(cover)
+    c.rectangle([0, 12, w, h + 12], fill=(222, 208, 180))  # the pages, seen past the cover's edge
+    for y in range(h + 2, h + 12, 3):
+        c.line([(2, y), (w, y)], fill=(168, 150, 122))
+    c.rounded_rectangle([8, 0, w + 20, h], 5, fill=(28, 84, 88))
+    c.rectangle([w - 6, 0, w + 20, h], fill=(20, 62, 66))  # the spine, on the right when a book lies face down
+    c.line([(w - 8, 0), (w - 8, h)], fill=(54, 116, 118), width=2)
+    for i in range(2):
+        c.rectangle([44, 46 + i * 24, 44 + (262, 186)[i], 57 + i * 24], fill=(240, 196, 112))
+    y = 122
+    for lines in (5, 4, 3):
+        for i in range(lines):
+            n = 262 if i < lines - 1 else rnd.randint(110, 190)
+            c.rectangle([44, y, 44 + n, y + 6], fill=(206, 216, 204))
+            y += 16
+        y += 14
+    c.rectangle([188, 380, 314, 466], fill=(248, 244, 234))
+    x = 198
+    while x < 302:
+        bar = rnd.choice((2, 2, 3, 5))
+        c.rectangle([x, 388, x + bar - 1, 446], fill=(18, 18, 20))
+        x += bar + rnd.choice((2, 3, 4))
+    for i in range(10):
+        c.rectangle([200 + i * 10, 452, 205 + i * 10, 459], fill=(40, 40, 42))
+    c.ellipse([46, 420, 82, 456], outline=(240, 196, 112), width=4)
+    cover = cover.rotate(-7, Image.BICUBIC, expand=True)
+    at = (int(W * .8 - cover.width / 2), int(H * .5 - cover.height / 2))
+    shade = Image.new("L", (W, H), 0)
+    shade.paste(cover.getchannel("A").point(lambda v: int(v * .75)), (at[0] - 16, at[1] + 20))
+    img.paste(Image.new("RGB", (W, H), (14, 8, 5)), (0, 0), shade.filter(ImageFilter.GaussianBlur(15)))
+    img.paste(cover, at, cover)
+    return img.filter(ImageFilter.GaussianBlur(.7))
 
 
 def desk(rnd):
@@ -205,7 +232,7 @@ def day(img: Image.Image) -> Image.Image:
     return ImageChops.multiply(lit, Image.new("RGB", (W, H), (255, 245, 228)))
 
 
-SCENES = (dawn, mist, rain, warm, storm, window, stars, shelf, desk, screening)
+SCENES = (dawn, mist, rain, warm, storm, window, stars, book, desk, screening)
 
 
 def main() -> None:

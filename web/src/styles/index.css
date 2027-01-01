@@ -3362,8 +3362,9 @@ html[data-theme="light"] .qs-scene--storm{--scene:url(/assets/scenes/storm-day.w
 html[data-theme="light"] .qs-scene--window{--scene:url(/assets/scenes/window-day.webp)}
 .qs-scene--stars{--scene:url(/assets/scenes/stars.webp)}
 html[data-theme="light"] .qs-scene--stars{--scene:url(/assets/scenes/stars-day.webp)}
-.qs-scene--shelf{--scene:url(/assets/scenes/shelf.webp)}
-html[data-theme="light"] .qs-scene--shelf{--scene:url(/assets/scenes/shelf-day.webp)}
+.qs-scene--book .qs-drop__hint{max-width:30ch;margin-inline:auto;text-wrap:balance}
+.qs-scene--book{--scene:url(/assets/scenes/book.webp)}
+html[data-theme="light"] .qs-scene--book{--scene:url(/assets/scenes/book-day.webp)}
 .qs-scene--desk{--scene:url(/assets/scenes/desk.webp)}
 html[data-theme="light"] .qs-scene--desk{--scene:url(/assets/scenes/desk-day.webp)}
 .qs-scene--screening{--scene:url(/assets/scenes/screening.webp)}

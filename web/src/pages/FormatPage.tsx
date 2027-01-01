@@ -889,7 +889,7 @@ export function FormatPage() {
         ) : (
           <button
             type="button"
-            className={`qs-drop qs-scene qs-scene--shelf${storyDrop.over ? ' qs-drop--over' : ''}`}
+            className={`qs-drop qs-scene qs-scene--book${storyDrop.over ? ' qs-drop--over' : ''}`}
             onClick={() => fileRef.current?.click()}
             {...storyDrop.drop}
           >

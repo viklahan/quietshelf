@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.43.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.43.1). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,11 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.43.1: a book on a table behind Format's box (pushed 2026-12-31, not seen live yet)
+
+- `book` replaces `shelf` in `tools/paint_scenes.py`: face down, blurb and barcode up, drawn by us like the rest.
+- The box's small line wraps so it clears the book on desktop. Worst text contrast 5.7 to 1 (phone, dark).
 
 ## 1.43.0: eight blurb sounds, pictures behind the writing, tooltips that fit (pushed 2026-12-31, not seen live yet)
 
