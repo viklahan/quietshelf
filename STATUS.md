@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.39.0: eight feelings, and every page does what it says (not pushed yet)
+## 1.39.0: eight feelings, and every page does what it says (pushed 2026-12-31, not seen live yet)
 
 - Format has four more feelings: Romantic, Dark and Tense, Poetic, Epic. Same fonts as before; a cover look each.
 - The Quiet Shelf logo sits very faintly behind every card (`--card-mark`, end of `index.css`).
