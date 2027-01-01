@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.40.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.41.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,14 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.41.0: a practice opening every night (not pushed yet)
+
+- `app/services/storymap/practice.py`, run by the library after ten, Pacific, once a night. Seven casts of ours take turns.
+  Groq writes the scene as a visitor would get it; Google's free writer marks it against seven fixed faults and writes its
+  own from the same cast. A mark is kept only if its quote is really in the scene. Google calls count in the library's 12.
+- The owner's part of About lists what keeps going wrong, with the last seven nights. Nothing changes by itself.
+- Story maps have a size limit before they are used (Story Map's opening, Blurb, Promote), and a failed opening logs no text.
 
 ## 1.40.0: an opening for an imagined cast (pushed 2026-12-31, not seen live yet)
 

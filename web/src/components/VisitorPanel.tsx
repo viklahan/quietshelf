@@ -1,5 +1,6 @@
 import React from 'react';
 import * as api from '../api';
+import { PracticeNotes } from './PracticeNotes';
 
 const REFRESH_MS = 60_000;
 const TAB_NAMES: Record<string, string> = {
@@ -116,6 +117,7 @@ export function VisitorPanel() {
             <Tally title="From the other topics" rows={data.picks.library} empty="Not pressed yet." />
           </div>
           <p className="qs-left__note">{data.picks.ready} topics have an idea ready.{data.picks.since ? ` Counted since ${time(data.picks.since)}.` : ''}</p>
+          <PracticeNotes code={code} />
           {said ? (
             <>
               <h3 className="qs-kicker">What people told you ({said.length})</h3>

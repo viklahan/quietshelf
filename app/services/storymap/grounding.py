@@ -18,15 +18,26 @@ class MapParseError(ValueError):
     """The attached story map could not be read as a Quiet Shelf story map."""
 
 
+def too_big(story_map: StoryMap) -> bool:
+    """More than any real board. Checked before the cast sheet is built, because the sheet
+    repeats names: a small file could otherwise turn into an enormous one."""
+    cast = story_map.characters
+    return len(cast) > 100 or len(story_map.note) > 2000 or any(
+        len(c.name) > 200 or len(c.id) > 200 or len(c.relationships) > 100 for c in cast)
+
+
 def parse_map(data: object) -> StoryMap:
     if not isinstance(data, dict):
         raise MapParseError("The attached story map is not a story map object.")
     try:
-        return StoryMap.model_validate(data)
+        story_map = StoryMap.model_validate(data)
     except ValidationError as exc:
         raise MapParseError(
             "The attached story map does not look like a Quiet Shelf story map - re-save it from the Story Map tab."
         ) from exc
+    if too_big(story_map):
+        raise MapParseError("The attached story map is too big to use.")
+    return story_map
 
 
 def parse_map_json(raw: str) -> StoryMap:

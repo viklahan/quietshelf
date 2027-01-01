@@ -3219,7 +3219,9 @@ button.qs-footage__frame:disabled { cursor: default; }
 .qs-visits__now b:first-child{margin-left:0}
 .qs-visits__days{display:flex;align-items:flex-end;gap:3px;height:72px;max-width:640px}
 .qs-visits__days span{flex:1;background:var(--ember-500);border-radius:2px 2px 0 0}
-.qs-visits__recent{max-width:640px}
+.qs-visits__recent,.qs-practice{max-width:640px}
+.qs-practice details{padding:var(--space-2) 0;border-bottom:1px solid var(--edge-soft)}
+.qs-practice summary{cursor:pointer;color:var(--text-body)}
 .qs-visits__said{color:var(--text-body);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .qs-visits__recent li{padding:var(--space-2) 0;border-bottom:1px solid var(--edge-soft)}
 .qs-allowance ul{list-style:none;margin:0;padding:0}

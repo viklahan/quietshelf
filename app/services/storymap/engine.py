@@ -437,7 +437,7 @@ def _read_opening(raw: str) -> Opening:
     return Opening(title=first, text=rest.strip())
 
 
-def write_opening(story_map: StoryMap, *, nudge: str = "", reroll: bool = False) -> Opening:
+def write_opening(story_map: StoryMap, *, nudge: str = "", reroll: bool = False, provider=None) -> Opening:
     """A first scene for an imagined cast. Always returns fabricated=true."""
     parts = [cast_sheet(story_map)]
     if story_map.note.strip():
@@ -449,14 +449,16 @@ def write_opening(story_map: StoryMap, *, nudge: str = "", reroll: bool = False)
             "Give a FRESH scene, not the obvious first idea - lean into " + random.choice(_CREATIVE_SPARKS) + "."
         )
     user = "\n\n".join(parts)
-    provider = get_provider()
-    try:
-        result = _read_opening(provider.generate(FAB_OPENING_SYSTEM_PROMPT, user, json_mode=False))
-    except ValueError:
+    provider = provider or get_provider()
+    result = None
+    for _ in range(2):
         try:
             result = _read_opening(provider.generate(FAB_OPENING_SYSTEM_PROMPT, user, json_mode=False))
-        except ValueError as exc:
-            raise JSONParseError("no usable opening after one retry") from exc
+            break
+        except ValueError:
+            logger.warning("storymap_opening_unusable_answer")
+    if result is None:  # raised out here, so the error carries none of the text
+        raise JSONParseError("no usable opening after one retry")
     faults = opening_faults(result.text)
     if faults:
         result = _mend(result, faults, provider)

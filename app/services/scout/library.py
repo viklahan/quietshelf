@@ -22,6 +22,7 @@ import httpx
 from app import allowance, config
 from app.providers.base import ProviderError
 from app.services.scout import topics, voices
+from app.services.storymap import practice
 from app.visits import _now as pacific_now
 
 logger = logging.getLogger("quietshelf.library")
@@ -29,7 +30,7 @@ logger = logging.getLogger("quietshelf.library")
 FILE = Path(__file__).resolve().parents[3] / "data" / "scout" / "library.json"
 PICKED = Path(__file__).resolve().parents[3] / "data" / "scout" / "picked.json"
 EVENING = 22  # Pacific, until midnight
-NIGHTLY = 12  # real requests to Google a night, retries included, out of about 20 a day
+NIGHTLY = 12  # real requests to Google a night, practice and retries included, out of about 20 a day
 LOOKS = 20  # topics gathered a night: each costs one small paid call to sort
 MAX_WAYS = 3  # a topic; the newest are kept
 RETRY = 1200  # seconds, when Google is busy
@@ -165,6 +166,20 @@ def write_some(client: httpx.Client, talk: list[dict]) -> bool:
     return True
 
 
+def practise(day: str) -> None:
+    """The night's one practice opening, first, out of the same calls. It never stops the library."""
+    if practice.tried(day):
+        return
+    model = config.scout_writer_models()[0]
+    before = allowance.calls_made(model)
+    try:
+        practice.tonight(day)
+    except Exception:  # noqa: BLE001
+        logger.exception("practice failed")
+    finally:
+        _spend(day, calls=allowance.calls_made(model) - before)
+
+
 def _loop() -> None:
     wait, talk, done = 60.0, None, ""
     while not _stop.wait(wait):
@@ -180,6 +195,7 @@ def _loop() -> None:
         if night["calls"] >= NIGHTLY or night["looks"] >= LOOKS or allowance.used_up(config.scout_writer_models()[0]):
             done = day
             continue
+        practise(day)
         try:
             with httpx.Client(follow_redirects=True) as client:
                 if talk is None:

@@ -520,6 +520,25 @@ export async function feedbackReceived(code: string): Promise<Feedback[]> {
   return ((await resp.json()) as { feedback: Feedback[] }).feedback;
 }
 
+export interface PracticeScene { title: string; text: string }
+export interface Practice {
+  faults: Count[];
+  nights: {
+    day: string;
+    people: string[];
+    nudge: string;
+    ours: PracticeScene;
+    google: PracticeScene | null;
+    marks: { kind: string; quote: string; why: string }[];
+  }[];
+}
+
+export async function practice(code: string): Promise<Practice> {
+  const resp = await apiFetch('/api/practice', { headers: ownerHeader(code) });
+  if (!resp.ok) throw await friendlyError(resp, 'Could not load the practice just now.');
+  return (await resp.json()) as Practice;
+}
+
 export async function scoutTopics(): Promise<{ made_at: number | null; looked_at: number; topics: WeeklyTopic[] }> {
   const resp = await apiFetch('/api/scout/topics');
   if (!resp.ok) throw await friendlyError(resp, 'Could not load the topics just now.');

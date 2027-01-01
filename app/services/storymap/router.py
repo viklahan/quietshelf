@@ -32,7 +32,7 @@ from app.services.storymap.engine import (
     scan_entities,
     write_opening,
 )
-from app.services.storymap.grounding import cast_sheet
+from app.services.storymap.grounding import cast_sheet, too_big
 from app.services.storymap.models import (
     CAP_MESSAGE,
     EntityScan,
@@ -212,14 +212,14 @@ async def opening(req: OpeningRequest, _: None = Depends(guard)):
     story = req.story_map
     if not story.fabricated or not story.characters:
         raise HTTPException(status_code=422, detail="An opening can only be written for an imagined cast.")
-    if len(cast_sheet(story)) > MAX_CAST_SHEET:
+    if too_big(story) or len(cast_sheet(story)) > MAX_CAST_SHEET:
         raise HTTPException(status_code=422, detail="This cast is too big to write from. Shorten a few profiles and try again.")
     logger.info("storymap_opening_request cast=%d reroll=%s", len(story.characters), req.reroll)
     failed = "Couldn't write an opening this time — try again."
     try:
         return await run_ai(write_opening, story, nudge=req.nudge, reroll=req.reroll)
     except JSONParseError:
-        traceback.print_exc()
+        logger.warning("storymap_opening_unusable")
         return JSONResponse(status_code=500, content={"error": "opening_failed", "message": failed})
     except (ProviderConfigError, ProviderError) as exc:
         return llm_error_to_response(exc, failure_code="opening_failed", failure_msg=failed)

@@ -24,6 +24,7 @@ from app.providers import validate_startup
 from app.services.blurb.router import router as blurb_router
 from app.services.format.router import router as format_router
 from app.services.promote.router import router as promote_router
+from app.services.storymap import practice
 from app.services.storymap.router import router as storymap_router
 from app.services.scout import library, nightly, topics
 from app.services.scout.router import ready_router, library_router, router as scout_router, topics_router
@@ -169,6 +170,12 @@ def submit_feedback(body: FeedbackIn, _: None = Depends(small_guard)) -> dict:
         logger.exception("feedback_write_failed")
         raise HTTPException(status_code=500, detail="Couldn't save that just now.")
     return {"ok": True}
+
+
+@app.get("/api/practice")
+def practice_seen(_: None = Depends(require_owner)) -> JSONResponse:
+    """What the nightly practice openings keep getting wrong, for the owner's part of About."""
+    return JSONResponse(practice.seen(), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/feedback")

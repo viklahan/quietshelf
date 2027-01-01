@@ -26,7 +26,7 @@ PAGES = {
     "promote": ["pages/make/*.tsx", "pages/ThumbnailStudio.tsx", "components/VoicePicker.tsx", "components/FootagePicks.tsx",
                 "components/VideoPreview.tsx", "components/ScriptDrop.tsx", "make/flowState.ts", "videoOptions.ts"],
     "storymap": ["pages/StoryMapPage.tsx", "components/ImaginedOpening.tsx"],
-    "about": ["pages/AboutPage.tsx", "components/AllowanceMeter.tsx", "components/VisitorPanel.tsx"],
+    "about": ["pages/AboutPage.tsx", "components/AllowanceMeter.tsx", "components/VisitorPanel.tsx", "components/PracticeNotes.tsx"],
 }
 _BETWEEN_TAGS = re.compile(r"(?<![=\-])>([^<>{}]+)<")
 _NAMED = re.compile(r"\b(?:aria-label|placeholder|title|label|text|name|note|line|alt|tip)(?:=|: )(?:\{?`([^`]+)`|\"([^\"]+)\"|'((?:[^'\\]|\\.)+)')")

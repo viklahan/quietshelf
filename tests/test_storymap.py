@@ -545,10 +545,12 @@ def test_a_failed_mend_keeps_the_first_scene(client, monkeypatch):
     assert r.status_code == 200 and r.json()["text"].endswith("Her eyes wide.")
 
 
-def test_an_opening_that_never_comes_is_a_clean_error(client, monkeypatch):
+def test_an_opening_that_never_comes_is_a_clean_error(client, monkeypatch, caplog, capsys):
     _writer(monkeypatch, "I can't help with that.", "")
+    caplog.set_level("DEBUG")
     r = client.post("/api/storymap/opening", json={"story_map": _imagined_cast()})
     assert r.status_code == 500 and r.json()["error"] == "opening_failed"
+    assert "help with that" not in caplog.text + "".join(capsys.readouterr())
 
 
 def test_one_comparison_is_allowed():
@@ -559,7 +561,9 @@ def test_one_comparison_is_allowed():
 
 
 @pytest.mark.parametrize("story", [_imagined_cast(fabricated=False), _imagined_cast(characters=[]),
-                                   _imagined_cast(characters=[{"id": "c1", "name": "A", "arc": "x" * 31_000}])])
+                                   _imagined_cast(characters=[{"id": "c1", "name": "A", "arc": "x" * 31_000}]),
+                                   _imagined_cast(note="x" * 2001),
+                                   _imagined_cast(characters=[{"id": "c1", "name": "A" * 201}])])
 def test_opening_is_refused_for_a_real_empty_or_huge_cast(client, story):
     assert client.post("/api/storymap/opening", json={"story_map": story}).status_code == 422
 
