@@ -9,6 +9,7 @@ from app.ratelimit import RateLimiter
 
 _rate_limiter = RateLimiter(limit=config.rate_limit_per_hour())
 _small_limiter = RateLimiter(limit=config.SMALL_RATE_LIMIT)
+_aside_limiter = RateLimiter(limit=config.rate_limit_per_hour())
 _footage_limiter = RateLimiter(limit=config.FOOTAGE_RATE_LIMIT)
 _scout_limiter = RateLimiter(limit=config.SCOUT_RATE_LIMIT)
 _scout_revise_limiter = RateLimiter(limit=config.SCOUT_REVISIONS_PER_DAY, window_seconds=86400)
@@ -57,6 +58,13 @@ def small_guard(request: Request) -> None:
     these use none of a visitor's runs."""
     require_access(request)
     _enforce(_small_limiter, request)
+
+
+def aside_guard(request: Request) -> None:
+    """For a small AI call that comes along with a run (who is in the story, what a
+    cover should show): as many an hour as runs, without costing one."""
+    require_access(request)
+    _enforce(_aside_limiter, request)
 
 
 def your_allowance(request: Request) -> list[dict]:

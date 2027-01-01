@@ -37,13 +37,17 @@ def extract_text(data: bytes, ext: str) -> str:
     if ext == ".docx":
         from docx import Document
         from docx.opc.exceptions import PackageNotFoundError
+        from docx.table import _Cell
 
         try:
             doc = Document(io.BytesIO(data))
             parts = []
             for item in doc.iter_inner_content():  # paragraphs and tables, in the book's order
                 if hasattr(item, "rows"):
-                    parts += [" ".join(dict.fromkeys(c.text.strip() for c in row.cells if c.text.strip())) for row in item.rows]
+                    # Each real cell once. row.cells repeats a wide cell as often as the file claims it is wide.
+                    for row in item.rows:
+                        cells = (_Cell(tc, item).text.strip() for tc in row._tr.tc_lst)
+                        parts.append(" ".join(text for text in cells if text))
                 else:
                     parts.append(item.text)
             return "\n\n".join(p for p in parts if p.strip())

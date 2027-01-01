@@ -210,10 +210,17 @@ def generate_cover(
     return buffer.getvalue()
 
 
+MAX_PIXELS = 50_000_000
+
+
 def _open(data: bytes) -> Image.Image:
     try:
-        img = Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP"))
+        if img.width * img.height > MAX_PIXELS:  # known from the header, before unpacking
+            raise BadCover("That cover picture is too large. Try one under 50 megapixels.")
         img.load()
+    except BadCover:
+        raise
     except Exception as exc:  # Pillow raises many kinds, a decompression bomb among them
         raise BadCover("That cover isn't a picture I can use. Try a JPEG or PNG.") from exc
     if min(img.size) < 50:

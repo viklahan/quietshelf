@@ -1070,7 +1070,7 @@ export function FormatPage() {
           <input
             ref={coverRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             onChange={onPickCover}
             style={QS_HIDDEN_INPUT}
             tabIndex={-1}

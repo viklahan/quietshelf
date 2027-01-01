@@ -33,8 +33,8 @@ that were correct when written and silently outlived their reason.
 - Auto-format typography and the subtitle were sent and ignored. Both work. A suggested cover photo gets the title and name.
 - Promote kept quiet about dropped words: bracketed words, a line opening with a time, and a poem's first line taken as
   the title. Kept now, and the page says what it took as a title. An error part-way keeps the scenes already recorded.
-- Format, covers, reading a file, feedback and Story Map's first look used up the hourly AI runs. They have their own
-  allowance (`SMALL_RATE_LIMIT`, 60 an hour).
+- Format, reading a file and feedback used up the hourly AI runs. They have their own allowance (`SMALL_RATE_LIMIT`, 60
+  an hour). Cover ideas and Story Map's first look do call AI, so theirs is as many an hour as runs (`aside_guard`).
 - Story Map takes 3,000 words from a file too (the page always said so; files had no limit). Names it can't find in the
   text are pointed out. Ask me questions knows who is already on the map.
 - About says where search words go, that AI can slip, and that feedback is kept.

@@ -7,6 +7,7 @@ headings, *italics* and **bold**, simple tags like <i>, and a line of its own su
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from typing import Any
 
 _ONES = "one|two|three|four|five|six|seven|eight|nine"
@@ -37,13 +38,7 @@ def is_chapter(line: str) -> bool:
 
 _TAGS = {"i": "Emph", "em": "Emph", "b": "Strong", "strong": "Strong", "u": "Underline", "s": "Strikeout",
          "sub": "Subscript", "sup": "Superscript"}
-_MARKED = re.compile(
-    r"(?<![\w*])(?P<star>\*{1,3})(?=[^\s*])(?P<a>.+?)(?<=[^\s*])(?P=star)(?![\w*])"
-    r"|(?<![\w_])_(?=[^\s_])(?P<b>[^_]+?)(?<=\S)_(?![\w_])"
-    r"|<(?P<tag>i|em|b|strong|u|s|sub|sup)>(?P<c>.+?)</(?P=tag)>"
-    r"|<br\s*/?>",
-    re.S,
-)
+_TOKEN = re.compile(r"\*+|_|<(/?)(i|em|b|strong|u|s|sub|sup)>|<br[ \t]*/?>")
 
 
 def _words(text: str) -> list[Any]:
@@ -58,23 +53,51 @@ def _words(text: str) -> list[Any]:
     return out
 
 
+def _mark(text: str, m: re.Match[str]) -> tuple[str, bool, bool]:
+    """A token as (kind, can open, can close)."""
+    token = m[0]
+    if token[0] == "<":
+        return (m[2], not m[1], bool(m[1])) if m[2] else ("br", True, True)
+    before, after = text[m.start() - 1 : m.start()], text[m.end() : m.end() + 1]
+    if len(token) > 3 or before == "_" == token or after == "_" == token:
+        return token, False, False
+    word_before, word_after = (bool(re.match(r"\w", c)) for c in (before, after))
+    return token, not word_before and bool(after.strip()), not word_after and bool(before.strip())
+
+
 def inlines(text: str) -> list[Any]:
+    """Pairs each opening mark with the next closing one. Closers are looked up, never searched
+    for again from every opener, so a file full of stray marks costs no more than any other."""
+    marks = [(m.start(), m.end(), *_mark(text, m)) for m in _TOKEN.finditer(text)]
+    closers: dict[str, list[int]] = {}
+    ends: dict[int, int] = {}
+    for start, end, kind, _opens, closes in marks:
+        ends[start] = end
+        if closes or kind == "_":  # _ never reaches past the next _
+            closers.setdefault(kind, []).append(start)
+    shuts = {start for start, _end, _kind, _opens, closes in marks if closes}
     out: list[Any] = []
     at = 0
-    for m in _MARKED.finditer(text):
-        out += _words(text[at : m.start()])
-        at = m.end()
-        if m["star"]:
-            inner = inlines(m["a"])
-            if len(m["star"]) > 1:
+    for start, end, kind, opens, _closes in marks:
+        if start < at or not opens:
+            continue
+        if kind == "br":
+            out += [*_words(text[at:start]), {"t": "LineBreak"}]
+            at = end
+            continue
+        found = closers.get(kind, [])
+        k = bisect_right(found, end)
+        if k == len(found) or found[k] not in shuts:
+            continue
+        inner = inlines(text[end : found[k]])
+        out += _words(text[at:start])
+        at = ends[found[k]]
+        if kind[0] == "*":
+            if len(kind) > 1:
                 inner = [{"t": "Strong", "c": inner}]
-            out += [{"t": "Emph", "c": inner}] if len(m["star"]) != 2 else inner
-        elif m["b"]:
-            out.append({"t": "Emph", "c": inlines(m["b"])})
-        elif m["tag"]:
-            out.append({"t": _TAGS[m["tag"]], "c": inlines(m["c"])})
+            out += [{"t": "Emph", "c": inner}] if len(kind) != 2 else inner
         else:
-            out.append({"t": "LineBreak"})
+            out.append({"t": _TAGS.get(kind, "Emph"), "c": inner})
     return out + _words(text[at:])
 
 
@@ -85,10 +108,13 @@ def _paragraphs(lines: list[str]) -> list[str]:
         return bare
     indented = [line[:1] in " \t\u3000" for line in lines]
     if any(indented[1:]) and not all(indented):  # each indent starts a paragraph
-        out = [bare[0]]
+        out = [[bare[0]]]
         for text, new in zip(bare[1:], indented[1:]):
-            out = [*out, text] if new else [*out[:-1], f"{out[-1]} {text}"]
-        return out
+            if new:
+                out.append([text])
+            else:
+                out[-1].append(text)
+        return [" ".join(part) for part in out]
     sizes = [len(text) for text in bare]
     if max(sizes) > 100:  # nobody wraps that wide by hand: a line is a paragraph
         return bare

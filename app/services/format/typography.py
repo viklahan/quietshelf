@@ -22,12 +22,11 @@ def _text(text: str, before: str) -> str:
     for i, ch in enumerate(text):
         if ch in "\"'":
             prev = out[-1] if out else before
-            rest = text[i + 1:]
-            opens = prev.isspace() or prev in "([{\u201c\u2018" or (prev in "\u2014\u2013-" and rest[:1].isalnum())
+            opens = prev.isspace() or prev in "([{\u201c\u2018" or (prev in "\u2014\u2013-" and text[i + 1 : i + 2].isalnum())
             if ch == '"':
                 ch = "\u201c" if opens else "\u201d"
             else:
-                ch = "\u2018" if opens and not _CLIPPED.match(rest) else "\u2019"
+                ch = "\u2018" if opens and not _CLIPPED.match(text, i + 1) else "\u2019"
         out.append(ch)
     return "".join(out)
 

@@ -141,6 +141,14 @@ _STOPWORDS = set(
 )
 
 
+_SOUNDS = {"music", "applause", "laughter", "laughs", "cheering", "silence", "inaudible", "foreign", ""}
+
+
+def _is_sound(tag: str) -> bool:
+    """[Music], [Applause.] or [\u266a\u266a]: what captions note, not what anyone wrote."""
+    return bool(tag.strip()) and re.sub(r"[^\w]", "", tag).lower() in _SOUNDS
+
+
 def _clean_transcript(text: str) -> tuple[str, str]:
     """Clean a pasted script or YouTube transcript before mapping.
 
@@ -156,8 +164,7 @@ def _clean_transcript(text: str) -> tuple[str, str]:
     """
     # Strip bracketed tags: [music], [applause], [Music], etc.
     # Only the sounds captions note: other bracketed words are the writer's.
-    text = re.sub(r'\[\s*(?:music|applause|laughter|laughs|cheering|silence|inaudible|foreign|[♪♫\s]+)[^\]\w]*\]',
-                  ' ', text, flags=re.IGNORECASE)
+    text = re.sub(r'\[([^\[\]\n]{0,40})\]', lambda m: ' ' if _is_sound(m[1]) else m[0], text)
 
     lines = text.split('\n')
     cleaned: list[str] = []

@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from app.services.format import plain
+from app.services.format import plain, typography
 from app.services.format.converter import convert_to_epub
 from app.services.format.models import Theme
 from app.textfile import decode
@@ -141,3 +141,53 @@ def test_covers(client):
     assert titled.size[1] > titled.size[0] > 1000
     top = titled.convert("L").crop((0, int(titled.height * 0.15), titled.width, int(titled.height * 0.3)))
     assert top.getextrema()[1] > 200  # light letters on it
+
+
+def test_marks_are_paired_as_before():
+    def seen(text):
+        def walk(nodes):
+            return "".join({"Space": " ", "LineBreak": "/"}.get(n["t"]) or (n["c"] if n["t"] == "Str" else f"{n['t'][:2]}({walk(n['c'])})") for n in nodes)
+        return walk(plain.inlines(text))
+
+    assert seen("a *b c* d") == "a Em(b c) d" and seen("**b** ***c***") == "St(b) Em(St(c))"
+    assert seen("*a **b** c*") == "Em(a St(b) c)" and seen("<i>a <b>b</b></i>") == "Em(a St(b))"
+    assert seen("_a b_ c_d_e") == "Em(a b) c_d_e" and seen("x<br/>y") == "x/y"
+    for typed in ("2*3*4", "* not this *", "a *b", "<i>open", "</i>", "__init__", "****", "*", "_ _", "_a b _c", "<i></i>"):
+        assert seen(typed) == typed, typed
+
+
+def test_a_hostile_file_cannot_hold_up_the_site():
+    import time
+
+    from app.ingest import extract_text
+    from app.services.promote.mapper import _clean_transcript
+
+    docx = pytest.importorskip("docx")
+    d = docx.Document()
+    cell = d.add_table(1, 1).cell(0, 0)
+    cell.text = "one cell"
+    cell._tc.grid_span = 5_000_000
+    wide = io.BytesIO()
+    d.save(wide)
+    began = time.monotonic()
+    for mess in ("*a ", "<i>", "_a ", "<br", "**a* ", "<i><b><u>"):
+        plain.inlines(mess * 40_000)
+    plain.blocks("a\n" + " b\n" * 40_000)
+    typography.apply([{"t": "Para", "c": [{"t": "Str", "c": "'" * 1_000_000}]}])
+    _clean_transcript("[" + " " * 50_000)
+    _clean_transcript("[" * 50_000)
+    assert extract_text(wide.getvalue(), ".docx") == "one cell"
+    assert time.monotonic() - began < 10
+
+
+def test_only_ordinary_pictures_are_unpacked():
+    from PIL import Image
+
+    from app.services.format.cover import BadCover, own_cover
+
+    huge, odd = io.BytesIO(), io.BytesIO()
+    Image.new("1", (10_000, 6_000)).save(huge, "PNG")
+    Image.new("RGB", (300, 400)).save(odd, "TIFF")
+    for data, why in ((huge, "too large"), (odd, "JPEG or PNG")):
+        with pytest.raises(BadCover, match=why):
+            own_cover(data.getvalue())

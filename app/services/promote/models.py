@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 class PromoteRequest(BaseModel):
-    script: str = Field(..., description="Full script text, 100-5000 words.")
+    script: str = Field(..., max_length=50_000, description="Full script text, 100 to 1,120 words.")
     # Optional Story Map attachment (the raw map JSON the writer saved). The
     # router validates it against the StoryMap contract; dict here keeps the
     # wire format decoupled from the storymap module.

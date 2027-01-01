@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import JSONResponse
 
 from app import config
-from app.deps import guard, small_guard
+from app.deps import aside_guard, guard
 from app.http_errors import llm_error_to_response
 from app.ingest import UnsupportedFormat, extract_text
 from app.offload import run_ai, run_file
@@ -100,7 +100,7 @@ async def scan(
     request: Request,
     text: str | None = Form(None),
     file: UploadFile | None = File(None),
-    _: None = Depends(small_guard),
+    _: None = Depends(aside_guard),
 ):
     manuscript = await _read_manuscript(text, file)
     words = _validate_caps(manuscript)

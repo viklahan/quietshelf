@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 
 from app import config
-from app.deps import small_guard
+from app.deps import aside_guard, small_guard
 from app.ingest import UnsupportedFormat as UnreadableFile
 from app.ingest import extract_text
 from app.offload import run_ai, run_file
@@ -114,7 +114,7 @@ async def cover_suggestions(
     exact: bool = Form(False),
     page: int = Form(1),
     file: UploadFile | None = File(None),
-    _: None = Depends(small_guard),
+    _: None = Depends(aside_guard),
 ):
     """Extract visual themes from the story and return n photo candidates
     from the image waterfall (Unsplash → Pexels → Pixabay). The writer
