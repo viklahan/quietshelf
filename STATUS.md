@@ -23,7 +23,7 @@ looks slow or degraded, before reading any code.
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
 
-## 1.41.0: a practice opening every night (not pushed yet)
+## 1.41.0: a practice opening every night (pushed 2026-12-31, not seen live yet)
 
 - `app/services/storymap/practice.py`, run by the library after ten, Pacific, once a night. Seven casts of ours take turns.
   Groq writes the scene as a visitor would get it; Google's free writer marks it against seven fixed faults and writes its

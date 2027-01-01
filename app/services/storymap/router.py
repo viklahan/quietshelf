@@ -32,7 +32,7 @@ from app.services.storymap.engine import (
     scan_entities,
     write_opening,
 )
-from app.services.storymap.grounding import cast_sheet, too_big
+from app.services.storymap.grounding import too_big
 from app.services.storymap.models import (
     CAP_MESSAGE,
     EntityScan,
@@ -47,7 +47,6 @@ logger = logging.getLogger("quietshelf.storymap")
 router = APIRouter(prefix="/api/storymap", tags=["storymap"])
 
 MIN_WORDS = 10
-MAX_CAST_SHEET = 30_000  # characters; a full board is well under this
 
 
 async def _read_manuscript(text: str | None, file: UploadFile | None) -> str:
@@ -212,7 +211,7 @@ async def opening(req: OpeningRequest, _: None = Depends(guard)):
     story = req.story_map
     if not story.fabricated or not story.characters:
         raise HTTPException(status_code=422, detail="An opening can only be written for an imagined cast.")
-    if too_big(story) or len(cast_sheet(story)) > MAX_CAST_SHEET:
+    if too_big(story):
         raise HTTPException(status_code=422, detail="This cast is too big to write from. Shorten a few profiles and try again.")
     logger.info("storymap_opening_request cast=%d reroll=%s", len(story.characters), req.reroll)
     failed = "Couldn't write an opening this time — try again."

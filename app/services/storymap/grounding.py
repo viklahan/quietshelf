@@ -18,12 +18,17 @@ class MapParseError(ValueError):
     """The attached story map could not be read as a Quiet Shelf story map."""
 
 
+MAX_CAST_SHEET = 30_000  # characters; a full board is well under this
+
+
 def too_big(story_map: StoryMap) -> bool:
-    """More than any real board. Checked before the cast sheet is built, because the sheet
-    repeats names: a small file could otherwise turn into an enormous one."""
+    """More than any real board. The counts come first, because the sheet repeats names: a
+    small file could otherwise turn into an enormous one just by being measured."""
     cast = story_map.characters
-    return len(cast) > 100 or len(story_map.note) > 2000 or any(
-        len(c.name) > 200 or len(c.id) > 200 or len(c.relationships) > 100 for c in cast)
+    if (len(cast) > 100 or len(story_map.note) > 2000 or sum(len(c.relationships) for c in cast) > 1000
+            or any(len(c.name) > 200 or len(c.id) > 200 for c in cast)):
+        return True
+    return len(cast_sheet(story_map)) > MAX_CAST_SHEET
 
 
 def parse_map(data: object) -> StoryMap:

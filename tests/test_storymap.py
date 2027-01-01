@@ -7,6 +7,8 @@ a fabricated character not present in the source.
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from app.providers.json_engine import JSONParseError
@@ -575,3 +577,21 @@ def test_a_one_line_opening_is_not_accepted():
 
     with pytest.raises(ValidationError):
         Opening(text="She waited.")
+
+
+_TIES = [{"with": "c1", "type": "friend"}] * 1001
+
+
+@pytest.mark.parametrize("person", [{"arc": "x" * 31_000}, {"name": "A" * 201}, {"relationships": _TIES}])
+def test_every_door_refuses_a_map_that_is_too_big(client, person):
+    """Blurb, Promote and the opening share one limit, and no AI is asked."""
+    story = _imagined_cast(characters=[{"id": "c1", "name": "Ines", **person}])
+    script = "She waited by the door. " * 20
+    assert client.post("/api/storymap/opening", json={"story_map": story}).status_code == 422
+    for path in ("/api/promote", "/api/promote/stream"):
+        r = client.post(path, json={"script": script, "story_map": story})
+        assert r.status_code == 422 and "too big" in r.text, (path, r.status_code, r.text[:200])
+    from app.services.storymap.grounding import MapParseError, parse_map_json  # Blurb's way in
+
+    with pytest.raises(MapParseError, match="too big"):
+        parse_map_json(json.dumps(story))
