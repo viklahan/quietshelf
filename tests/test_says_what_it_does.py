@@ -88,7 +88,7 @@ def test_help_examples_run(client, monkeypatch):
     help_page = page("pages/HelpPage.tsx")
     assert "localhost" not in help_page
     calls = re.findall(r"method: '(GET|POST)',\s*path: '([^']+)'", help_page)
-    assert len(calls) == 7
+    assert len(calls) == 8
     for method, path in calls:
         if method == "GET":
             assert client.get(path).status_code == 200, path

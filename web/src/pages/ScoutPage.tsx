@@ -1,6 +1,8 @@
 import React from 'react';
 import { Button, Icon } from '../components/DesignSystem';
 import { ScriptDrop } from '../components/ScriptDrop';
+import { Backdrop } from '../components/Backdrop';
+import { MoodNow } from '../components/MoodNow';
 import { TopicsOfTheWeek, WayIn } from '../components/TopicsOfTheWeek';
 import { BusyLantern, ReadyNote, Tooltip, useCopied } from '../components/SharedUi';
 import {
@@ -8,6 +10,7 @@ import {
   importScript, markFinal, MAX_VERSIONS, otherAngles, restore, startOwn, sendBlock, sendToMake, SCOUT_MAX, SCOUT_MIN, SHOW_RESEARCH, type ScoutEvidence,
 } from '../scoutDesk';
 import * as store from '../scoutStore';
+import type { TopicNote } from '../scoutDesk';
 import type { TabId } from '../types';
 
 const FEELINGS = ['Trust', 'Loss', 'Faith', 'Hope', 'Sadness', 'Joy', 'Anger'];
@@ -71,6 +74,14 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     void store.openFeeling(f);
   }
 
+  function writeAbout(t: TopicNote) {
+    store.updateDesk((d) => startOwn(d, t));
+    window.requestAnimationFrame(() => {
+      scriptRef.current?.scrollIntoView({ block: 'center' });
+      scriptRef.current?.focus({ preventScroll: true });
+    });
+  }
+
   function go() {
     const f = feeling.trim();
     if (f) void store.start(f);
@@ -107,13 +118,8 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     <div className="qs-page qs-page--desk">
       <p className="qs-lead">Find what matters this week. Leave with a script.</p>
 
-      <TopicsOfTheWeek disabled={!!busy} onWrite={(t) => {
-        store.updateDesk((d) => startOwn(d, t));
-        window.requestAnimationFrame(() => {
-          scriptRef.current?.scrollIntoView({ block: 'center' });
-          scriptRef.current?.focus({ preventScroll: true });
-        });
-      }} />
+      <MoodNow disabled={!!busy} onWrite={writeAbout} />
+      <TopicsOfTheWeek disabled={!!busy} onWrite={writeAbout} />
 
       <h2 className="qs-topics__title">Or start from a feeling</h2>
       <div className="qs-pills" role="group" aria-label="Feelings">
@@ -154,7 +160,8 @@ export function ScoutPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       ) : null}
 
         <div className={`qs-scout__desk${beside ? '' : ' qs-scout__desk--solo'}`}>
-          <div>
+          <div className="qs-backed">
+            <Backdrop clip={desk.topic?.start?.clips?.[0]} feeling={desk.topic?.name || feeling} />
               <>
                 {version?.angle ? <p className="qs-scout__angle">The angle: {version.angle.contradiction}{version.angle.why ? <span className="qs-scout__meta">Why: {version.angle.why}</span> : null}</p> : null}
                 {SHOW_RESEARCH && others.length ? (

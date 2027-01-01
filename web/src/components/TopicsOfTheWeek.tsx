@@ -1,12 +1,13 @@
 import React from 'react';
 import * as api from '../api';
 import { safeHttpUrl } from '../safeUrl';
+import { Backdrop } from './Backdrop';
 import { Button, Icon } from './DesignSystem';
 import { Tooltip } from './SharedUi';
 import { findTopics, type LibraryTopic, type TopicNote, type TopicStart, type WeeklyTopic } from '../scoutDesk';
 import type { FootageClip } from '../types';
 
-const PLACES: Record<string, string> = { bluesky: 'Bluesky', blog: 'Personal blog', lemmy: 'Lemmy', mastodon: 'Mastodon' };
+export const PLACES: Record<string, string> = { bluesky: 'Bluesky', blog: 'Personal blog', lemmy: 'Lemmy', mastodon: 'Mastodon' };
 
 function updated(madeAt: number): string {
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -104,7 +105,8 @@ function FromLibrary({ name, disabled, onWrite }: { name: string; disabled: bool
   if (!topic) return <p className="qs-quiethint" role="status">{error || 'Opening…'}</p>;
   const start = topic.ways[at];
   return (
-    <div className="qs-topics__open">
+    <div className="qs-topics__open qs-backed">
+      <Backdrop clip={start.clips?.[0]} feeling={name} />
       <WayIn key={start.title} start={start}>
         <div className="qs-scout__bar">
           <Button variant="secondary" disabled={disabled} onClick={() => onWrite({ name, questions: topic.questions, start })}>Write about this</Button>
@@ -159,14 +161,15 @@ export function TopicsOfTheWeek({ onWrite, disabled }: { onWrite: (t: TopicNote)
           <h2 className="qs-topics__title">
             This week, people are thinking about
             <Tooltip text={`We compare Wikipedia page views for ${found.looked_at} human topics, this week against last. A percentage means a real rise. “Much read” means many views, but no clear rise.`} />
-            <span className="qs-scout__count">Updated {updated(found.made_at)}</span>
+            <span className="qs-scout__count">Once a day · updated {updated(found.made_at)}</span>
           </h2>
           <div className="qs-pills" role="group" aria-label="Topics">
             {week.map((t) => pill(t.name, 'qs-topic', <> <span className="qs-topics__rise">{t.rising ? `+${t.change_pct}%` : 'Much read'}</span></>))}
           </div>
           <div id="qs-topic">
             {topic ? (
-              <div className="qs-topics__open">
+              <div className="qs-topics__open qs-backed">
+                <Backdrop clip={topic.start?.clips?.[0]} feeling={topic.name} />
                 {topic.start ? (
                   <WayIn start={topic.start}>
                     <WriteBar topic={topic} disabled={disabled} onWrite={() => write(topic, 'week')} />

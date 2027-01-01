@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.41.0). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.42.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,16 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.42.0: the mood right now, and pictures behind Scout's cards (pushed 2026-12-31, not seen live yet)
+
+- `app/services/scout/mood.py`: **Update now** at the top of Scout. It never searches for a feeling: it reads neutral
+  openers ("today I"), a forum, blogs, Mastodon and search boxes, counts the feelings that turn up, and knows the time of
+  year (`occasion()`). About ten seconds. Each step shows with its real count. One shared reading, 20 minutes apart, plus
+  one every morning by itself. One to three small Groq calls each. Off without SCOUT_CONTACT.
+- The five topics stay once a day, and say so: Wikipedia publishes its counts once a day.
+- `Backdrop.tsx`: a faint still from footage chosen for the mood, behind the mood, the open topic and the script written
+  from it. No footage: a soft colour for the feeling.
 
 ## 1.41.0: a practice opening every night (pushed 2026-12-31, not seen live yet)
 

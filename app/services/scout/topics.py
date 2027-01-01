@@ -337,9 +337,13 @@ def due(now: datetime.datetime) -> bool:
 
 
 def _loop() -> None:
+    from app.services.scout import mood  # it reads this module
+
     wait, starts_at = 5.0, 0.0
     while not _stop.wait(wait):
         wait = 60.0
+        if mood.due():
+            mood.update(wait=True)  # rests by itself after a failure
         if due(pacific_now()):
             if not refresh():
                 wait = RETRY

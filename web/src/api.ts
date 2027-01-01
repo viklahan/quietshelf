@@ -8,7 +8,7 @@ import type {
   StoryPromptsData,
   ThemeInfo,
 } from './types';
-import type { LibraryTopic, WeeklyTopic } from './scoutDesk';
+import type { LibraryTopic, TopicStart, WeeklyTopic } from './scoutDesk';
 
 const BASE = '';
 
@@ -537,6 +537,41 @@ export async function practice(code: string): Promise<Practice> {
   const resp = await apiFetch('/api/practice', { headers: ownerHeader(code) });
   if (!resp.ok) throw await friendlyError(resp, 'Could not load the practice just now.');
   return (await resp.json()) as Practice;
+}
+
+export interface Mood {
+  made_at: number;
+  occasion: string; // "New Year’s Eve", or '' on an ordinary day
+  title: string;
+  line: string;
+  name: string;
+  feelings: Count[];
+  read: number;
+  days: number;
+  posts: WeeklyTopic['posts'];
+  questions: string[];
+  start: TopicStart;
+  before?: { title: string; made_at: number };
+}
+export interface MoodState {
+  on: boolean;
+  mood: Mood | null;
+  running: boolean;
+  steps: { text: string; done: boolean }[];
+  note: string;
+  again_at: number | null;
+}
+
+export async function moodNow(): Promise<MoodState> {
+  const resp = await apiFetch('/api/scout/topics/mood');
+  if (!resp.ok) throw await friendlyError(resp, 'Could not load the mood just now.');
+  return (await resp.json()) as MoodState;
+}
+
+export async function moodUpdate(): Promise<MoodState> {
+  const resp = await apiFetch('/api/scout/topics/mood', { method: 'POST' });
+  if (!resp.ok) throw await friendlyError(resp, 'Could not start just now. Try again in a minute.');
+  return (await resp.json()) as MoodState;
 }
 
 export async function scoutTopics(): Promise<{ made_at: number | null; looked_at: number; topics: WeeklyTopic[] }> {

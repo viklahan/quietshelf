@@ -53,13 +53,14 @@ const STUDIO_GUIDES: Array<{
     num: '03',
     title: 'Scout',
     summary: 'Shows what people are thinking about this week, and gives you the place to write your script.',
-    inputs: 'A topic of the week or one you search for, one of seven feelings, or a script of your own, written here or from a file',
+    inputs: 'The mood right now, a topic of the week or one you search for, one of seven feelings, or a script of your own, written here or from a file',
     outputs: 'A finished script, up to 1,000 words, ready to become a video in Promote',
     steps: [
-      { text: 'Open one of the week’s five topics, or search the others, for a way in, clips to go with it, and what people ask and say. Write about this gives you a titled, empty page with the idea beside you.', shot: 'scout-1' },
-      { text: 'Or pick a feeling and its finished script opens. The original is locked, so picking it again always gives you a clean copy.', shot: 'scout-2' },
-      { text: 'Write in the box or drop in a Word, RTF or text file, up to 1,000 words. Copy or Download it whenever you like. Versions keeps your last 200, so you can always go back.', shot: 'scout-3' },
-      { text: 'When it is ready, choose Create video. It opens in Promote, where you pick clips, record a voice and make the video.', shot: 'scout-4' },
+      { text: 'Start with the mood right now: what people sound like today, which feelings came up, and a few of their own words. Update now listens again, shows each step as it happens, and rests for 20 minutes between readings.', shot: 'scout-1' },
+      { text: 'Or open one of the week’s five topics, or search the others, for a way in, clips to go with it, and what people ask and say. Write about this gives you a titled, empty page with the idea beside you.', shot: 'scout-2' },
+      { text: 'Or pick a feeling and its finished script opens. The original is locked, so picking it again always gives you a clean copy.', shot: 'scout-3' },
+      { text: 'Write in the box or drop in a Word, RTF or text file, up to 1,000 words. Copy or Download it whenever you like. Versions keeps your last 200, so you can always go back.', shot: 'scout-4' },
+      { text: 'When it is ready, choose Create video. It opens in Promote, where you pick clips, record a voice and make the video.', shot: 'scout-5' },
     ],
   },
   {
@@ -144,6 +145,13 @@ const API_EXAMPLES = [
     path: '/api/scout/topics',
     desc: 'The five topics of the week, each with an idea and the numbers behind it.',
     curl: 'curl -s https://quietshelf.studio/api/scout/topics',
+  },
+  {
+    service: 'Scout',
+    method: 'GET',
+    path: '/api/scout/topics/mood',
+    desc: 'The mood right now: the feelings counted, the words for it and when it was read. POST to the same address starts a new reading.',
+    curl: 'curl -s https://quietshelf.studio/api/scout/topics/mood',
   },
 ];
 

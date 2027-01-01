@@ -22,7 +22,7 @@ PAGES = {
     "home": ["pages/HomePage.tsx", "components/ServiceGlobe.tsx"],
     "format": ["pages/FormatPage.tsx"],
     "blurb": ["pages/BlurbPage.tsx"],
-    "scout": ["pages/ScoutPage.tsx", "components/TopicsOfTheWeek.tsx", "components/ScriptDrop.tsx"],
+    "scout": ["pages/ScoutPage.tsx", "components/TopicsOfTheWeek.tsx", "components/MoodNow.tsx", "components/ScriptDrop.tsx"],
     "promote": ["pages/make/*.tsx", "pages/ThumbnailStudio.tsx", "components/VoicePicker.tsx", "components/FootagePicks.tsx",
                 "components/VideoPreview.tsx", "components/ScriptDrop.tsx", "make/flowState.ts", "videoOptions.ts"],
     "storymap": ["pages/StoryMapPage.tsx", "components/ImaginedOpening.tsx"],

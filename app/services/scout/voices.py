@@ -168,6 +168,13 @@ def forum(client: httpx.Client) -> list[dict]:
     return out
 
 
+def latest(client: httpx.Client) -> list[dict]:
+    """What was last posted where people talk about their lives. One request, whatever it is about."""
+    got = _get(client, FORUM_URL.format(kind="post"), {"community_name": COMMUNITIES[0], "sort": "New", "limit": 50, "type_": "All"})
+    return [{"title": x.get("name"), "text": x.get("body") or "", "url": x["ap_id"], "date": x["published"]}
+            for x in (p["post"] for p in got["posts"]) if not (x.get("nsfw") or x.get("removed") or x.get("deleted"))]
+
+
 def _blogs(client: httpx.Client, topic: dict) -> list[dict]:
     out = []
     names = (topic["name"], re.sub(r"\s*\(.*\)", "", topic["article"]))

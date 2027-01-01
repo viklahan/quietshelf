@@ -19,11 +19,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.deps import client_ip, require_access, scout_guard, visit_guard, scout_revise_guard, scout_script_guard
+from app.deps import aside_guard, client_ip, require_access, scout_guard, visit_guard, scout_revise_guard, scout_script_guard
 from app import config, visits
 from app.providers.base import ProviderError
 from app.providers.json_engine import JSONParseError
-from app.services.scout import feelings, library, nightly, research, topics, writer
+from app.services.scout import feelings, library, mood, nightly, research, topics, writer
 
 logger = logging.getLogger("quietshelf.scout")
 
@@ -189,6 +189,19 @@ def ready_script(feeling: str) -> dict:
 def topics_of_the_week() -> dict:
     """Read from the day's saved answer: no wait, and nobody's allowance is used."""
     return topics.current()
+
+
+@topics_router.get("/mood")
+def mood_now() -> dict:
+    """The last reading, and how far a new one has got. Looking costs nothing."""
+    return mood.current()
+
+
+@topics_router.post("/mood", status_code=202, dependencies=[Depends(aside_guard)])
+def mood_update() -> dict:
+    """Update now. One reading at a time, shared by everyone, and a rest between them."""
+    mood.update()
+    return mood.current()
 
 
 class PickIn(BaseModel):
