@@ -1,6 +1,6 @@
 # Quiet Shelf — STATUS
 
-_Continuity doc. Last updated 2026-12-31 (1.39.1). Read this first on any return._
+_Continuity doc. Last updated 2026-12-31 (1.40.0). Read this first on any return._
 
 ## Where it stands: **LIVE IN PRODUCTION**
 
@@ -22,6 +22,15 @@ looks slow or degraded, before reading any code.
 **And check `.env` before suspecting code.** It is gitignored, so nothing ever
 reviews it. Three of the four worst problems on 08-20 were stale `.env` values
 that were correct when written and silently outlived their reason.
+
+## 1.40.0: an opening for an imagined cast (not pushed yet)
+
+- Under an imagined cast, one button writes a first scene (300 to 500 words) from the people on the board. Stamped
+  Imagined; Copy, Download, and a different one. `POST /api/storymap/opening`, one hourly run, refused for a map read
+  from the writer's own text.
+- Written as plain prose, then code looks for stock phrases and sends the scene back once. Groq writes it: decent, not
+  great. The free Gemini writer may do better, but visitors' casts would go to Google's free plan, so that is V's call.
+- The opening is part of the map: kept in the browser, in Save map and in the Notion text. Changing the cast says so.
 
 ## 1.39.1: Promote says what it does (pushed 2026-12-31, not seen live yet)
 

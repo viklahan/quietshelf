@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # The 3,000-word v1 cap message, shared by the router and the CLI so they speak
 # with one voice.
@@ -100,3 +100,26 @@ class StoryPrompts(BaseModel):
     fabricated: bool = True
     note: str = ""
     prompts: list[StoryPrompt] = Field(default_factory=list)
+
+
+class OpeningRequest(BaseModel):
+    """An imagined cast, as it stands on the writer's board, and their nudge."""
+
+    story_map: StoryMap
+    nudge: str = Field("", max_length=500)
+    reroll: bool = False
+
+
+class Opening(BaseModel):
+    """A first scene for an imagined cast. Always invented, always stamped."""
+
+    fabricated: bool = True
+    title: str = ""
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def _a_scene_not_a_line(cls, value: str) -> str:
+        if len(value.split()) < 150:
+            raise ValueError("too short to be an opening")  # asked for once more
+        return value

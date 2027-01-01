@@ -4,6 +4,7 @@ import type {
   FootageClip,
   RawSegment,
   StoryMapData,
+  StoryOpening,
   StoryPromptsData,
   ThemeInfo,
 } from './types';
@@ -333,6 +334,22 @@ export async function storymapImagine(params: {
     throw await friendlyError(resp, 'Couldn’t imagine a story this time. Try again in a moment.');
   }
   return (await resp.json()) as StoryMapData | StoryPromptsData;
+}
+
+/** A first scene for an imagined cast. Send it withoutPictures: they stay in the browser. */
+export async function storymapOpening(params: {
+  story_map: StoryMapData;
+  nudge: string;
+  reroll: boolean;
+}): Promise<StoryOpening> {
+  const resp = await apiFetch('/api/storymap/opening', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...params }),
+  });
+  if (!resp.ok) throw await friendlyError(resp, 'Couldn’t write an opening this time. Try again in a moment.');
+  const { title, text } = (await resp.json()) as StoryOpening;
+  return { title, text };
 }
 
 /** Run one Scout step. Resolves with its result, reporting progress on the way. */

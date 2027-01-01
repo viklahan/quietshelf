@@ -123,6 +123,10 @@ export function tidyMap(raw: unknown): StoryMapData | null {
     characters,
     positions,
     ...(m.edited === true ? { edited: true } : {}),
+    ...(str(m.nudge) ? { nudge: str(m.nudge) } : {}),
+    ...(m.fabricated === true && str(obj(m.opening).text)
+      ? { opening: { title: str(obj(m.opening).title), text: str(obj(m.opening).text), ...(obj(m.opening).older === true ? { older: true } : {}) } }
+      : {}),
     ...(m.castings ? { castings: m.castings as StoryMapData['castings'] } : {}),
   };
 }

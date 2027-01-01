@@ -1220,6 +1220,10 @@ button.qs-chip__go { background: none; border: 0; padding: 0; cursor: pointer; }
 .qs-imagine__mode { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-3); }
 .qs-imagine__nudge { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
 .qs-imagine__nudge .qs-input { flex: 1; min-width: 0; }
+.qs-opening { max-width: 760px; margin: var(--space-12) auto 0; background: var(--surface-card); border: 1.5px dashed rgba(197, 137, 59, 0.45); border-radius: var(--radius-md); padding: var(--space-6); }
+.qs-opening__title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 500; color: var(--text-body); margin: 0; }
+.qs-opening__text { font-family: var(--font-body); font-size: 1.05rem; line-height: 1.75; color: var(--text-body); max-width: 62ch; }
+.qs-opening__text p { margin: 0 0 var(--space-4) 0; white-space: pre-line; }
 .qs-imagine__ico { color: var(--ember-400); }
 .qs-imagine__title { font-family: var(--font-display); font-size: 1.2rem; color: var(--text-body); }
 .qs-imagine__line { font-family: var(--font-body); font-size: var(--fs-small); line-height: var(--lh-body); color: var(--text-muted); margin: 0 0 var(--space-5) 0; max-width: 54ch; text-wrap: pretty; }
@@ -3329,7 +3333,7 @@ html[data-theme="light"] :is(.qs-app, .qs-main, .qs-globewrap)::before, html[dat
    hover and chosen states, which repaint the background and would lose it. */
 html { --card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 14 48 42'%3E%3Cg opacity='.05' fill='%23ede4d3'%3E%3Crect x='16' y='23' width='7' height='28' rx='1.5'/%3E%3Crect x='25' y='18' width='8' height='33' rx='1.5' opacity='.55'/%3E%3Crect x='38' y='19.5' width='7' height='31.5' rx='1.5' fill='%23c5893b' transform='rotate(-10 38 51)'/%3E%3Crect x='10' y='51' width='44' height='2.5' rx='1.25'/%3E%3C/g%3E%3C/svg%3E"); }
 html[data-theme="light"] { --card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 14 48 42'%3E%3Cg opacity='.06' fill='%2363605a'%3E%3Crect x='16' y='23' width='7' height='28' rx='1.5'/%3E%3Crect x='25' y='18' width='8' height='33' rx='1.5' opacity='.55'/%3E%3Crect x='38' y='19.5' width='7' height='31.5' rx='1.5' fill='%23533a19' transform='rotate(-10 38 51)'/%3E%3Crect x='10' y='51' width='44' height='2.5' rx='1.25'/%3E%3C/g%3E%3C/svg%3E"); }
-html:root :is(.qs-shelfcard, .qs-theme, .qs-tonecard, .qs-rcard, .qs-char, .qs-imagine, .qs-pincard, .qs-smdrawer, .qs-tour-card, .qs-specimen-card, .qs-guide-panel, .qs-topics__open, .qs-voice, .qs-make__list, .qs-make__body--list > .qs-make__work, .qs-make__scriptmain, .qs-make__side, .qs-scout__desk > *) {
+html:root :is(.qs-shelfcard, .qs-theme, .qs-tonecard, .qs-rcard, .qs-char, .qs-imagine, .qs-opening, .qs-pincard, .qs-smdrawer, .qs-tour-card, .qs-specimen-card, .qs-guide-panel, .qs-topics__open, .qs-voice, .qs-make__list, .qs-make__body--list > .qs-make__work, .qs-make__scriptmain, .qs-make__side, .qs-scout__desk > *) {
   background-image: var(--card-mark); background-repeat: no-repeat; background-position: right 12px bottom 10px; background-size: min(28%, 130px) auto;
 }
 html:root .qs-smdrawer .qs-smdrawer__body .qs-char.qs-char { background-image: none; } /* the drawer has its own */

@@ -493,3 +493,81 @@ def test_map_prompt_label_example_is_pairwise():
 
     assert "is Mara's father" in MAP_SYSTEM_PROMPT
     assert "never what they are to someone else" in MAP_SYSTEM_PROMPT
+
+
+def _imagined_cast(**changes):
+    cast = {"fabricated": True, "story_detected": True, "characters": [{"id": "c1", "name": "Ines", "role": "protagonist"}]}
+    return {**cast, **changes}
+
+
+def _writer(monkeypatch, *answers):
+    """A stand-in writer that gives these answers in turn, and keeps what it was asked."""
+    from types import SimpleNamespace
+
+    from app.services.storymap import engine
+
+    asked, left = [], list(answers)
+
+    def generate(system, user, json_mode=False):
+        asked.append(user)
+        answer = left.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(engine, "get_provider", lambda: SimpleNamespace(generate=generate))
+    return asked
+
+
+SCENE = "Ines counted the coins again. " * 70
+
+
+def test_opening_is_written_from_the_cast_and_always_stamped(client, monkeypatch):
+    asked = _writer(monkeypatch, "**The Tin Key**\n\n" + SCENE)
+    r = client.post("/api/storymap/opening", json={"story_map": _imagined_cast(), "nudge": "a ghost story"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"fabricated": True, "title": "The Tin Key", "text": SCENE.strip()}
+    assert len(asked) == 1 and "Ines" in asked[0] and "a ghost story" in asked[0] and "IMAGINED" in asked[0]
+
+
+def test_stock_phrases_are_sent_back_once(client, monkeypatch):
+    bad = SCENE + 'Ines spoke, her voice sharp.'
+    asked = _writer(monkeypatch, "Key\n\n" + bad, "Key\n\n" + SCENE + "Ines said no.")
+    r = client.post("/api/storymap/opening", json={"story_map": _imagined_cast()})
+    assert r.json()["text"].endswith("Ines said no.") and "her voice sharp" in asked[1]
+
+
+def test_a_failed_mend_keeps_the_first_scene(client, monkeypatch):
+    from app.providers import ProviderError
+
+    _writer(monkeypatch, "Key\n\n" + SCENE + "Her eyes wide.", ProviderError("busy"))
+    r = client.post("/api/storymap/opening", json={"story_map": _imagined_cast()})
+    assert r.status_code == 200 and r.json()["text"].endswith("Her eyes wide.")
+
+
+def test_an_opening_that_never_comes_is_a_clean_error(client, monkeypatch):
+    _writer(monkeypatch, "I can't help with that.", "")
+    r = client.post("/api/storymap/opening", json={"story_map": _imagined_cast()})
+    assert r.status_code == 500 and r.json()["error"] == "opening_failed"
+
+
+def test_one_comparison_is_allowed():
+    from app.services.storymap.engine import opening_faults
+
+    assert opening_faults("It rang like a bell. She left.") == []
+    assert opening_faults("It rang like a bell. He sat as if asleep.") == ["He sat as if asleep."]
+
+
+@pytest.mark.parametrize("story", [_imagined_cast(fabricated=False), _imagined_cast(characters=[]),
+                                   _imagined_cast(characters=[{"id": "c1", "name": "A", "arc": "x" * 31_000}])])
+def test_opening_is_refused_for_a_real_empty_or_huge_cast(client, story):
+    assert client.post("/api/storymap/opening", json={"story_map": story}).status_code == 422
+
+
+def test_a_one_line_opening_is_not_accepted():
+    from pydantic import ValidationError
+
+    from app.services.storymap.models import Opening
+
+    with pytest.raises(ValidationError):
+        Opening(text="She waited.")

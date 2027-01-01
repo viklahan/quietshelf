@@ -20,13 +20,15 @@ import logging
 import re
 import random
 
-from app.providers import generate_json
+from app.providers import JSONParseError, ProviderError, generate_json, get_provider
 from app.services.storymap.models import (
     EntityScan,
     ImagineMode,
+    Opening,
     StoryMap,
     StoryPrompts,
 )
+from app.services.storymap.grounding import cast_sheet
 from app.services.storymap.sanitize import sanitize
 
 logger = logging.getLogger("quietshelf.storymap")
@@ -374,3 +376,108 @@ def imagine_prompts(
     result.fabricated = True
     logger.info("storymap_imagine_prompts_ok prompts=%d reroll=%s", len(result.prompts), reroll)
     return result
+
+
+FAB_OPENING_SYSTEM_PROMPT = """\
+You write the OPENING SCENE of a story for a writer who has explicitly asked you
+to invent one. You are given the cast, which is imagined.
+
+- 300 to 500 words of finished prose. One scene, one place, one stretch of time.
+- Use the people exactly as given: names, ties, habits, objects. Open on the
+  most important one. Bring in one or two others; you need not use everyone.
+  Add no other named person.
+- Show who they are through what they do and say. Never list their traits, and
+  never explain a relationship the scene can show.
+- Stay inside the main character: only what they see, hear, know and get wrong.
+- Before writing, decide what each person in the scene wants from the other right
+  now. They talk around it. Let the talk be short, uneven and a little off the point.
+- Start in the middle of an ordinary act, not with weather, waking up or backstory.
+- Plain, concrete words. Mostly short declarative sentences, with a long one where
+  the thought runs on. "Said" is enough; no voices low, eyes wide or breath held.
+- At most ONE comparison (like, as if) in the whole scene. Do not hang a second
+  clause on a sentence to explain it ("..., a reminder of", "..., the words hanging").
+- End on something one of these people says or does that changes things between
+  them, and stop there. Never end on a stranger, a silhouette, a noise, a light, a
+  door opening or a letter arriving. No morals, no summing up.
+- If the writer asked for funny, let it come from what people do, not from jokes.
+
+Answer with a title of 2 to 6 words on the first line, then a blank line, then the
+scene, with a blank line between paragraphs. No headings, no markdown, no notes.
+"""
+
+# What a model reaches for when it has nothing to say. Found by code, mended once.
+_TICS = re.compile(
+    r"\b(?:voice (?:low|flat|sharp|soft|softer|steady|hopeful|trembling|barely|booming|thin|quiet|calm)"
+    r"|eyes (?:wide|narrow\w*|bright|widen\w*)|breath held|held (?:his|her|their) breath|a reminder (?:of|that)"
+    r"|words (?:hanging|hung|spilling)|hung in the air|silhouette|for the first time in|something (?:shifted|unspoken)"
+    r"|an? (?:unspoken|silent) \w+|as if|like an?)\b", re.I)
+_COMPARES = re.compile(r"as if|like an?", re.I)
+
+
+def opening_faults(text: str) -> list[str]:
+    """Sentences worth rewriting. One comparison is allowed; the rest are not."""
+    out, compared = [], False
+    for sentence in re.split(r"(?<=[.!?][\"”])\s+|(?<=[.!?])\s+", text):
+        for tic in _TICS.findall(sentence):
+            if _COMPARES.fullmatch(tic) and not compared:
+                compared = True
+                continue
+            out.append(sentence.strip())
+            break
+    return out
+
+
+def _read_opening(raw: str) -> Opening:
+    """Title line, then the scene. Raises ValueError when it is not a scene."""
+    clean = re.sub(r"\*{1,3}|^#+ *", "", (raw or "").replace("\r\n", "\n"), flags=re.M).strip()
+    first, _, rest = clean.partition("\n")
+    first = re.sub(r"^title:\s*", "", first.strip(), flags=re.I).strip("\"“” ")
+    if len(first.split()) > 12:  # no title given
+        first, rest = "", clean
+    return Opening(title=first, text=rest.strip())
+
+
+def write_opening(story_map: StoryMap, *, nudge: str = "", reroll: bool = False) -> Opening:
+    """A first scene for an imagined cast. Always returns fabricated=true."""
+    parts = [cast_sheet(story_map)]
+    if story_map.note.strip():
+        parts.append("THE ANGLE THIS CAST CAME FROM: " + story_map.note.strip())
+    if nudge.strip():
+        parts.append("THE WRITER'S STEER (follow it closely): " + nudge.strip())
+    if reroll:
+        parts.append(
+            "Give a FRESH scene, not the obvious first idea - lean into " + random.choice(_CREATIVE_SPARKS) + "."
+        )
+    user = "\n\n".join(parts)
+    provider = get_provider()
+    try:
+        result = _read_opening(provider.generate(FAB_OPENING_SYSTEM_PROMPT, user, json_mode=False))
+    except ValueError:
+        try:
+            result = _read_opening(provider.generate(FAB_OPENING_SYSTEM_PROMPT, user, json_mode=False))
+        except ValueError as exc:
+            raise JSONParseError("no usable opening after one retry") from exc
+    faults = opening_faults(result.text)
+    if faults:
+        result = _mend(result, faults, provider)
+    logger.info(
+        "storymap_opening_ok words=%d faults=%d left=%d reroll=%s",
+        len(result.text.split()), len(faults), len(opening_faults(result.text)), reroll,
+    )
+    return result
+
+
+def _mend(opening: Opening, faults: list[str], provider) -> Opening:
+    """One rewrite of the stock phrases. Kept only if it is the better scene."""
+    user = (
+        f"{opening.title}\n\n{opening.text}\n\nRewrite only these sentences, which lean on stock phrases. Say the plain "
+        "thing, or cut it. Leave everything else word for word, and answer with the title and the whole scene.\n- "
+        + "\n- ".join(faults)
+    )
+    try:
+        mended = _read_opening(provider.generate(FAB_OPENING_SYSTEM_PROMPT, user, json_mode=False))
+    except (ValueError, ProviderError) as exc:
+        logger.warning("opening kept as first written: %s", type(exc).__name__)
+        return opening
+    longer = len(mended.text.split()) >= 0.75 * len(opening.text.split())
+    return mended if longer and len(opening_faults(mended.text)) < len(faults) else opening

@@ -11,8 +11,9 @@ import * as api from '../api';
 import { SAMPLE_MAP, SAMPLE_STORY, SAMPLE_TITLE } from '../sampleStory';
 import { buildPins, buildThreads, charId, drawStrings, layoutCork, layoutPins, notePosition, placeLabels } from '../corkboard';
 import type { Box, StoryPin } from '../corkboard';
-import { cleanCastings, cleanPictures } from '../safeUrl';
+import { cleanCastings, cleanPictures, withoutPictures } from '../safeUrl';
 import { freshId, removePerson, savePerson, tidyMap, tiesOf, type Tie } from '../cast';
+import { ImaginedOpening, openingText } from '../components/ImaginedOpening';
 import { dropDesk, holdDesk, keepDesk, loadDesk, type MapDesk } from '../mapStore';
 import { boardPicture } from '../boardPicture';
 import { saveBlob } from '../make/saveBlob';
@@ -525,7 +526,7 @@ function ImagineDoor({
           <Icon name="sparkles" size={13} />
           Open the Imagine door
         </button>
-        <Tooltip label="About the Imagine door" text="For when you’re stuck. Ask the AI to make up characters, or ask you questions, starting from your story. You get people on the corkboard, not a written story, and they are stamped Imagined. Nothing is made until you press Imagine." />
+        <Tooltip label="About the Imagine door" text="For when you’re stuck. Ask the AI to make up characters, or ask you questions, starting from your story. You get people on the corkboard, stamped Imagined, and then you can ask for an opening scene with them. Nothing is made until you press Imagine." />
       </div>
     );
   }
@@ -833,6 +834,8 @@ export function StoryMapPage() {
   const [prompts, setPrompts] = React.useState<StoryPromptsData | null>(null);
   const [scanNames, setScanNames] = React.useState<string[]>([]);
   const [imagining, setImagining] = React.useState(false);
+  const [writing, setWriting] = React.useState(false);
+  const [openingError, setOpeningError] = React.useState('');
   const [lastImagine, setLastImagine] = React.useState<{ mode: string; nudge: string } | null>(null);
   const [view, setView] = React.useState<'board' | 'list'>('board');
   // On a phone the whole board shrinks to fit; small notes would only be clutter.
@@ -984,7 +987,8 @@ export function StoryMapPage() {
         setPrompts(result as StoryPromptsData);
         setPhase('prompts');
       } else {
-        const mapped = result as StoryMapData;
+        const mapped: StoryMapData = { ...(result as StoryMapData), ...(nudge.trim() ? { nudge: nudge.trim() } : {}) };
+        setOpeningError('');
         setSelectedId(null);
         setEditingChar(false);
         setMap(mapped);
@@ -1032,14 +1036,35 @@ export function StoryMapPage() {
     else setAsk({ say: 'This clears your map, with its edits and pictures. Save map keeps a copy.', yes: 'Yes, clear it', go: reset });
   }
 
+  async function writeOpening() {
+    if (!map) return;
+    const asked = map.characters;
+    setWriting(true);
+    setOpeningError('');
+    try {
+      const opening = await api.storymapOpening({ story_map: withoutPictures(map), nudge: map.nudge || '', reroll: !!map.opening });
+      // The writer may have moved a card, edited someone or left this cast while it was written.
+      setMap((now) => {
+        if (!now || !now.fabricated || !now.characters.some((c) => asked.some((a) => a.id === c.id && a.name === c.name))) return now;
+        const next = { ...now, opening: { ...opening, ...(now.characters === asked ? {} : { older: true }) } };
+        keepMap(next);
+        return next;
+      });
+    } catch (err) {
+      setOpeningError(err instanceof Error ? err.message : 'Couldn’t write an opening this time. Try again.');
+    } finally {
+      setWriting(false);
+    }
+  }
+
   /** An imagined map the writer has worked on is only replaced if they say so. */
   function askReplace(go: () => void) {
-    const worked = !!map && (map.edited || map.characters.some((c) => c.image));
+    const worked = !!map && (map.edited || !!map.opening || map.characters.some((c) => c.image));
     const then = () => {
       setAsk(null);
       go();
     };
-    if (worked) setAsk({ say: 'You’ve changed this cast. This replaces it.', yes: 'Yes, replace it', go: then });
+    if (worked) setAsk({ say: map?.opening ? 'This replaces the cast and its opening. Save map keeps a copy.' : 'You’ve changed this cast. This replaces it.', yes: 'Yes, replace it', go: then });
     else then();
   }
 
@@ -1130,6 +1155,7 @@ export function StoryMapPage() {
       : '';
     return (
       header +
+      (m.opening ? `${openingText(m.opening)}\n\n` : '') +
       m.characters
         .map((c) => {
           const lines = [
@@ -1266,7 +1292,8 @@ export function StoryMapPage() {
       names[c.id] = c.name;
     });
 
-    const changeCast = (next: StoryMapData) => {
+    const changeCast = (changed: StoryMapData) => {
+      const next = changed.opening ? { ...changed, opening: { ...changed.opening, older: true } } : changed;
       setMap(next);
       if (!next.fabricated && next.story_detected) setFoundMap(next);
       keepMap(next);
@@ -1594,6 +1621,27 @@ export function StoryMapPage() {
           </p>
         ) : null}
 
+        {imagined ? (
+          <ImaginedOpening
+            opening={map.opening}
+            busy={writing}
+            locked={imagining}
+            error={openingError}
+            onWrite={() => {
+              if (!map.opening) void writeOpening();
+              else
+                setAsk({
+                  say: 'This replaces the opening you have. Copy or download it first if you like it.',
+                  yes: 'Yes, write a different one',
+                  go: () => {
+                    setAsk(null);
+                    void writeOpening();
+                  },
+                });
+            }}
+          />
+        ) : null}
+
         {ask ? (
           <AskFirst ask={ask} onNo={() => setAsk(null)} />
         ) : imagined ? (
@@ -1604,7 +1652,7 @@ export function StoryMapPage() {
             <button
               type="button"
               className="qs-payoff__again"
-              disabled={imagining}
+              disabled={imagining || writing}
               onClick={() =>
                 askReplace(() =>
                   void imagine((lastImagine && lastImagine.mode) || 'seed', (lastImagine && lastImagine.nudge) || '', true)

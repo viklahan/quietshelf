@@ -118,6 +118,17 @@ export interface StoryMapData {
   castings?: Record<string, { url: string }>;
   /** The writer has changed the people or their ties. */
   edited?: boolean;
+  /** What the writer asked for when this cast was imagined. */
+  nudge?: string;
+  opening?: StoryOpening;
+}
+
+/** A first scene for an imagined cast. */
+export interface StoryOpening {
+  title: string;
+  text: string;
+  /** The cast has changed since it was written. */
+  older?: boolean;
 }
 
 export interface StoryPromptItem {

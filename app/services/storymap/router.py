@@ -30,11 +30,15 @@ from app.services.storymap.engine import (
     imagine_prompts,
     map_story,
     scan_entities,
+    write_opening,
 )
+from app.services.storymap.grounding import cast_sheet
 from app.services.storymap.models import (
     CAP_MESSAGE,
     EntityScan,
     ImagineMode,
+    Opening,
+    OpeningRequest,
     StoryMap,
 )
 
@@ -43,6 +47,7 @@ logger = logging.getLogger("quietshelf.storymap")
 router = APIRouter(prefix="/api/storymap", tags=["storymap"])
 
 MIN_WORDS = 10
+MAX_CAST_SHEET = 30_000  # characters; a full board is well under this
 
 
 async def _read_manuscript(text: str | None, file: UploadFile | None) -> str:
@@ -198,3 +203,23 @@ async def imagine(
             failure_code="imagine_failed",
             failure_msg="Couldn't imagine a story this time — try again.",
         )
+
+
+@router.post("/opening", response_model=Opening)
+async def opening(req: OpeningRequest, _: None = Depends(guard)):
+    """A first scene for an imagined cast. Refused for a map read from the
+    writer's own text: inventing prose for real characters is not on offer."""
+    story = req.story_map
+    if not story.fabricated or not story.characters:
+        raise HTTPException(status_code=422, detail="An opening can only be written for an imagined cast.")
+    if len(cast_sheet(story)) > MAX_CAST_SHEET:
+        raise HTTPException(status_code=422, detail="This cast is too big to write from. Shorten a few profiles and try again.")
+    logger.info("storymap_opening_request cast=%d reroll=%s", len(story.characters), req.reroll)
+    failed = "Couldn't write an opening this time — try again."
+    try:
+        return await run_ai(write_opening, story, nudge=req.nudge, reroll=req.reroll)
+    except JSONParseError:
+        traceback.print_exc()
+        return JSONResponse(status_code=500, content={"error": "opening_failed", "message": failed})
+    except (ProviderConfigError, ProviderError) as exc:
+        return llm_error_to_response(exc, failure_code="opening_failed", failure_msg=failed)
